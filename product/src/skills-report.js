@@ -306,7 +306,7 @@ ${mcpFindings.join('\n')}`;
  * for CI pipelines and other tools.
  */
 export function buildSkillsReportJson(results, { generatedAt, mcpResults = [], currentAudit = [] } = {}) {
-    return {
+  return {
     generatedAt: new Date(generatedAt ?? Date.now()).toISOString(),
     counts: countSkillsResults(results),
     skills: results.map((r) => ({
