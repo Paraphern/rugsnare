@@ -1329,7 +1329,7 @@ async function cmdSkills(flags) {
         } catch { /* MCP fetch failed - skills report still works */ }
       }
 
-            const { auditCurrentSkills } = await import('./skills-pin.js');
+      const { auditCurrentSkills } = await import('./skills-pin.js');
       const currentAudit = auditCurrentSkills(cwd, home);
       if (flags.json) {
         const { buildSkillsReportJson } = await import('./skills-report.js');
