@@ -230,6 +230,8 @@ drift:
 
 ### 3.2 `surfaceHash` (interop, additive; direction accepted 2026-10-21)
 
+Independent implementation check: [Tanilo reported its results](https://github.com/microsoft/autogen/issues/7353#issuecomment-6754610905) for the `echo` and `lookup` examples at RugSnare commit `db0bb6a7021c17f0dd9b26457f65b686a87d24db`. With `tanilo-receipt-verify==0.2.4`, both canonical UTF-8 byte strings and both SHA-256 digests matched. The comparison covers these two inputs.
+
 Optional **server-level** field: `sha-256` over the canonical JSON **array**
 of per-tool canonical objects `{ description, inputSchema, name }` (one object
 per captured tool, each canonicalized per the §3 rules), **sorted ascending by
