@@ -48,8 +48,16 @@ jobs:
       - name: RugSnare pins its own corpus (benign baseline must be clean)
         working-directory: corpus/01-rugpull-flights
         run: |
-          node ../../product/src/cli.js scan --config ci-mcp.json
-          node ../../product/src/cli.js diff --config ci-mcp.json
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { verifyPinsFile } from "../../product/src/receipts.js";
+            assert.equal(verifyPinsFile().status, "ok", "expected a valid signed corpus baseline");
+          '
+          work=$(mktemp -d)
+          cp ci-mcp.json server-v1-benign.js "$work/"
+          cd "$work"
+          node "$GITHUB_WORKSPACE/product/src/cli.js" scan --config ci-mcp.json
+          node "$GITHUB_WORKSPACE/product/src/cli.js" diff --config ci-mcp.json
 
   field-repro:
     runs-on: ubuntu-latest
