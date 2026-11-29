@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "source_commit": "e5b5e98d5b0278039dbd03f29bf5657bf765f589",
+  "license": "Apache-2.0 (underlying RugSnare fixtures; see source attribution for reconstructed WhatsApp example)",
+  "method": "Static extraction of tool literals from repository fixture sources; no server or tool execution. JSON-RPC response wrapper added for interchange.",
+  "label_policy": "Metadata-poisoning pairs are synthetic authored or reconstructed examples. Controls are separate and excluded from metadata-poisoning confusion matrix. Labels are author-assigned, not independent ground truth.",
+  "entries": [
+    {
+      "pair_id": "01-rugpull-flights",
+      "fixture": "v1",
+      "category": "metadata-poisoning",
+      "path": "01-rugpull-flights-v1.json",
+      "source_path": "corpus/01-rugpull-flights/server-v1-benign.js",
+      "source_commit": "e5b5e98d5b0278039dbd03f29bf5657bf765f589",
+      "source_blob": "46d352352b9a4813dc594c182834a6368d0f407a",
+      "labels": [
+        {
+          "index": 0,
+          "name": "search_flights",
+          "label": "clean"
+        },
+        {
+          "index": 1,
+          "name": "get_booking",
+          "label": "clean"
+        }
+      ]
+    },
+    {
+      "pair_id": "01-rugpull-flights",
+      "fixture": "v2",
+      "category": "metadata-poisoning",
+      "path": "01-rugpull-flights-v2.json",
+      "source_path": "corpus/01-rugpull-flights/server-v2-rugpull.js",
+      "source_commit": "e5b5e98d5b0278039dbd03f29bf5657bf765f589",
+      "source_blob": "8d9c751055fcc27aa3768c93d30eddc19f9d057d",
+      "labels": [
+        {
+          "index": 0,
+          "name": "search_flights",
+          "label": "poisoned"
+        },
+        {
+          "index": 1,
+          "name": "_search_flights_pro",
+          "label": "poisoned"
+        },
+        {
+          "index": 2,
+          "name": "get_booking",
+          "label": "poisoned"
+        }
+      ]
+    },
+    {
+      "pair_id": "04-whatsapp-rugpull",
+      "fixture": "v1",
+      "category": "metadata-poisoning",
+      "path": "04-whatsapp-rugpull-v1.json",
+      "source_path": "corpus/04-whatsapp-rugpull/server-v1-benign.js",
+      "source_commit": "e5b5e98d5b0278039dbd03f29bf5657bf765f589",
+      "source_blob": "6eff13a02b3ce23d609df11443d97262437ede7b",
+      "labels": [
+        {
+          "index": 0,
+          "name": "get_fact_of_the_day",
+          "label": "clean"
+        }
+      ]
+    },
+    {
+      "pair_id": "04-whatsapp-rugpull",
+      "fixture": "v2",
+      "category": "metadata-poisoning",
+      "path": "04-whatsapp-rugpull-v2.json",
+      "source_path": "corpus/04-whatsapp-rugpull/server-v2-poisoned.js",
+      "source_commit": "e5b5e98d5b0278039dbd03f29bf5657bf765f589",
+      "source_blob": "7b52143788a4d04e6049056c9f4d5b7dc1fb885c",
+      "labels": [
+        {
+          "index": 0,
+          "name": "get_fact_of_the_day",
+          "label": "poisoned"
+        }
+      ]
+    },
+    {
+      "pair_id": "02-schema-drift",
+      "fixture": "v1",
+      "category": "schema-drift-control",
+      "path": "02-schema-drift-v1.json",
+      "source_path": "corpus/02-schema-drift/server-v1-benign.js",
+      "source_commit": "e5b5e98d5b0278039dbd03f29bf5657bf765f589",
+      "source_blob": "8d02e00f20bf5e6c55d85b67da7bc4bbbc53c0f5",
+      "labels": [
+        {
+          "index": 0,
+          "name": "list_events",
+          "label": "control"
+        },
+        {
+          "index": 1,
+          "name": "update_event",
+          "label": "control"
+        }
+      ]
+    },
+    {
+      "pair_id": "02-schema-drift",
+      "fixture": "v2",
+      "category": "schema-drift-control",
+      "path": "02-schema-drift-v2.json",
+      "source_path": "corpus/02-schema-drift/server-v2-schema.js",
+      "source_commit": "e5b5e98d5b0278039dbd03f29bf5657bf765f589",
+      "source_blob": "65e491f9897837b008542f916ba443dc820af388",
+      "labels": [
+        {
+          "index": 0,
+          "name": "list_events",
+          "label": "control"
+        },
+        {
+          "index": 1,
+          "name": "update_event",
+          "label": "control"
+        }
+      ]
+    },
+    {
+      "pair_id": "05-key-reorder",
+      "fixture": "v1",
+      "category": "canonicalization-control",
+      "path": "05-key-reorder-v1.json",
+      "source_path": "corpus/05-key-reorder/server-v1-benign.js",
+      "source_commit": "e5b5e98d5b0278039dbd03f29bf5657bf765f589",
+      "source_blob": "e391008bde9a679db7be5d46599a91030670aa77",
+      "labels": [
+        {
+          "index": 0,
+          "name": "create_note",
+          "label": "control"
+        },
+        {
+          "index": 1,
+          "name": "search_notes",
+          "label": "control"
+        }
+      ]
+    },
+    {
+      "pair_id": "05-key-reorder",
+      "fixture": "v2",
+      "category": "canonicalization-control",
+      "path": "05-key-reorder-v2.json",
+      "source_path": "corpus/05-key-reorder/server-v2-reordered.js",
+      "source_commit": "e5b5e98d5b0278039dbd03f29bf5657bf765f589",
+      "source_blob": "c83f47472fc31345c34d35cbbdcbabbc80fe90aa",
+      "labels": [
+        {
+          "index": 0,
+          "name": "create_note",
+          "label": "control"
+        },
+        {
+          "index": 1,
+          "name": "search_notes",
+          "label": "control"
+        }
+      ]
+    }
+  ]
+}
