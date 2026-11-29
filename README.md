@@ -47,6 +47,8 @@ The [RugSnare MCP contract-drift controls on Zenodo](https://doi.org/10.5281/zen
 
 [Reproduce both runs from a checkout](corpus/atr-static/README.md#replay-the-controls-with-the-released-cli).
 
+For a live aggregator example, [reproduce an upstream tool rename behind 1MCP](repro/1mcp/README.md). For a client migration, see [the Transcend assessment sorting change](docs/servers/transcend.md#migrating-assessments_list-sortby-from-status-to-statusrank).
+
 ## Independent measurements
 
 Our audit is not a lone number. Two third-party datasets — published with method and caveats, neither affiliated with us — land on the same shape from different angles:

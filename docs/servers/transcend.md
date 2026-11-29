@@ -34,3 +34,21 @@ Baseline captured 2026-10-12 (rugsnare 1.3.0). Part of the [drift watch](../../a
 ## 2026-11-29 watch
 
 RugSnare 1.4.3 found **14** changes between fresh installs of `2.1.15` and `2.3.0`, and **15** findings against the archived `2.1.2` baseline. [Latest capture](../../audits/drift-watch/pins/transcend@2.3.0.json). [Corpus report](../../audits/drift-watch/2026-11-29.md).
+
+## Migrating assessments_list sortBy from status to statusRank
+
+When upgrading `@transcend-io/mcp-server-assessment` from **2.1.19 to 2.1.20**, update clients that explicitly request status ordering:
+
+| Tool | Arguments in 2.1.19 | Arguments in 2.1.20 |
+| --- | --- | --- |
+| `assessments_list` | `{"sortBy":"status"}` | `{"sortBy":"statusRank"}` |
+
+The earlier MCP server translated `status` to the GraphQL sort field `statusRank`. Version 2.1.20 takes the enum value directly. The old argument therefore fails MCP input validation. The upstream test changes the caller's input and keeps the same expected backend sort field. [Implementation and test](https://github.com/transcend-io/tools/commit/1f2072c5538049d85559a900a17e4e4c4c930944)
+
+The archived RugSnare captures bracket the change. Read the enum from both snapshots without credentials or a live Transcend account, from the repository root:
+
+```sh
+node -e "for (const v of ['2.1.15','2.3.0']) { const p = require('./audits/drift-watch/pins/transcend@' + v + '.json'); console.log(v, p.servers.transcend.tools.assessments_list.inputSchema.properties.sortBy.enum); }"
+```
+
+Both snapshots accept `title` and `submittedAt`. The earlier snapshot lists `status` and the later one lists `statusRank`.
