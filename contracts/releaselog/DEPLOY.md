@@ -2,6 +2,23 @@
 
 ## Status: MAINNET LIVE since 2026-10-04 (chainId 8453, contract 0x78406c32F2054C7DF91aD0A2C258Ad0936838B1e); Sepolia 2026-09-29 = initial contract test only
 
+## Пин 1.7.0 (2026-11-30) - РЕЛИЗ ГОТОВ, ПУБЛИКАЦИЯ ЗАБЛОКИРОВАНА ТОКЕНАМИ
+
+| Parameter | Value |
+|---|---|
+| Pin tx | `PENDING` |
+| artifact sha256 | `9d28fb8bb896c0892678e0f7fe5b40fdff0980e95daea9571cb3135f32adc3f0` (локальный npm pack из 50950721; подтверждение = CDN-тарболл после publish) |
+| versionKey | keccak256("1.7.0") = `0xfcd77289efc7773aa152b2b29fc41f05d9109a509f3f68a18547b233f97c1fdc` |
+| npm | БЛОК: токен 1.6.1 отозван (E401), нужен новый Classic Automation |
+| git | БЛОК: git/gh токены истекли; локально готовы коммит артефактов 50950721 + тег v1.7.0 |
+| Проверка | `npx rugsnare@1.7.0 verify <tarball> --version 1.7.0 --chain base` — после пина |
+
+Состав релиза: 1MCP upstream attribution (PR #32/#33), snapshot integrity guard,
+skills report --json (PR #24 kamrullab), CI dogfood signed baseline (PR #26),
+Zenodo-цитирования, ATR-фикстуры, Tanilo-документация. Сьют 535/535 на main.
+Примечание: пин 1.6.1 (21.11) так и не был отправлен в цепь — юзер не делал tx;
+при двойном пине закрыть оба (1.6.1: versionKey 0x2e885c82…, hash 0x652466da…).
+
 ## Пин 1.6.1 (2026-11-21) - ОПУБЛИКОВАНО, ПИН ОЖИДАЕТ ТРАНЗАКЦИИ
 
 | Parameter | Value |
