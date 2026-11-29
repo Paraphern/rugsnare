@@ -36,6 +36,8 @@ We pinned the most-installed MCP servers on npm, ran the update, and diffed. One
 
 Full report with verbatim quotes, vendor-announcement status and one-command repros: **[audits/npm-top-mcp-drift-2026-10.md](audits/npm-top-mcp-drift-2026-10.md)**. Automated weekly follow-up: [audits/WEEKLY.md](audits/WEEKLY.md).
 
+The [RugSnare MCP contract-drift controls on Zenodo](https://doi.org/10.5281/zenodo.24641035) dataset provides four static JSON responses for testing schema changes and JSON key reordering. See the [fixture guide](corpus/atr-static/README.md) for the expected outcomes.
+
 ## Independent measurements
 
 Our audit is not a lone number. Two third-party datasets — published with method and caveats, neither affiliated with us — land on the same shape from different angles:
