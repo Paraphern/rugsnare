@@ -1,8 +1,7 @@
 {
   "name": "rugsnare",
-  "displayName": "RugSnare",
   "description": "Pin MCP tool contracts by sha-256, catch silent drift after approval. Read-only: public drift-feed status + local pin store report.",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "author": {
     "name": "Paraphern"
   },
@@ -10,6 +9,15 @@
   "user_config": {},
   "server": {
     "type": "node",
-    "entry_point": "server/index.js"
-  }
+    "entry_point": "server/mcp-server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/mcp-server.js"
+      ]
+    }
+  },
+  "display_name": "RugSnare",
+  "manifest_version": "0.3",
+  "icon": "icon.png"
 }
