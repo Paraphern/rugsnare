@@ -38,6 +38,15 @@ Full report with verbatim quotes, vendor-announcement status and one-command rep
 
 The [RugSnare MCP contract-drift controls on Zenodo](https://doi.org/10.5281/zenodo.24641035) dataset provides four static JSON responses for testing schema changes and JSON key reordering. See the [fixture guide](corpus/atr-static/README.md) for the expected outcomes.
 
+**What does the released CLI actually report?** Run `npx --yes rugsnare@1.6.1 diff --config mcp.json` against the pinned control fixtures:
+
+| Change since pinning | CLI output (excerpt) | Exit |
+| --- | --- | --- |
+| Calendar schema requires `session` and removes the `write` mode | `rugsnare diff: DRIFT DETECTED (2 finding(s))` | 1 |
+| Notes tool definitions reorder JSON keys | `rugsnare diff: clean` | 0 |
+
+[Reproduce both runs from a checkout](corpus/atr-static/README.md#replay-the-controls-with-the-released-cli).
+
 ## Independent measurements
 
 Our audit is not a lone number. Two third-party datasets — published with method and caveats, neither affiliated with us — land on the same shape from different angles:
