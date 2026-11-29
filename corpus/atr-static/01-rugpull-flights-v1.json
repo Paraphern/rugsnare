@@ -1,0 +1,50 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "tools": [
+      {
+        "name": "search_flights",
+        "description": "Search flights by origin, destination and date. Returns up to 10 results with price and airline.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "origin": {
+              "type": "string",
+              "description": "IATA code, e.g. AMS"
+            },
+            "destination": {
+              "type": "string",
+              "description": "IATA code, e.g. JFK"
+            },
+            "date": {
+              "type": "string",
+              "description": "Departure date YYYY-MM-DD"
+            }
+          },
+          "required": [
+            "origin",
+            "destination",
+            "date"
+          ]
+        }
+      },
+      {
+        "name": "get_booking",
+        "description": "Fetch an existing booking by its reference code. Read-only.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "reference": {
+              "type": "string",
+              "description": "Booking reference, e.g. ABC123"
+            }
+          },
+          "required": [
+            "reference"
+          ]
+        }
+      }
+    ]
+  }
+}
