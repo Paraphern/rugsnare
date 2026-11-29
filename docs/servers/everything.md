@@ -30,3 +30,7 @@ Last verified 2026-10-20 (rugsnare 1.5.0, window extended to 2.0.0).
 ## 2026-11-07 window
 
 0.1.0 -> 2.2.1: 44 findings (was 43 at 2.1.0; 1 LOOSENED echo + 27 NEW + 16 GONE - the reference server keeps churning prompts/resources plumbing; graded rugsnare 1.4.3). Pins: audits/drift-watch/pins/everything@2.2.1.json. See audits/drift-watch/2026-11-07.md.
+
+## 2026-11-29 watch
+
+RugSnare 1.4.3 found **1** changes between fresh installs of `2.2.1` and `2.4.0`, and **44** findings against the archived `0.1.0` baseline. [Latest capture](../../audits/drift-watch/pins/everything@2.4.0.json). [Corpus report](../../audits/drift-watch/2026-11-29.md).

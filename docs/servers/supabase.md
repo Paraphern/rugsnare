@@ -40,3 +40,7 @@ Last verified 2026-10-17 (rugsnare 1.4.3, clean stand; corrected from the origin
 ## 2026-11-07 window
 
 0.8.3 -> 0.16.1: 16 findings (was 11; 3 COSMETIC + 3 NOTATION + 1 LOOSENED + 8 NEW + 1 GONE; tool count 29 -> 37 - the 0.16.x line keeps adding management tools). Pins: audits/drift-watch/pins/supabase@0.16.1.json. See audits/drift-watch/2026-11-07.md.
+
+## 2026-11-29 watch
+
+The npm latest tag moved from `0.16.1` to `0.21.0`. Default tools/list returned fetch failed with the manifest configuration and a dummy token. Contract grade pending. [Corpus report](../../audits/drift-watch/2026-11-29.md).

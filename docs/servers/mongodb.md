@@ -32,3 +32,7 @@ npm i mongodb-mcp-server@3.0.0 && npx rugsnare diff --config mcp.json   # 20 DRI
 ```
 
 Last verified 2026-10-12 (1.3.0 re-run; 3.0.0 -> 3.0.5 patch line contract-stable).
+
+## 2026-11-29 watch
+
+RugSnare 1.4.3 found **9** changes between fresh installs of `3.2.2` and `3.4.0`, and **20** findings against the archived `2.1.2` baseline. [Latest capture](../../audits/drift-watch/pins/mongodb@3.4.0.json). Both window installations resolved top-level zod 4.6.7. [Corpus report](../../audits/drift-watch/2026-11-29.md).

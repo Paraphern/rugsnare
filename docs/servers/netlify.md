@@ -30,3 +30,7 @@ Last verified 2026-10-12 (1.3.0 re-run).
 Last verified 2026-10-18 (1.4.3 full-history window).
 
 **Corrected 2026-10-26** - the pins-dir snapshots for 1.18.0 and 1.20.0 (automation re-pin of 2026-10-24) carried a `netlify-coding-rules` entry byte-identical to the 1.14.0 one (no `reference` property), while the code has unconditionally added `reference` at registration since 1.18.0: stale-tool artifact of a dirty stand, caught by the HISTOR field-level cross-check ([modelcontextprotocol#3431](https://github.com/modelcontextprotocol/modelcontextprotocol/issues/3431#issuecomment-6416860082)). Re-pinned from clean stands: both carry `netlify-coding-rules` with the `reference` property (1.18.0 = 9 tools, 1.20.0 = 10). Clean 1.14.0 -> 1.20.0 diff (rugsnare 1.4.3): **10 findings**, including the `initialize-database` move (reader gains it BREAKING, updater loses it BREAKING) and NEW `netlify-observability-services-reader`. The 1.19.0 snapshot was already clean (reference + 21 topics, matching its code).
+
+## 2026-11-29 watch
+
+RugSnare 1.4.3 found **1** changes between fresh installs of `1.21.0` and `1.22.1`, and **10** findings against the archived `1.14.0` baseline. [Latest capture](../../audits/drift-watch/pins/netlify@1.22.1.json). [Corpus report](../../audits/drift-watch/2026-11-29.md).

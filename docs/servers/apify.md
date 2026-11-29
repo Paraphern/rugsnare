@@ -19,3 +19,7 @@ Last verified 2026-10-13 (re-graded on rugsnare 1.3.0, package name corrected to
 ## 2026-11-07 window
 
 0.16.0 -> 0.21.4: 9 findings (was 8; 1 BREAKING fetch-actor-details + 1 EXPANDED search-actors + 3 NOTATION + 1 COSMETIC + 3 NEW - the actor-MCP bridge tools `fetch-actor-mcp-tool-list` / `call-actor-mcp-tool` / `send-server-actor-request`; 10 -> 13 tools). Pins: audits/drift-watch/pins/apify@0.21.4.json. See audits/drift-watch/2026-11-07.md.
+
+## 2026-11-29 watch
+
+The npm latest tag moved from `0.21.4` to `0.23.0`. Default stdio startup timed out (50 s) with the manifest configuration and a dummy token. Contract grade pending. [Corpus report](../../audits/drift-watch/2026-11-29.md).
