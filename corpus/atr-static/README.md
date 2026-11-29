@@ -23,3 +23,25 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node corpus/01-
 ```
 
 Compare the parsed JSON to the corresponding static document. No such runtime replay was performed as part of this static export. Related exchange: [ATR #727](https://github.com/Agent-Threat-Rule/agent-threat-rules/issues/727).
+
+## Replay the controls with the released CLI
+
+From the repository root in a POSIX shell with Node.js and npm, pin v1 and compare v2 for each pair. Each run uses its own temporary directory and pin store. The calendar fixture uses CommonJS and the notes fixture uses ES modules.
+
+```sh
+run_pair() (
+  source_dir="$PWD/corpus/$1"
+  cd "$(mktemp -d)" || exit 2
+  printf '{"mcpServers":{"demo":{"command":"node","args":["fixture.%s"]}}}\n' "$3" > mcp.json
+  cp "$source_dir/server-v1-benign.js" "fixture.$3" || exit 2
+  npx --yes rugsnare@1.6.1 scan --config mcp.json || exit 2
+  cp "$source_dir/$2" "fixture.$3" || exit 2
+  npx --yes rugsnare@1.6.1 diff --config mcp.json
+)
+run_pair 02-schema-drift server-v2-schema.js cjs
+echo "schema drift exit=$?"
+run_pair 05-key-reorder server-v2-reordered.js mjs
+echo "key reorder exit=$?"
+```
+
+Version 1.6.1 reports `added required parameter 'session' (object) [tighten]` for `list_events` and `narrowed enum of 'mode': removed write [tighten]` for `update_event`. Both are graded BREAKING (diff exit 1). The notes pair reports `rugsnare diff: clean` (diff exit 0). The four parsed `tools/list` responses were also compared with their corresponding JSON documents in the Zenodo archive.
