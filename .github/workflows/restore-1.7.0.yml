@@ -1,0 +1,29 @@
+name: Restore RugSnare 1.7.0 source
+on:
+  push:
+    branches: ['release-recovery/1.7.0']
+    paths: ['.github/workflows/restore-1.7.0.yml']
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify and restore the original source and annotated tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/release.bundle"
+          base64 -d recovery/1.7.0.bundle.b64 > "$bundle"
+          echo "6b70ff26f30b94c3f1cc6f8ae4100d11b0b1ea80bf4644c47af217bc0d9afe08  $bundle" | sha256sum -c -
+          git bundle verify "$bundle"
+          src=b20f019349b2f03a321cf892babca9a07299d22c
+          git fetch --no-tags "$bundle" "$src:refs/heads/release/npm-1.7.0-source" refs/tags/v1.7.0:refs/tags/v1.7.0
+          test "$(git rev-parse "$src^{tree}")" = 07041110e460b074836659c146260ebab49cf2c0
+          test "$(git rev-parse refs/tags/v1.7.0)" = fd2070c7de89436108db45dc4be69fc431ee6de9
+          test "$(git rev-parse v1.7.0^{commit})" = "$(git rev-parse "$src^")"
+          git diff --exit-code v1.7.0 "$src" -- product/
+          git push --atomic origin refs/heads/release/npm-1.7.0-source refs/tags/v1.7.0
