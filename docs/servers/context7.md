@@ -23,3 +23,7 @@ Watched weekly (npm baseline 4.0.4) + daily hosted (mcp.context7.com). Last veri
 ## 2026-11-07 window
 
 4.0.4 -> 4.5.1: 1 finding (still the single `query-docs` EXPANDED; the whole 4.4.x -> 4.5.1 line is contract-quiet otherwise). Pins: audits/drift-watch/pins/context7@4.5.1.json. See audits/drift-watch/2026-11-07.md.
+
+## 2026-11-29 watch
+
+RugSnare 1.4.3 found **3** changes between fresh installs of `4.5.1` and `4.9.1`, and **3** findings against the archived `4.0.4` baseline. [Latest capture](../../audits/drift-watch/pins/context7@4.9.1.json). [Corpus report](../../audits/drift-watch/2026-11-29.md).

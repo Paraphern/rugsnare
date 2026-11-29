@@ -23,3 +23,7 @@ npm i @ui5/mcp-server@0.3.2 && npx rugsnare@1.3.0 diff --config mcp.json --timeo
 ```
 
 Baseline captured 2026-10-12 (rugsnare 1.3.0). Part of the [drift watch](../../audits/drift-watch/2026-10-12.md).
+
+## 2026-11-29 watch
+
+RugSnare 1.4.3 found **1** changes between fresh installs of `0.3.2` and `0.3.3`, and **1** findings against the archived `0.2.12` baseline. [Latest capture](../../audits/drift-watch/pins/ui5@0.3.3.json). [Corpus report](../../audits/drift-watch/2026-11-29.md).

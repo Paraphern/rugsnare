@@ -26,3 +26,7 @@ Watched weekly (baseline 2.5.0). Last verified 2026-10-11; re-run attempt 2026-1
 ## 2026-10-24 window
 
 2.5.0 -> 2.11.0: 119 findings (graded, rugsnare 1.4.3; pins at audits/drift-watch/pins/azure-devops@2.11.0.json). Cumulative corpus total: 351 across the 22 servers. See audits/drift-watch/2026-10-24.md.
+
+## 2026-11-29 watch
+
+RugSnare 1.4.3 found **44** changes between fresh installs of `2.11.0` and `2.11.1`, and **119** findings against the archived `2.5.0` baseline. [Latest capture](../../audits/drift-watch/pins/azure-devops@2.11.1.json). [Corpus report](../../audits/drift-watch/2026-11-29.md).

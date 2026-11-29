@@ -38,3 +38,7 @@ Baseline captured 2026-10-12 (rugsnare 1.3.0). Part of the [drift watch](../../a
 ## 2026-11-07 window
 
 1.13.0 -> 1.15.24: 4 findings (stable through 1.15.20 -> 1.15.24; same 2 BREAKING generators + 2 COSMETIC; graded rugsnare 1.4.3). Pins: audits/drift-watch/pins/sap-fiori@1.15.24.json. See audits/drift-watch/2026-11-07.md.
+
+## 2026-11-29 watch
+
+RugSnare 1.4.3 found **2** changes between fresh installs of `1.15.24` and `1.18.1`, and **6** findings against the archived `1.13.0` baseline. [Latest capture](../../audits/drift-watch/pins/sap-fiori@1.18.1.json). [Corpus report](../../audits/drift-watch/2026-11-29.md).

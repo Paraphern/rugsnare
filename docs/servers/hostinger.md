@@ -41,3 +41,7 @@ Watched weekly (baseline 2.4.0). Last verified 2026-10-12 (2.4.0/2.11.0/2.13.0 r
 ## 2026-11-07 window
 
 2.4.0 -> 3.31.1: 46 findings (was 40; 1 IDENTITY + 40 NEW agent-skill resources - connect/ now also ships launch.mjs and launch.sh launchers - + 5 GONE; tools still at 3). Pins: audits/drift-watch/pins/hostinger@3.31.1.json. See audits/drift-watch/2026-11-07.md.
+
+## 2026-11-29 watch
+
+RugSnare 1.4.3 found **33** changes between fresh installs of `3.31.1` and `6.3.0`, and **76** findings against the archived `2.4.0` baseline. [Latest capture](../../audits/drift-watch/pins/hostinger@6.3.0.json). Against 2.4.0 the earlier reports recorded 46 on November 7 (3.31.1), [52 on November 16](https://github.com/Paraphern/rugsnare/blob/119329f/audits/WEEKLY.md) (4.3.0), and [72 on November 23](https://github.com/Paraphern/rugsnare/blob/eb07c11/audits/WEEKLY.md) (4.20.0). The latest capture still exposes three tools. The two fresh installations differ in server identity and in their published resources, including the VPS audit and deployment skills. [Corpus report](../../audits/drift-watch/2026-11-29.md).

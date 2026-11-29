@@ -1,0 +1,540 @@
+{
+  "policyVersion": "rugsnare-1.4.3",
+  "servers": {
+    "filesystem": {
+      "cmd": {
+        "args": ["node_modules/@modelcontextprotocol/server-filesystem/dist/index.js","empty"],
+        "command": "node"
+      },
+      "identity": {
+        "entryPath": "dist/index.js",
+        "identityHash": "sha256:4161abf2519594eb4b11b22ed1b1dbf8f3a55d21a37438611b80dcaefa4f0f85",
+        "package": "@modelcontextprotocol/server-filesystem",
+        "resolvedVersion": "2.4.1",
+        "url": null
+      },
+      "pinnedAt": "2026-11-29T00:48:24.607Z",
+      "prompts": {
+
+      },
+      "resources": {
+
+      },
+      "scannedAgainst": "@modelcontextprotocol/server-filesystem@2.4.1",
+      "tools": {
+        "append_file": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Append text to the end of a file, creating the file if it does not exist. The existing content is never changed or replaced. The text is appended exactly as given, with no newline added before or after it, so end it with a newline if the next append should start on a new line. Only works within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.611Z",
+          "hash": "7e6b1c182d61944e6af77a658202c256f243a925f304670888ca7a50af02cadc",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "content": {
+                "description": "Text to append, exactly as given. No newline is added: end it with \\n if the next append should start on a new line.",
+                "type": "string"
+              },
+              "path": {
+                "description": "The file to append to; it is created if it does not exist. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": ["path","content"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.611Z",
+          "proseHash": "9b1582c2a4364694b29dafca4df47cffce1e07c4c30760cac18e3e8fc45e0793",
+          "schemaHash": "9da3de6583c210014791df66222644fc7bdbcc9e3b9bbe7b0c2e7b6e7f54dda4"
+        },
+        "copy_file": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Copy a file to a new location, without reading its content into the conversation. Copies one regular file, keeping its permissions and modification time; directories are not copied. If the destination exists, the operation will fail: it never overwrites. Both source and destination must be within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.612Z",
+          "hash": "b8f30ef1b0ec278e32d81adad4fcc2110a35098e81ce43b93445dacf4618a00e",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "destination": {
+                "description": "Where to create the copy; nothing may exist there yet",
+                "type": "string"
+              },
+              "source": {
+                "description": "The file to copy",
+                "type": "string"
+              }
+            },
+            "required": ["source","destination"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.612Z",
+          "proseHash": "0bffe66d884cfa32a94156a77ff4d1bb6aa576472dd8ba3f230e8aa9380b2e00",
+          "schemaHash": "a033df33afc6868579a19637999338378cf1ef0c6b01d60af9d575d56e2572ab"
+        },
+        "create_directory": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Create a new directory or ensure a directory exists. Can create multiple nested directories in one operation. If the directory already exists, this operation will succeed silently. Perfect for setting up directory structures for projects or ensuring required paths exist. Only works within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.611Z",
+          "hash": "3f985f45ed7fd603b6fc452c5fc9894144fbe900a25e9050fe151121caf53f37",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The directory to create, with any missing parents; an existing directory is left as is. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": ["path"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.611Z",
+          "proseHash": "7e243b9bddbea4a901f0807ae14535972587b896eecde076b03dd4fbd3a9b5bd",
+          "schemaHash": "0b15d3b65540ef4629126160ff1414b7320b434f7a08fdffddc77c73a76c7dc7"
+        },
+        "directory_tree": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Get a recursive tree view of files and directories as a JSON structure. Each entry includes 'name', 'type' (file/directory), and 'children' for directories. Files have no children array, while directories always have a children array (which may be empty), except at the last level when 'depth' limits the tree: those directories are not read and have no children array. The output is formatted with 2-space indentation for readability. Only works within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.612Z",
+          "hash": "2e1fa3753690c15a5a28646d3e970b424e71ce57f16f7ed5c73b194a7f499b27",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "depth": {
+                "description": "How many levels to descend: 1 lists only the entries directly in path. Directories at the last level have no children array. Omit for the whole tree.",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991,
+                "type": "integer"
+              },
+              "excludePatterns": {
+                "default": [],
+                "description": "Patterns for entries to leave out, with their contents, matched against each entry's path relative to path. A pattern with no '*' matches that name at any depth ('node_modules' leaves out every node_modules directory); a pattern with '*' is a glob matched as written, and one ending in '/**' also leaves out the directory it names.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "path": {
+                "description": "The directory at the root of the tree. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": ["path"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.612Z",
+          "proseHash": "b562add9516c5031b6feef7dd8c85ae52217052abf9058b9ce185af1c6bb8e79",
+          "schemaHash": "9c411e06d97a869bba53fde14fecbc0de5101da53b441655907772b2bbe701e3"
+        },
+        "edit_file": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Make line-based edits to a text file. Edits apply in order, each to the result of the ones before it, and each replaces the first match of its oldText with newText. oldText must match the file's text exactly, except that line endings (LF or CRLF) never matter and, when there is no exact match, a run of whole lines matches if each line is equal once leading and trailing whitespace is ignored (newText then takes the file's indentation). Whitespace inside a line must match. If any edit has no match, nothing is written and the error shows the closest lines of the file, numbered, to copy oldText from. Returns a git-style diff showing the changes made. Only works within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.611Z",
+          "hash": "19398ed37cb868f62e8573befad1e430d8c256cd114d353ce2a40e330d2d6041",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "dryRun": {
+                "default": false,
+                "description": "Preview changes using git-style diff format",
+                "type": "boolean"
+              },
+              "edits": {
+                "description": "The replacements to make, applied in order, each to the result of the ones before it. If any one has no match, none is written.",
+                "items": {
+                  "properties": {
+                    "newText": {
+                      "description": "Text to replace with",
+                      "type": "string"
+                    },
+                    "oldText": {
+                      "description": "Text to search for - must match exactly",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["oldText","newText"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "path": {
+                "description": "The text file to edit. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": ["path","edits"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.611Z",
+          "proseHash": "112ec5a6105da3240a52c9c094ccc7e2e91b5982f98c66095a740358ad5a598b",
+          "schemaHash": "e9c944c7f4ae4b5dfd489eec42e46c9624b48c105e3fc7c105127b74bab9d9c5"
+        },
+        "get_file_info": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve detailed metadata about a file or directory. Returns comprehensive information including size, creation time, last modified time, permissions, type and hard-link count. This tool is perfect for understanding file characteristics without reading the actual content. Only works within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.612Z",
+          "hash": "fcf43cf97d2c7f95764b86f90936b902df1cca2941ba35691f5baccab3e3c243",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The file or directory to describe. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": ["path"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.612Z",
+          "proseHash": "870f0fb3b01ee1f6ce03683500cb318db2306f947ec913a9d856b7565df185cd",
+          "schemaHash": "e4dde5a90f99f8fa94b4f19ae846aa4204f6446f26aa6902ed01fe515d1cc56f"
+        },
+        "list_allowed_directories": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Returns the list of directories that this server is allowed to access. Subdirectories within these allowed directories are also accessible. Use this to understand which directories and their nested paths are available before trying to access files.",
+          "firstSeen": "2026-11-29T00:48:24.612Z",
+          "hash": "6f355ffa54b847d0f6ec5792b46054380b4a9999b18c308aef37958208198e9a",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+
+            },
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.612Z",
+          "proseHash": "aa4aecbfa97e7b0b2f37e02248d576743e3ba69c5a3a33ef0334ed652e445474",
+          "schemaHash": "35a4e9d8e227a6474efbd0af9d35b2e0b95ac3329a57bdd090f880e1c29402f6"
+        },
+        "list_directory": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "List the files and directories directly inside a path, each marked [FILE] or [DIR]. Use it to see what a directory contains; when you also need each entry's size or want entries sorted by size, use list_directory_with_sizes instead, and for a recursive view use directory_tree. Returns one line per entry. Only works within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.611Z",
+          "hash": "8c952dd590a7dead0f8643e1779f6b7d2dda23d9bee6beeb1568e4516dbfa3bd",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The directory to list. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": ["path"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.611Z",
+          "proseHash": "84269f4112b7b01d224f3b629f221c26674334d8ebc7a60cd7fbe2fafbd34b44",
+          "schemaHash": "e6762f396c9c0dce7781f918452e6b3fd4726bd7fef6192c5a8b766d5ea4a8a7"
+        },
+        "list_directory_with_sizes": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "List the files and directories directly inside a path with each file's size, marked [FILE] or [DIR], sorted by name or by size, largest first (sortBy). Use it when sizes matter, such as finding the largest files; for names only, use list_directory, which returns less text. Returns one line per entry, followed by the totals. Only works within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.611Z",
+          "hash": "06b879bfc9655d325b270eb6a749412c557d704e4ef365ece9417dd2c4c3c550",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The directory to list. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              },
+              "sortBy": {
+                "default": "name",
+                "description": "Sort entries by name or size",
+                "enum": ["name","size"],
+                "type": "string"
+              }
+            },
+            "required": ["path"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.611Z",
+          "proseHash": "fc3bfad980bdd74d172490e3f152d7034cd57e3792af24bde25060fed32a1d4d",
+          "schemaHash": "b4d3421dfa7ce92d6c76da56a65ce4158ea00fe4a1758a02cac98fbee2e3bf31"
+        },
+        "move_file": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Move or rename files and directories. Can move files between directories and rename them in a single operation. If the destination exists, the operation will fail. Works across different directories and can be used for simple renaming within the same directory. Both source and destination must be within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.612Z",
+          "hash": "badf2b59348f3c25721ad2c34ec59549a7a7e398cb5ca1ed98e71472bdd282a0",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "destination": {
+                "description": "Its new path, including the name; nothing may exist there yet. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              },
+              "source": {
+                "description": "The file or directory to move or rename. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": ["source","destination"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.612Z",
+          "proseHash": "0a86f8ce8d46144ec865434db66cd5c5f90f16123206b3334d7196477526b2a1",
+          "schemaHash": "f79cea4dd922b08fbef7cd70e884f9c794ca7f85207f7b88d3d8c839dae7bb50"
+        },
+        "read_file": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Read the complete contents of a file as text. DEPRECATED: Use read_text_file instead.",
+          "firstSeen": "2026-11-29T00:48:24.610Z",
+          "hash": "b12dfa6ee0f27be986b7d5b03a41f9f7d19584a6e3f0c79d1d133a71244ca747",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "head": {
+                "description": "If provided, returns only the first N lines of the file",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "description": "The file to read as text. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              },
+              "tail": {
+                "description": "If provided, returns only the last N lines of the file",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": ["path"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.610Z",
+          "proseHash": "7abf56a4c306cf50c1ad1b4568b4d5f28086f068b4052f81aff20e72c0b92d47",
+          "schemaHash": "b5587a60d98343b93915bdcd831059bb9894ab7a1af63f75baebb81a57521e92"
+        },
+        "read_media_file": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Read a file and return it as a base64-encoded content block with its MIME type. Image and audio files are returned as image/audio content; any other file type is returned as an embedded resource. Only works within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.611Z",
+          "hash": "d9e3bcdf42f19566ab2cb6b6aada38a61b87648c3e122ffcf2f3c1a4fec02be8",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "path": {
+                "description": "The image, audio or other file to read as base64. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": ["path"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.611Z",
+          "proseHash": "fa38aac3f24cf15db437e7c88d0106dc9c2ec8aa6e3cf927cb112bc67e787de2",
+          "schemaHash": "cf61ebeb18b39dd8332170fa8d2f1f1a5fc7d945e55662df3dd87a0a0f8ac410"
+        },
+        "read_multiple_files": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Read the contents of multiple files simultaneously. This is more efficient than reading files one by one when you need to analyze or compare multiple files. Each file's content is returned with its path as a reference. Failed reads for individual files won't stop the entire operation. Only works within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.611Z",
+          "hash": "ae64a7d8ad4800516c1a0d113e8baaef6df4e38039636bbee1e31021634e2070",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "paths": {
+                "description": "Array of file paths to read. Each path must be a string pointing to a valid file within allowed directories.",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": ["paths"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.611Z",
+          "proseHash": "d5a30eac51a3257ccd4b0acf3b70788f2b180fe1b9807c02644fa3389ebcbcb0",
+          "schemaHash": "780f819c81ab41feb13fc757d569d6fcbe0edd698d1e281be6e3829a441648e9"
+        },
+        "read_text_file": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Read the complete contents of a file from the file system as text. Handles various text encodings and provides detailed error messages if the file cannot be read. Use this tool when you need to examine the contents of a single file. Use the 'head' parameter to read only the first N lines of a file, or the 'tail' parameter to read only the last N lines of a file. Operates on the file as text regardless of extension. Only works within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.611Z",
+          "hash": "a006296943ea72d6cebb906bff4a7abe88bcd424571d7c0294e58a4a7eda8610",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "head": {
+                "description": "If provided, returns only the first N lines of the file",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "description": "The file to read as text. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              },
+              "tail": {
+                "description": "If provided, returns only the last N lines of the file",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": ["path"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.611Z",
+          "proseHash": "43033fa70cb5bafe3ded0443fe51f1edd90b4e9d45efac6118e4395d2524011f",
+          "schemaHash": "d62ff37f4fe2731f57f6ab50b831ed617d2d517b53a093d0b0b2d319789e3189"
+        },
+        "search_files": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Find files and directories by NAME, not by content: this tool never reads or searches inside files. It walks the tree under 'path' and matches a glob pattern against each entry's path relative to 'path' (case-sensitive). Use '*.ext' to match entries directly under 'path', and '**/*.ext' or '**/name' to match at any depth. Returns full paths to all matching items. Great for finding files when you don't know their exact location. Only searches within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.612Z",
+          "hash": "f577ee3682172251bb58a76ad351c5ccedd0718f6e5adb28e83005c58fecb2d9",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "excludePatterns": {
+                "default": [],
+                "description": "Patterns for entries to leave out, with their contents, matched against each entry's path relative to path. A pattern with no '*' matches that name at any depth ('node_modules' leaves out every node_modules directory); a pattern with '*' is a glob matched as written, and one ending in '/**' also leaves out the directory it names.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "path": {
+                "description": "The directory to search under. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              },
+              "pattern": {
+                "description": "Glob matched against each entry's path relative to path, never its content: '*.ts' matches directly under path, '**/*.ts' at any depth.",
+                "type": "string"
+              }
+            },
+            "required": ["path","pattern"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.612Z",
+          "proseHash": "9711172d30a3678c6b07a6a88046fa08a167417ef99c2da7cbcdae4186bbc206",
+          "schemaHash": "1874caed20cae3b933918111308683ec86e61029dc1e4b809726462d83fe7d0a"
+        },
+        "write_file": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": true,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Create a new file or completely overwrite an existing file with new content. Use with caution as it will overwrite existing files without warning. Handles text content with proper encoding. Only works within allowed directories.",
+          "firstSeen": "2026-11-29T00:48:24.611Z",
+          "hash": "d2d7876b9123d50a5a3c486cf337120d3f70cef0e3b4fba9f4c3218a7466e5be",
+          "inputSchema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "properties": {
+              "content": {
+                "description": "The complete text the file will contain, replacing any it had",
+                "type": "string"
+              },
+              "path": {
+                "description": "The file to create, or to overwrite if it exists; its parent directory must exist. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+                "type": "string"
+              }
+            },
+            "required": ["path","content"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:24.611Z",
+          "proseHash": "182c8895da7eacc6f301ba5895d779aca5c0a29cf622fa14f34f728657f79688",
+          "schemaHash": "20cf43c9278ed01a6323550bab058ac768a60599e6e9045b6b20f00b424ad81f"
+        }
+      }
+    }
+  },
+  "version": 1
+}

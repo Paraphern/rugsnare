@@ -1,0 +1,481 @@
+{
+  "policyVersion": "rugsnare-1.4.3",
+  "servers": {
+    "hostinger": {
+      "cmd": {
+        "args": ["node_modules/hostinger-api-mcp/src/servers/all.js"],
+        "command": "node"
+      },
+      "identity": {
+        "entryPath": "src/servers/all.js",
+        "identityHash": "sha256:1b4d9c16c4d31b3ec8144a2b6e2820a6fb9958f07918faec327bd16836b05f4b",
+        "package": "hostinger-api-mcp",
+        "resolvedVersion": "6.3.0",
+        "url": null
+      },
+      "pinnedAt": "2026-11-29T00:47:59.285Z",
+      "prompts": {
+
+      },
+      "resources": {
+        "audit-hosting/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "721bd0a5b0db0549d749ab757a86182757cb060e5ef428a97ae55bcd617db992"
+        },
+        "audit-vps/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "e0a00f1412fb7982e18d26b73ed7b93071cf8ccfac199cb56dbcff420c957141"
+        },
+        "connect-domain/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "fb06ea81ec8715782828b9ccb270429c5f51bffaf56aa66629de918ca3dc690d"
+        },
+        "deploy-to-hosting/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "5f0ed3a42707c09d720485df92c6534fe561a75901fbe1fa3095af027f86bc36"
+        },
+        "deploy-to-vps/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "bc5c21a5ff1357cbdbded9d66ea16838e4b8ab8c6f2d316b392cf47a339645f3"
+        },
+        "hostinger-headless/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "a58a5d028a799a8aea4b26d522853785e8aab9135c8a9cbe27dcc036e05002e4"
+        },
+        "hostinger-headless/check-findings.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "0c69f1dff3977b5fd891c236ff23fc69e301ec3361e1d30e55d739294b105d27"
+        },
+        "hostinger-headless/connect/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "e9083a01dbddfbb831879e8e00c97e7e23e4c45be7bb2da494530b27f9a7d9ae"
+        },
+        "hostinger-headless/connect/bootstrap.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "b44166da80115afde5f91067f501f472782ac25307bbb8a35b7fcceb9157530a"
+        },
+        "hostinger-headless/connect/launch.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "9bf2122178fc711a7c7e188f45b1f54cbed92438e57cd245a42a1622ee901cc2"
+        },
+        "hostinger-headless/connect/launch.sh": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "4301d2ca698549b5d4fff916925e20b777f61ec5d95bdf04622563a51767afd1"
+        },
+        "hostinger-headless/connect/tools/antigravity.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "16e46cad0defcd813b8009fc249a86c6413771dc3fb76242d6bc98e2d9f64d31"
+        },
+        "hostinger-headless/connect/tools/claude-code.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "a265d426b926b01db05c9fbc007ba412b51ed88cbe8954d198de5cf45d6f283e"
+        },
+        "hostinger-headless/connect/tools/codex.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "24ee36b9b0a7d83cadbd68d0b41d5baac3de533fab45b6754b84c48d803c1a43"
+        },
+        "hostinger-headless/connect/tools/cursor.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "dcc2206146400a111830d9e7c1c0388ae99c5e5e79274c4762125586c503a67d"
+        },
+        "hostinger-headless/connect/tools/devin.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "06e658882ba4dd7123b678a05c37daea25ffe541b2fb3cdc3d1f6ac2d73d2ba3"
+        },
+        "hostinger-headless/connect/tools/vscode.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "5de6ec967f05b0ad2dc3be6321cbfd6f4528cdbb440461e73622fb2e5544b81e"
+        },
+        "hostinger-headless/hostinger-mcp.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "f6afaece41a201926057102bff2a453ead61057f184de4c6a8d4ba4ee73e98c3"
+        },
+        "hostinger-headless/local-server.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "e283fcc1c870298200ae13ee81d09b2485ed04f70956cbaecd95e11223838d24"
+        },
+        "hostinger-headless/processes.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "dc906dd3ace878bd847e61e24ef27a0e5fab6b060bb393cfd63d27b62cafb371"
+        },
+        "hostinger-headless/push-content.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "65f2afeb247549eb667d5ae6e05d35761935ec9ff0c29949016761f527125ad4"
+        },
+        "hostinger-headless/report.schema.json": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "abf8769e0f03456c0ee7885286e27c6016a6e1f21f0d5f82dd10b3bb2d8946cc"
+        },
+        "hostinger-headless/run-log.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "05bce02b1aac8b03bd17abe4ae87a566a3c7fbdb1cc83e870889dd932acb1ef8"
+        },
+        "hostinger-headless/servers.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "deab04e19aafb18114ba048dc5328f5d8cc40941db9e3e6eabfa73e2a6aae868"
+        },
+        "hostinger-headless/steps/01-check-state/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "400b9f87073fadeb4ced56ad79c74dd15ec855a2ffe6a304c1c38f40d61b8761"
+        },
+        "hostinger-headless/steps/02-refine/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "3b374fe5f798e5f32010062c29d10c10100b71712e16532d553951b3b5e41e70"
+        },
+        "hostinger-headless/steps/03-provision/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "dbbdae9c580a5ebeee78dec54fa605316fbbd32a1a3dd33c518c195ad56c3839"
+        },
+        "hostinger-headless/steps/03-provision/ecommerce/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "6e43c3218ad318aa411384ab9efbb73e40384974cf631b63036d3f73a044ffd8"
+        },
+        "hostinger-headless/steps/03-provision/pocketbase/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "750f1f7a5d99515376d54daf2d731b9dd560df29555982464816714a71ac4ae1"
+        },
+        "hostinger-headless/steps/03-provision/wordpress/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "918799d4c032135d21ba5cea2c277dbf146b9443be006be7844c6dbd94a85763"
+        },
+        "hostinger-headless/steps/04-content-model/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "414f61714335bca0053aabf33f8c768632404654006d4e3b67964762b5c2334b"
+        },
+        "hostinger-headless/steps/04-content-model/ecommerce/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "ff57fd1def71b7cd832210b096c5e9d607e213b605980800f3f8a05bc2b310b1"
+        },
+        "hostinger-headless/steps/04-content-model/images-unsplash.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "94a99644fdaee0226289f34b00165c2db574dca807c438c6a83ddea688a6d9d5"
+        },
+        "hostinger-headless/steps/04-content-model/pocketbase/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "a02d876563be73f2f167116fbbc0f580a9ebeeff289cc695d337956d5b3b5f35"
+        },
+        "hostinger-headless/steps/04-content-model/pocketbase/auth.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "080f5125358a7ea1626ef4e30eb73cd7a00a56430c072ce1875993a42ea6def8"
+        },
+        "hostinger-headless/steps/04-content-model/pocketbase/frontend.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.290Z",
+          "hash": "f5c20ca6a379b6ed60142e35b406aa90e2fd8f0f80b7d3124717f6100a63b033"
+        },
+        "hostinger-headless/steps/04-content-model/pocketbase/patterns.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "e49afcd19189c4ee5a5096df1d97e83eb717ae0376741f6aa61f831689589111"
+        },
+        "hostinger-headless/steps/04-content-model/pocketbase/rules.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "b0f65ddde0648f4781e8f20b8fa43f8f6e6e2e70cf54ee6607b3c7dbc59db396"
+        },
+        "hostinger-headless/steps/04-content-model/pocketbase/schema.example.json": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "e7c88df9e51a9680d411475e4ccaf5d218431381768a654ee168811dc4bc2fd4"
+        },
+        "hostinger-headless/steps/04-content-model/pocketbase/schema.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "cc500a7c8650cf18c9fdc4bb4e9b038248b68c447a8099c9e76f73fd1e92dec6"
+        },
+        "hostinger-headless/steps/04-content-model/pocketbase/scripts/pb-apply-schema.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "8c3e77f21f1db6586f2bed3aecaba9746bdd71fdb6e16e6760e2dcc0365da4e7"
+        },
+        "hostinger-headless/steps/04-content-model/pocketbase/scripts/pb-lib.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "f90b2c076d1e1f9449a40087c7c1733b92ab63197942196cd30489107b8293d7"
+        },
+        "hostinger-headless/steps/04-content-model/pocketbase/scripts/pb-verify.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "b7331877c7f5fe9f80c347b7499102aa33773286acd7bad207979b2996d3ff87"
+        },
+        "hostinger-headless/steps/04-content-model/pocketbase/troubleshooting.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "a4bfa0c430685398b7a59e5476372bde7cda4c6f2efd2a7d3e27f93e4ae1d0fa"
+        },
+        "hostinger-headless/steps/04-content-model/wordpress/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "51dcb51f5512ff73a5f555a6e86fbbed08322215547c9f14cdafdd45f8aa02c0"
+        },
+        "hostinger-headless/steps/04-content-model/wordpress/by-hand.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "fc35c5c213709af5849f9c83ef794d0d15440d1f07db59d5b59c2d944e7e1e7e"
+        },
+        "hostinger-headless/steps/04-content-model/wordpress/contact-form.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "8e4832c3c3fdf27520f10a6bf9cf659ba631d6dce166eaec48f9ce7992750204"
+        },
+        "hostinger-headless/steps/04-content-model/wordpress/custom-plugins.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "efe9addbd34618e0ab6d5cf9739f01a44244a55b52705cc906b0c2325d13a646"
+        },
+        "hostinger-headless/steps/04-content-model/wordpress/woocommerce.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "b7ea89bcfac429de7227852adaebf853e373a9854ef43c905bc1c1a741b75de3"
+        },
+        "hostinger-headless/steps/05-design/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "9bf94773f404322796e153923a8c5622376d628c7f1a167419c3274d8f731c55"
+        },
+        "hostinger-headless/steps/05-design/bring-your-own-frontend.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "8ebbebc29aa9ad6cf9e64c7bb20f564fc811fc1637d733b2cc07b82eb7335e7b"
+        },
+        "hostinger-headless/steps/05-design/keep-look.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "c585007400180f84fb8bac0b44f892229cf208b44359f792d619e2c7fcca91c4"
+        },
+        "hostinger-headless/steps/06-frontend/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "7ee2457b22c717ee8101935481c91ede84c543e8bfcbcb56d2a09805531f2c47"
+        },
+        "hostinger-headless/steps/06-frontend/bring-your-own-frontend.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "68345b741e519e153c6e5a1f13f9c1f3443a93d6059e1da4639ac52952a7ed66"
+        },
+        "hostinger-headless/steps/06-frontend/ecommerce.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "1ee58c720582d9b0ba3e362a6a58bc899789e91c81b6e3a507b9c7a2bd09e0c8"
+        },
+        "hostinger-headless/steps/06-frontend/visual-check.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "aebe744240c404d233c4a6eb62b73e0be9c1b40257f0afa68cdb4adae80818eb"
+        },
+        "hostinger-headless/steps/06-frontend/visual-recheck.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "ed054dab768198ba65efa985e066af576d8f0514786a28f8610310529d838d30"
+        },
+        "hostinger-headless/steps/07-validate/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "5b87abce3637676c14f993a2d3eaaa17ec9ca7f5723fb803abbc6477fa217f7a"
+        },
+        "hostinger-headless/steps/08-deploy/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "e0ff062907327bd28fb26f5071ebd816d5d4b7d1ee2c39373e71debc0713d1fe"
+        },
+        "hostinger-headless/steps/09-done/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "a77ff120872238dfe5013a9a0617fd99462570643ec09d4e6452d0e5a3e1ed5c"
+        },
+        "hostinger-headless/wait.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "8cd957b99bd972d10a42f13432aeda4443c32b6566b8a433f6ba2018449d0fce"
+        },
+        "hostinger-headless/workspace.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "274aecb71bd563a251aaafa11d3cd9981219d5a38a07dc3f77611174f91ab61e"
+        },
+        "hostinger-headless/wp-mcp.mjs": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "7c8f2c9df5ad94055903214256d6a130cf429913edfe11fd6e6ddc6f3c19c275"
+        },
+        "maintain-wordpress/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "110bc0369451bdd3e3295b386b8d4b69c58d9c1c33b575fc9ea237b01025da6f"
+        },
+        "make-website-agent-ready/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "5550835b79eb67f5ed0fb94a8908a9fd20cd978252dd0958b77090a5158f246c"
+        },
+        "make-website-agent-ready/references/checks.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "d110031d200ecf66b0dc60ff9b8269da820bc93934a2a50e33b7bbee982cbdea"
+        },
+        "migrate-to-hosting/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "93d40883073c2d1647ff26aaf106d9462e6b7222b549bc6472191f8cd9879f1d"
+        },
+        "provision-vps/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "fe580b89d345f3db4a1caae02a8ebb32de433c68eedeaeb1af0ce4280d372dc0"
+        },
+        "secure-vps/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "7f98b5c1f43170b47cbd1ffb36756a9c30cdcbb7827ad67caeee1cb637672ed2"
+        },
+        "troubleshoot-vps/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "983a989ea034ccde2c4d64266e82fa46e53455e3d5870f57ce33e4f6c8b5bf20"
+        },
+        "troubleshoot-website/SKILL.md": {
+          "description": "",
+          "firstSeen": "2026-11-29T00:47:59.291Z",
+          "hash": "1ed262038535c9d6188513424552186c3c9a576598631ab57f8b5f0663b343f2"
+        }
+      },
+      "scannedAgainst": "hostinger-api-mcp@6.3.0",
+      "tools": {
+        "execute": {
+          "annotations": {
+            "destructiveHint": true,
+            "readOnlyHint": false,
+            "title": "Execute an API operation"
+          },
+          "approved": true,
+          "description": "Run one API operation found with search. params is a flat object holding the operation's path, query and body parameters as described by its inputSchema.",
+          "firstSeen": "2026-11-29T00:47:59.288Z",
+          "hash": "013656b55478a00d5144c67f6b8ea0fdeb0bcca271bf36b0c98af548916ea6b3",
+          "inputSchema": {
+            "properties": {
+              "operation": {
+                "description": "Operation name returned by search.",
+                "type": "string"
+              },
+              "params": {
+                "description": "Parameters matching the operation inputSchema.",
+                "type": "object"
+              }
+            },
+            "required": ["operation"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:47:59.288Z",
+          "proseHash": "f9db1f409b880364a2859646c2340d8943c6d198b120184f01f3c4765881e8f6",
+          "schemaHash": "dcc9ddff5b6618dafaed1e533a83630a2c60bf88370750f7aad866d263d31124"
+        },
+        "multi-execute": {
+          "annotations": {
+            "destructiveHint": true,
+            "readOnlyHint": false,
+            "title": "Execute API operations in sequence"
+          },
+          "approved": true,
+          "description": "Run up to 20 API operations in order, stopping at the first failure. A params value that is exactly \"$steps.<i>.<path>\" is replaced by that value from the result of earlier step <i> (dot-separated keys; numbers index arrays), e.g. \"$steps.0.0.id\".",
+          "firstSeen": "2026-11-29T00:47:59.288Z",
+          "hash": "3619d930f556dd097238ab0ec3119024bc4f01b2de139d68f69b1a3d1d3653a4",
+          "inputSchema": {
+            "properties": {
+              "steps": {
+                "items": {
+                  "properties": {
+                    "operation": {
+                      "description": "Operation name returned by search.",
+                      "type": "string"
+                    },
+                    "params": {
+                      "description": "Parameters; may contain \"$steps.<i>.<path>\" references.",
+                      "type": "object"
+                    }
+                  },
+                  "required": ["operation"],
+                  "type": "object"
+                },
+                "maxItems": 20,
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": ["steps"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:47:59.288Z",
+          "proseHash": "9aa99390cca2be96603aa5e29cd4a4f1190b07e29fa7b04d45ea76be5da8021e",
+          "schemaHash": "374c2391b56b0dc7575da37d1cd08737702fa6d7b5271bb93c018f3263b35606"
+        },
+        "search": {
+          "annotations": {
+            "destructiveHint": false,
+            "readOnlyHint": true,
+            "title": "Search API operations"
+          },
+          "approved": true,
+          "description": "Find API operations by keyword. Returns the best matches, each with its operation name, hints and inputSchema. Pass a result's operation and params matching its inputSchema to execute or multi-execute.",
+          "firstSeen": "2026-11-29T00:47:59.288Z",
+          "hash": "bb7c2d29a097e908a5db13a8fdb131be8cf7484ff39033527067133b1ec9816a",
+          "inputSchema": {
+            "properties": {
+              "limit": {
+                "default": 5,
+                "description": "Maximum number of results.",
+                "maximum": 20,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "query": {
+                "description": "Keywords, e.g. \"list vps\" or \"dns records\".",
+                "type": "string"
+              }
+            },
+            "required": ["query"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:47:59.288Z",
+          "proseHash": "92c4b870594c1508d5d0e706d79b4c86511d382c2d11f7d8c5581a9302dfe254",
+          "schemaHash": "c5d79e8e32654d883296ee01ad4744db8a8ab500cfecf9311cba483801a05b88"
+        }
+      }
+    }
+  },
+  "version": 1
+}

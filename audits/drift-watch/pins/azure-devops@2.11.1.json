@@ -1,0 +1,3230 @@
+{
+  "policyVersion": "rugsnare-1.4.3",
+  "servers": {
+    "azure-devops": {
+      "cmd": {
+        "args": ["node_modules/@azure-devops/mcp/dist/index.js","dummy-org","--authentication","envvar"],
+        "command": "node"
+      },
+      "identity": {
+        "entryPath": "dist/index.js",
+        "identityHash": "sha256:960f2a454a879982343a959a838b5180ef42a2e79b36c8bfb57354bf86187208",
+        "package": "@azure-devops/mcp",
+        "resolvedVersion": "2.11.1",
+        "url": null
+      },
+      "pinnedAt": "2026-11-29T00:48:01.176Z",
+      "prompts": {
+
+      },
+      "resources": {
+
+      },
+      "scannedAgainst": "@azure-devops/mcp@2.11.1",
+      "tools": {
+        "advsec_get_alert_details": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Get detailed information about a specific Advanced Security alert.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "8a5b1c5a0a7258a153a59448121a6056b26f650446e4cd1bb24478a922cb2608",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "alertId": {
+                "description": "The ID of the alert to retrieve details for.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project.",
+                "type": "string"
+              },
+              "ref": {
+                "description": "Git reference (branch) to filter the alert.",
+                "type": "string"
+              },
+              "repository": {
+                "description": "The name or ID of the repository containing the alert.",
+                "type": "string"
+              }
+            },
+            "required": ["project","repository","alertId"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "3d331acd5363d1f25bf69ec0b0a90fd181ced41a574a81c8ce9721af249eb838",
+          "schemaHash": "e69caa0bd1a96b07e407590a9a4147fa1d6df5a45019cc66e463b3d6ed336515"
+        },
+        "advsec_get_alerts": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve Advanced Security alerts for a repository. Results are scoped to the specified project and repository. Branch filters (onlyDefaultBranch, ref) apply only to code, dependency, and license alerts; they are not applicable to secret alerts and are ignored by the service, so they neither include nor exclude secrets. To narrow secret alerts by confidence, pass a single 'confidenceLevels' value ('High' or 'Other'); selecting every level is treated as no confidence filter.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "ed8241b934349e50918ded82982efd6fa3c8d13597eacbe11be9297ff3dc6535",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "alertType": {
+                "description": "Filter alerts by type. If not specified, returns all alert types.",
+                "enum": ["Unknown","Dependency","Secret","Code","License"],
+                "type": "string"
+              },
+              "confidenceLevels": {
+                "description": "Only applicable to secret alerts. Accepted values are 'High' and 'Other'. Pass a single value (e.g. ['High']) to narrow secrets to that confidence level. Leave unset to return secrets without a confidence filter. Do not select both levels to widen results: the Alerts service does not accept a multi-value confidence filter and would return no alerts, so this tool treats an all-levels selection as no filter and omits it.",
+                "items": {
+                  "enum": ["High","Other"],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "continuationToken": {
+                "description": "Continuation token for pagination.",
+                "type": "string"
+              },
+              "onlyDefaultBranch": {
+                "description": "For non-secret alerts: if true (the service default when omitted) only return alerts found on the default branch; if false, return alerts from all branches. Ignored when 'ref' is provided. Not applicable to secret alerts and ignored by this tool when alertType is 'Secret'. When alertType is unspecified, this filter is still sent and may exclude secret alerts from the results; query alertType 'Secret' separately to retrieve all secrets.",
+                "type": "boolean"
+              },
+              "orderBy": {
+                "default": "severity",
+                "description": "Order results by specified field. Defaults to 'severity'.",
+                "enum": ["id","firstSeen","lastSeen","fixedOn","severity"],
+                "type": "string"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project.",
+                "type": "string"
+              },
+              "ref": {
+                "description": "Filter non-secret alerts by git reference (branch), e.g. 'refs/heads/main'. When omitted and onlyDefaultBranch is true, only alerts on the default branch are returned. Not applicable to secret alerts and ignored by this tool when alertType is 'Secret'. When alertType is unspecified, this filter is still sent and may exclude secret alerts from the results; query alertType 'Secret' separately to retrieve all secrets.",
+                "type": "string"
+              },
+              "repository": {
+                "description": "The name or ID of the repository to get alerts for.",
+                "type": "string"
+              },
+              "ruleId": {
+                "description": "Filter alerts by rule ID.",
+                "type": "string"
+              },
+              "ruleName": {
+                "description": "Filter alerts by rule name.",
+                "type": "string"
+              },
+              "severities": {
+                "description": "Filter alerts by severity level. If not specified, returns alerts at any severity.",
+                "items": {
+                  "enum": ["Low","Medium","High","Critical","Note","Warning","Error","Undefined"],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "states": {
+                "description": "Filter alerts by state. If not specified, returns alerts in any state.",
+                "items": {
+                  "enum": ["Unknown","Active","Dismissed","Fixed","AutoDismissed"],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "toolName": {
+                "description": "Filter alerts by tool name.",
+                "type": "string"
+              },
+              "top": {
+                "default": 100,
+                "description": "Maximum number of alerts to return. Defaults to 100.",
+                "type": "number"
+              },
+              "validity": {
+                "description": "Only applicable to secret alerts. If omitted, alerts of all validity statuses are returned (no validity filter is applied). Filtering by validity may return fewer alerts than 'top'; use the continuation token to fetch any remaining alerts.",
+                "items": {
+                  "enum": ["None","Unknown","Active","Inactive"],
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["project","repository"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "a2dc6a91cd448a4c4079888e2b37a75a3e844e7cfbb1beddad5d70254ec387e2",
+          "schemaHash": "bc369f341c067a2e4fbeb76cb1fab14cf33433755d10223a000816d9af8fae51"
+        },
+        "core_get_identity_ids": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve Azure DevOps identity IDs for a provided search filter.",
+          "firstSeen": "2026-11-29T00:48:01.182Z",
+          "hash": "50903c43bc6822c091027ff2acfb23ca388a4ef277034dbb497b738aa23a545a",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "searchFilter": {
+                "description": "Search filter (unique name, display name, email) to retrieve identity IDs for.",
+                "type": "string"
+              }
+            },
+            "required": ["searchFilter"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.182Z",
+          "proseHash": "3266552743f0e290078db221f68567d15777884534de7716f4006979c889b8e1",
+          "schemaHash": "5d3560d182aa58e36d41ca3b35cdb5c6db54e0c6b8f62d1f397ed50893cb782c"
+        },
+        "core_list_project_teams": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve a list of teams for an Azure DevOps project. If a project is not specified, you will be prompted to select one.",
+          "firstSeen": "2026-11-29T00:48:01.182Z",
+          "hash": "ccb86faaa54547a9ef3f32ea358f4e71faa520637d336a3bceb38245323079df",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "mine": {
+                "description": "If true, only return teams that the authenticated user is a member of.",
+                "type": "boolean"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Reuse from prior context if already known. If not provided, a project selection prompt will be shown.",
+                "type": "string"
+              },
+              "skip": {
+                "description": "The number of teams to skip for pagination. Defaults to 0.",
+                "type": "number"
+              },
+              "top": {
+                "description": "The maximum number of teams to return. Defaults to 100.",
+                "type": "number"
+              }
+            },
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.182Z",
+          "proseHash": "f911c8f5e75075507aa6728075d0d02419a78f0fce96b72f0c93955ff9e16351",
+          "schemaHash": "5152c20701b634ef24590945d8750fbec61e5562f7c8d379e77b337b554cbe58"
+        },
+        "core_list_projects": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve a list of projects in your Azure DevOps organization.",
+          "firstSeen": "2026-11-29T00:48:01.182Z",
+          "hash": "c49799d276da432654ad5c0815b96044d829386f17332733618f7024ec5f48f6",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "continuationToken": {
+                "description": "Continuation token for pagination. Used to fetch the next set of results if available.",
+                "type": "number"
+              },
+              "projectNameFilter": {
+                "description": "Filter projects by name. Supports partial matches.",
+                "type": "string"
+              },
+              "skip": {
+                "description": "The number of projects to skip for pagination. Defaults to 0.",
+                "type": "number"
+              },
+              "stateFilter": {
+                "default": "wellFormed",
+                "description": "Filter projects by their state. Defaults to 'wellFormed'.",
+                "enum": ["all","wellFormed","createPending","deleted"],
+                "type": "string"
+              },
+              "top": {
+                "description": "The maximum number of projects to return. Defaults to 100.",
+                "type": "number"
+              }
+            },
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.182Z",
+          "proseHash": "e60784d0568df7c5b3f6fcad983fffde66d7f5d3530f3c305a27d1e717408600",
+          "schemaHash": "1b38f730b30ef58e56986bf7eb46a2e017ab83463af3250b5ece2012b1dc2043"
+        },
+        "pipelines_artifact": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Retrieve and download build artifacts. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.183Z",
+          "hash": "162c7a9686b11b8937eee1146b775274b106b59f429113ae7767f125af909f6b",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: list (list artifacts for a build), download (download a named build artifact).",
+                "enum": ["list","download"],
+                "type": "string"
+              },
+              "artifactName": {
+                "description": "Name of the artifact. Required for: download.",
+                "type": "string"
+              },
+              "buildId": {
+                "description": "ID of the build. Required for all actions.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "destinationPath": {
+                "description": "Relative local path to download the artifact to. If not provided, returns base64 content. Used for: download.",
+                "type": "string"
+              },
+              "project": {
+                "description": "Project ID or name.",
+                "type": "string"
+              }
+            },
+            "required": ["action","project","buildId"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.183Z",
+          "proseHash": "78ebe83bbe95af6528a1e3c7041a505ffc3b1e9a788fcf11c2609b82287c6903",
+          "schemaHash": "ef8639526b2da797e727a3b3044398257ee8c5ea1a127aeeaf12b6ecfda94ef3"
+        },
+        "pipelines_build": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve build data for a project. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.183Z",
+          "hash": "78b1cde277feae709106599351b2c0f5a46dc3c8c27b6d82eeb31c74c427c00c",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: list (list builds with optional filters), get_status (get status, issues, and report metadata for a build), get_changes (get commits and work items associated with a build).",
+                "enum": ["list","get_status","get_changes"],
+                "type": "string"
+              },
+              "branchName": {
+                "description": "Branch name to filter builds. Used for: list.",
+                "type": "string"
+              },
+              "buildId": {
+                "description": "ID of the build. Required for: get_status, get_changes.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "buildIds": {
+                "description": "Array of specific build IDs to retrieve. Used for: list.",
+                "items": {
+                  "minimum": 1,
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "buildNumber": {
+                "description": "Build number to filter builds. Used for: list.",
+                "type": "string"
+              },
+              "continuationToken": {
+                "description": "Token for continuing paged results. Used for: list, get_changes.",
+                "type": "string"
+              },
+              "definitions": {
+                "description": "Array of build definition IDs to filter builds. Used for: list.",
+                "items": {
+                  "minimum": 1,
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "deletedFilter": {
+                "description": "Filter for deleted builds (see QueryDeletedOption enum). Used for: list.",
+                "type": "number"
+              },
+              "includeSourceChange": {
+                "description": "Whether to include source changes in results. Used for: get_changes.",
+                "type": "boolean"
+              },
+              "maxBuildsPerDefinition": {
+                "description": "Maximum number of builds per definition. Used for: list.",
+                "type": "number"
+              },
+              "maxTime": {
+                "description": "Maximum finish time to filter builds. Used for: list.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "minTime": {
+                "description": "Minimum finish time to filter builds. Used for: list.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "project": {
+                "description": "Project ID or name.",
+                "type": "string"
+              },
+              "properties": {
+                "description": "Array of property names to include in results. Used for: list.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "queryOrder": {
+                "description": "Order in which builds are returned. Used for: list.",
+                "enum": ["FinishTimeAscending","FinishTimeDescending","QueueTimeDescending","QueueTimeAscending","StartTimeDescending","StartTimeAscending"],
+                "type": "string"
+              },
+              "queues": {
+                "description": "Array of queue IDs to filter builds. Used for: list.",
+                "items": {
+                  "minimum": 1,
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "reasonFilter": {
+                "description": "Reason filter (see BuildReason enum). Used for: list.",
+                "type": "number"
+              },
+              "repositoryId": {
+                "description": "Repository ID to filter builds. Used for: list.",
+                "type": "string"
+              },
+              "repositoryType": {
+                "description": "Repository type to filter builds. Used for: list.",
+                "enum": ["TfsGit","GitHub","BitbucketCloud"],
+                "type": "string"
+              },
+              "requestedFor": {
+                "description": "User ID or name who requested the build. Used for: list.",
+                "type": "string"
+              },
+              "resultFilter": {
+                "description": "Result filter (see BuildResult enum). Used for: list.",
+                "type": "number"
+              },
+              "statusFilter": {
+                "description": "Status filter (see BuildStatus enum). Used for: list.",
+                "type": "number"
+              },
+              "tagFilters": {
+                "description": "Array of tags to filter builds. Used for: list.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "top": {
+                "description": "Maximum number of builds to return. Used for: list, get_changes.",
+                "type": "number"
+              }
+            },
+            "required": ["action","project"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.183Z",
+          "proseHash": "1d583b160276a520f8f40f6bd1ed8b7452b6cddb2b2e7650393db722cf14c66c",
+          "schemaHash": "4bf1f7e421a4f41e7cb656588a7b3d8669f6836f202751f7bb4dee5848af6c07"
+        },
+        "pipelines_build_log": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve build log data for a project. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.183Z",
+          "hash": "1d70d908a0b7c4f853f938efe3df400d56749d1327e7db5e539cfdffca20caef",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: list (list available logs for a build), get_content (get the text content of a specific log by ID).",
+                "enum": ["list","get_content"],
+                "type": "string"
+              },
+              "buildId": {
+                "description": "ID of the build. Required for all actions.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "endLine": {
+                "description": "Ending line number for the log content, defaults to end of log. Used for: get_content.",
+                "type": "number"
+              },
+              "logId": {
+                "description": "ID of the log to retrieve. Required for: get_content.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "project": {
+                "description": "Project ID or name.",
+                "type": "string"
+              },
+              "startLine": {
+                "description": "Starting line number for the log content, defaults to 0. Used for: get_content.",
+                "type": "number"
+              }
+            },
+            "required": ["action","project","buildId"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.183Z",
+          "proseHash": "9cb03b0dd69915e6e9337555ae8eaa3e9e05ca59a4a9ad64fe5f00a576440f73",
+          "schemaHash": "880180e9fb5eab755c9b6aa8959b0c973a434c8fe84ddfc320de0bdd93ea92a4"
+        },
+        "pipelines_definition": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve pipeline definition data for a project. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.183Z",
+          "hash": "7a3f1fcabf69e3dfbef6b00ebf98ebf68c430090f855ca0803c85238a0459696",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: list (list pipeline definitions with optional filters), list_revisions (list revision history for a pipeline definition).",
+                "enum": ["list","list_revisions"],
+                "type": "string"
+              },
+              "builtAfter": {
+                "description": "Return definitions that have builds after this date. Used for: list.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "continuationToken": {
+                "description": "Token for continuing paged results. Used for: list.",
+                "type": "string"
+              },
+              "definitionId": {
+                "description": "ID of the build definition. Required for: list_revisions.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "definitionIds": {
+                "description": "Array of definition IDs to filter. Used for: list.",
+                "items": {
+                  "minimum": 1,
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "includeAllProperties": {
+                "description": "Whether to include all properties in results. Used for: list.",
+                "type": "boolean"
+              },
+              "includeLatestBuilds": {
+                "description": "Whether to include the latest builds for each definition. Used for: list.",
+                "type": "boolean"
+              },
+              "minMetricsTime": {
+                "description": "Minimum metrics time to filter definitions. Used for: list.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "name": {
+                "description": "Name filter for build definitions. Used for: list.",
+                "type": "string"
+              },
+              "notBuiltAfter": {
+                "description": "Return definitions without builds after this date. Used for: list.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "path": {
+                "description": "Path filter for build definitions. Used for: list.",
+                "type": "string"
+              },
+              "processType": {
+                "description": "Process type to filter build definitions. Used for: list.",
+                "type": "number"
+              },
+              "project": {
+                "description": "Project ID or name.",
+                "type": "string"
+              },
+              "queryOrder": {
+                "description": "Order in which definitions are returned. Used for: list.",
+                "enum": ["None","LastModifiedAscending","LastModifiedDescending","DefinitionNameAscending","DefinitionNameDescending"],
+                "type": "string"
+              },
+              "repositoryId": {
+                "description": "Repository ID to filter definitions. Can be a GUID or name (auto-resolved for TfsGit). Used for: list.",
+                "type": "string"
+              },
+              "repositoryType": {
+                "description": "Repository type to filter definitions. Used for: list.",
+                "enum": ["TfsGit","GitHub","BitbucketCloud"],
+                "type": "string"
+              },
+              "taskIdFilter": {
+                "description": "Task ID to filter build definitions. Used for: list.",
+                "type": "string"
+              },
+              "top": {
+                "description": "Maximum number of definitions to return. Used for: list.",
+                "type": "number"
+              },
+              "yamlFilename": {
+                "description": "YAML filename to filter build definitions. Used for: list.",
+                "type": "string"
+              }
+            },
+            "required": ["action","project"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.183Z",
+          "proseHash": "ef106f450840146ca1b0b810fcebaa2498648e316d5a7c7d35c964b32af969aa",
+          "schemaHash": "a4b30c162860d49a4249a049a1d8068fdee686645a2b01d79ed098c358e6554d"
+        },
+        "pipelines_run": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve pipeline run data for a project. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.183Z",
+          "hash": "599ae7dffc711ed21834dfa418e4181b6801d40097afb05dbc39929710e8612e",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: get (get a single pipeline run), list (list runs for a pipeline).",
+                "enum": ["get","list"],
+                "type": "string"
+              },
+              "pipelineId": {
+                "description": "ID of the pipeline. Required for all actions.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "project": {
+                "description": "Project ID or name.",
+                "type": "string"
+              },
+              "runId": {
+                "description": "ID of the run. Required for: get.",
+                "minimum": 1,
+                "type": "number"
+              }
+            },
+            "required": ["action","project","pipelineId"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.183Z",
+          "proseHash": "69e0195a537d1e95d44a3f4e02e89260e7885ad68816255fa8e5344d1acbbaab",
+          "schemaHash": "d6860ae8738ca740d54aac1fa7ac29bdff0cc06abda24f23af3ad5f60daaa819"
+        },
+        "pipelines_write": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Write operations for pipelines and builds. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.183Z",
+          "hash": "3edda80b08140fd5395a96de81d10125ea7658c056fe7bd367c9bbb5f24f463f",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: run_pipeline (queue a new pipeline run), create_pipeline (create a new YAML pipeline definition), rename_pipeline (rename an existing pipeline definition), update_build_stage (cancel, retry, or run a stage on an in-flight build).",
+                "enum": ["run_pipeline","create_pipeline","rename_pipeline","update_build_stage"],
+                "type": "string"
+              },
+              "buildId": {
+                "description": "ID of the build to update. Required for: update_build_stage.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "folder": {
+                "description": "Folder path for the new pipeline. Used for: create_pipeline.",
+                "type": "string"
+              },
+              "forceRetryAllJobs": {
+                "default": false,
+                "description": "Whether to force retry all jobs in the stage. Used for: update_build_stage.",
+                "type": "boolean"
+              },
+              "name": {
+                "description": "Pipeline name. Required for: create_pipeline, rename_pipeline.",
+                "type": "string"
+              },
+              "pipelineId": {
+                "description": "ID of the pipeline. Required for: run_pipeline, rename_pipeline.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "pipelineVersion": {
+                "description": "Version of the pipeline to run. Used for: run_pipeline.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "previewRun": {
+                "description": "If true, returns the final YAML without creating a run. Used for: run_pipeline.",
+                "type": "boolean"
+              },
+              "project": {
+                "description": "Project ID or name.",
+                "type": "string"
+              },
+              "repositoryConnectionId": {
+                "description": "Service connection ID for GitHub repositories. Used for: create_pipeline.",
+                "type": "string"
+              },
+              "repositoryId": {
+                "description": "ID of the repository. Used for: create_pipeline.",
+                "type": "string"
+              },
+              "repositoryName": {
+                "description": "Name of the repository (for GitHub: owner/repo). Required for: create_pipeline.",
+                "type": "string"
+              },
+              "repositoryType": {
+                "description": "Type of the repository. Required for: create_pipeline.",
+                "enum": ["Unknown","GitHub","AzureReposGit","GitHubEnterprise","BitBucket","AzureReposGitHyphenated"],
+                "type": "string"
+              },
+              "resources": {
+                "description": "Resources to pass to the pipeline. Used for: run_pipeline.",
+                "properties": {
+                  "builds": {
+                    "additionalProperties": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "containers": {
+                    "additionalProperties": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "packages": {
+                    "additionalProperties": {
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "pipelines": {
+                    "additionalProperties": {
+                      "properties": {
+                        "runId": {
+                          "description": "Id of the source pipeline run.",
+                          "minimum": 1,
+                          "type": "number"
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "repositories": {
+                    "additionalProperties": {
+                      "properties": {
+                        "refName": {
+                          "description": "Reference name, e.g., refs/heads/main.",
+                          "type": "string"
+                        },
+                        "token": {
+                          "type": "string"
+                        },
+                        "tokenType": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["refName"],
+                      "type": "object"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "stageName": {
+                "description": "Name of the stage to update. Required for: update_build_stage.",
+                "type": "string"
+              },
+              "stagesToSkip": {
+                "description": "Stages to skip. Used for: run_pipeline.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "status": {
+                "description": "New status for the stage. Required for: update_build_stage.",
+                "enum": ["Cancel","Retry","Run"],
+                "type": "string"
+              },
+              "templateParameters": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Custom build parameters as key-value pairs. Used for: run_pipeline.",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "variables": {
+                "additionalProperties": {
+                  "properties": {
+                    "isSecret": {
+                      "type": "boolean"
+                    },
+                    "value": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "description": "Variables to pass to the pipeline. Used for: run_pipeline.",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "yamlOverride": {
+                "description": "YAML override (only valid with previewRun). Used for: run_pipeline.",
+                "type": "string"
+              },
+              "yamlPath": {
+                "description": "Path to the YAML file in the repository. Required for: create_pipeline.",
+                "type": "string"
+              }
+            },
+            "required": ["action","project"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.183Z",
+          "proseHash": "81134c55ca3cbe88a053f787691eedf90c370938c7ca8a40670cfe992f80f1cc",
+          "schemaHash": "813b132f0428ee49a52847173e8c47d48a4da5e201d87261f171172315877314"
+        },
+        "repo_branch": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve branch data for a repository. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.184Z",
+          "hash": "bbbd93e5e96d45629d2b8ee977932b3b812072798600f0b85669381da70b664e",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: get (get a branch by name), list (list branches in a repository), list_mine (list branches the current user has pushed to).",
+                "enum": ["get","list","list_mine"],
+                "type": "string"
+              },
+              "branchName": {
+                "description": "The name of the branch. Required for get.",
+                "type": "string"
+              },
+              "filterContains": {
+                "description": "Filter branches containing this string. Used for list and list_mine.",
+                "type": "string"
+              },
+              "project": {
+                "description": "Project ID or project name. Required when repositoryId is a name instead of a GUID.",
+                "type": "string"
+              },
+              "repositoryId": {
+                "description": "The ID or name of the repository. When using a name instead of a GUID, project must also be provided.",
+                "type": "string"
+              },
+              "top": {
+                "default": 100,
+                "description": "The maximum number of branches to return. Used for list and list_mine. Defaults to 100.",
+                "type": "number"
+              }
+            },
+            "required": ["action","repositoryId"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.184Z",
+          "proseHash": "4f07c965969ec389741376af3454f0b72c4c2b87eb1966db6158db16ee37d034",
+          "schemaHash": "cc3d8d31788724efd9e85cd591ad80b8fed2220ce116cdc3ee44bdd0e5a41852"
+        },
+        "repo_create_branch": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Create a new branch in the repository.",
+          "firstSeen": "2026-11-29T00:48:01.185Z",
+          "hash": "0deba6517339bd140627124c27cc2f70937101dbea774517a4c4bcb357eb9551",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "branchName": {
+                "description": "The name of the new branch to create, e.g., 'feature-branch'.",
+                "type": "string"
+              },
+              "project": {
+                "description": "Project ID or project name. Required when repositoryId is a repository name instead of a GUID.",
+                "type": "string"
+              },
+              "repositoryId": {
+                "description": "The ID or name of the repository where the branch will be created. When using a repository name instead of a GUID, the project parameter must also be provided.",
+                "type": "string"
+              },
+              "sourceBranchName": {
+                "default": "main",
+                "description": "The name of the source branch to create the new branch from. Defaults to 'main'.",
+                "type": "string"
+              },
+              "sourceCommitId": {
+                "description": "The commit ID to create the branch from. If not provided, uses the latest commit of the source branch.",
+                "type": "string"
+              }
+            },
+            "required": ["repositoryId","branchName"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.185Z",
+          "proseHash": "63506789496c2ba2826ccf401f9cd0eea1cf0019b8b429266ceb530281416376",
+          "schemaHash": "510f613fc6a1c59253bf34357c8f3ee1220ec4c4beb2578216eb5222bc30083e"
+        },
+        "repo_file": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve file data from a repository. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.184Z",
+          "hash": "02eb2cef7d1b0f83bdf39b7294ee9a93610af6dac2db4b636b77731ba2c7ff50",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: get_content (get the text content of a file at a specific branch, tag, or commit), list_directory (list files and folders in a directory).",
+                "enum": ["get_content","list_directory"],
+                "type": "string"
+              },
+              "path": {
+                "default": "/",
+                "description": "The file or directory path. Required for get_content. Defaults to '/' for list_directory.",
+                "type": "string"
+              },
+              "project": {
+                "description": "Project ID or project name. Required when repositoryId is a name.",
+                "type": "string"
+              },
+              "recursionDepth": {
+                "default": 1,
+                "description": "Maximum depth for recursive listing. Used for list_directory when recursive is true. Defaults to 1.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "recursive": {
+                "default": false,
+                "description": "Whether to list items recursively. Used for list_directory. Defaults to false.",
+                "type": "boolean"
+              },
+              "repositoryId": {
+                "description": "The ID or name of the repository.",
+                "type": "string"
+              },
+              "version": {
+                "description": "Version string: branch name, tag name, or commit SHA.",
+                "type": "string"
+              },
+              "versionType": {
+                "description": "How to interpret the version parameter. Defaults to 'Commit' for get_content and 'Branch' for list_directory.",
+                "enum": ["Branch","Tag","Commit"],
+                "type": "string"
+              }
+            },
+            "required": ["action","repositoryId"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.184Z",
+          "proseHash": "aead3bb4b04484861a746161538ed143cba8df67958d7dbb942f0785408baeee",
+          "schemaHash": "be4300f8d9992e9ffe624e8f78877e99c6198905b3ef8f065b0185b4398a0eb5"
+        },
+        "repo_file_write": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Create or update a text file in an existing repository branch and commit the change.",
+          "firstSeen": "2026-11-29T00:48:01.184Z",
+          "hash": "0a4c98735e1aaff03d88aa79b21df035d557d3d14c203b4765bdf78ea8266402",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "Whether to create a new file or update an existing file.",
+                "enum": ["create","update"],
+                "type": "string"
+              },
+              "branchName": {
+                "description": "The name of the existing branch to update, without the 'refs/heads/' prefix.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "commitMessage": {
+                "description": "The commit message for the file change.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "content": {
+                "description": "The complete UTF-8 text content to write to the file.",
+                "type": "string"
+              },
+              "expectedOldObjectId": {
+                "description": "The expected current commit ID of the branch. When provided, the push fails if the branch has moved. If omitted, the current branch head is retrieved before pushing.",
+                "type": "string"
+              },
+              "path": {
+                "description": "The absolute repository path of the file, for example '/src/example.ts'.",
+                "minLength": 1,
+                "type": "string"
+              },
+              "project": {
+                "description": "Project ID or project name. Required when repositoryId is a name.",
+                "type": "string"
+              },
+              "repositoryId": {
+                "description": "The ID or name of the repository.",
+                "type": "string"
+              }
+            },
+            "required": ["action","repositoryId","branchName","path","content","commitMessage"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.184Z",
+          "proseHash": "decc63d2019dfa8c08208dc3ba82eec0903b757d52112b72d31451f47dee3877",
+          "schemaHash": "551f6c244a6460249a59053947e67d528eb096357ad8d023a42080e9ad365b6f"
+        },
+        "repo_pull_request": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve pull request data for a specific repository or project, or retrieve one pull request by ID. For the authenticated user's active pull requests across the entire organization, use repo_pull_request_org.",
+          "firstSeen": "2026-11-29T00:48:01.184Z",
+          "hash": "6ddbd55a019a3aa80878e9b4f03c8c1ad72f90e6710794bb0b5766bd3e9fd573",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: get (get a pull request by ID), list (list pull requests in a repository or project), list_by_commits (find pull requests that contain specific commit IDs).",
+                "enum": ["get","list","list_by_commits"],
+                "type": "string"
+              },
+              "commits": {
+                "description": "Array of commit IDs to query. Required for list_by_commits.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "created_by_me": {
+                "default": false,
+                "description": "Filter pull requests created by the current user. Used for list.",
+                "type": "boolean"
+              },
+              "created_by_user": {
+                "description": "Filter pull requests created by a specific user email. Used for list.",
+                "type": "string"
+              },
+              "i_am_reviewer": {
+                "default": false,
+                "description": "Filter pull requests where the current user is a reviewer. Used for list.",
+                "type": "boolean"
+              },
+              "includeChangedFiles": {
+                "default": false,
+                "description": "Whether to include the list of changed files, compared against the common commit (iteration 0). When changedFilesSummary returns a nextSkip greater than 0, pass nextSkip and nextTop back as skip and top for the next page. Used for get.",
+                "type": "boolean"
+              },
+              "includeLabels": {
+                "default": false,
+                "description": "Whether to include labels. Used for get.",
+                "type": "boolean"
+              },
+              "includeWorkItemRefs": {
+                "default": false,
+                "description": "Whether to include work item references. Used for get.",
+                "type": "boolean"
+              },
+              "project": {
+                "description": "Project ID or name. Required for list_by_commits and when repositoryId is a name. Optional when repositoryId is a GUID.",
+                "type": "string"
+              },
+              "pullRequestId": {
+                "description": "The ID of the pull request. Required for get.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "queryType": {
+                "default": "LastMergeCommit",
+                "description": "Type of commit query. Used for list_by_commits.",
+                "enum": ["NotSet","LastMergeCommit","Commit"],
+                "type": "string"
+              },
+              "repository": {
+                "description": "Repository name or ID. Required for list_by_commits.",
+                "type": "string"
+              },
+              "repositoryId": {
+                "description": "The ID or name of the repository. Required for get. Optional for list. When using a name instead of a GUID, project must also be provided.",
+                "type": "string"
+              },
+              "skip": {
+                "default": 0,
+                "description": "The number of pull requests to skip (list), or of changed files to skip (get with includeChangedFiles). Defaults to 0.",
+                "type": "number"
+              },
+              "sourceRefName": {
+                "description": "Filter by source branch. Used for list.",
+                "type": "string"
+              },
+              "status": {
+                "default": "Active",
+                "description": "Filter pull requests by status. Used for list. Defaults to 'Active'.",
+                "enum": ["NotSet","Active","Abandoned","Completed","All"],
+                "type": "string"
+              },
+              "targetRefName": {
+                "description": "Filter by target branch. Used for list and create.",
+                "type": "string"
+              },
+              "top": {
+                "default": 100,
+                "description": "The maximum number of pull requests to return (list), or of changed files to return (get with includeChangedFiles). Defaults to 100.",
+                "type": "number"
+              },
+              "user_is_reviewer": {
+                "description": "Filter pull requests where a specific user is a reviewer (email). Used for list.",
+                "type": "string"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.184Z",
+          "proseHash": "ef56e7c4db9ce7919487f73ce9c2742f93751ab5b689688646b81f8dece9b56c",
+          "schemaHash": "2725ffb0c9d4826af3bb44e1d86395a26c20e508343b17baeb86a62cb52445b9"
+        },
+        "repo_pull_request_org": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "List active pull requests across all projects and repositories in the organization for the authenticated user. Use this tool for organization-wide requests such as 'my pull requests' or 'pull requests awaiting my review'. For a specific project, repository, or pull request ID, use repo_pull_request.",
+          "firstSeen": "2026-11-29T00:48:01.184Z",
+          "hash": "59d8d5c60dac40acfe4d1bebbb46628ffe5277b92b2c910d5674a44fac8738e3",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "is_reviewer": {
+                "default": false,
+                "description": "Set to true for active pull requests where the authenticated user is a reviewer. Set to false for active pull requests created by the authenticated user.",
+                "type": "boolean"
+              },
+              "reviewStatus": {
+                "default": "all",
+                "description": "Filter by the authenticated user's reviewer vote when is_reviewer is true: all includes every vote, approved includes Approved and Approved with suggestions, and pending includes only No vote.",
+                "enum": ["all","approved","pending"],
+                "type": "string"
+              },
+              "skip": {
+                "default": 0,
+                "description": "The number of active pull requests to skip before applying the reviewStatus filter. Defaults to 0.",
+                "type": "number"
+              },
+              "top": {
+                "default": 100,
+                "description": "The maximum number of active pull requests to retrieve before applying the reviewStatus filter. Defaults to 100.",
+                "type": "number"
+              }
+            },
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.184Z",
+          "proseHash": "9fe269eb0b6ea7a4e52bcdc22baca968d9f4d454488ac58908d62dc689f2519a",
+          "schemaHash": "15def57fb09c152ef2e5c15ffd059ddb48d81277721df2d8fb51d6e21c7c36c3"
+        },
+        "repo_pull_request_thread": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve pull request thread and comment data. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.184Z",
+          "hash": "d583d9147ec2282c858cec93345f6ae221346f9397a1af7b5014d9c04bfcd20b",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: list (list comment threads on a pull request), list_comments (list comments in a specific thread).",
+                "enum": ["list","list_comments"],
+                "type": "string"
+              },
+              "authorDisplayName": {
+                "description": "Filter threads by the display name of the thread author. Used for list.",
+                "type": "string"
+              },
+              "authorEmail": {
+                "description": "Filter threads by the email of the thread author. Used for list.",
+                "type": "string"
+              },
+              "baseIteration": {
+                "description": "The base iteration ID. Used for list.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "fullResponse": {
+                "default": false,
+                "description": "Return full JSON response instead of trimmed data.",
+                "type": "boolean"
+              },
+              "iteration": {
+                "description": "The iteration ID. Used for list.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "project": {
+                "description": "Project ID or project name. Required when repositoryId is a name instead of a GUID.",
+                "type": "string"
+              },
+              "pullRequestId": {
+                "description": "The ID of the pull request.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "repositoryId": {
+                "description": "The ID or name of the repository. When using a name instead of a GUID, project must also be provided.",
+                "type": "string"
+              },
+              "skip": {
+                "default": 0,
+                "description": "The number of results to skip. Defaults to 0.",
+                "type": "number"
+              },
+              "status": {
+                "description": "Filter threads by status. Used for list.",
+                "enum": ["Unknown","Active","Fixed","WontFix","Closed","ByDesign","Pending"],
+                "type": "string"
+              },
+              "threadId": {
+                "description": "The ID of the thread. Required for list_comments.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "top": {
+                "default": 100,
+                "description": "The maximum number of results to return. Defaults to 100.",
+                "type": "number"
+              }
+            },
+            "required": ["action","repositoryId","pullRequestId"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.184Z",
+          "proseHash": "61d03004369da5ecf887b9cc24393603cbc12395c7cf6147559bf46bfd0fbd0b",
+          "schemaHash": "114ad610b82c6acfbeefe06e5ef25a171f2d46557c8b1d1f54ef5c1a86c267cb"
+        },
+        "repo_pull_request_thread_write": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Write operations for pull request comment threads. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.185Z",
+          "hash": "be8f540f74c059fb044afa969cd8cf619da46390681683b229f273c28eb899d2",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: create (create a new comment thread on a pull request), reply (reply to a comment in a thread), update (update an existing comment), update_status (update the status of a comment thread).",
+                "enum": ["create","reply","update","update_status"],
+                "type": "string"
+              },
+              "changeTrackingId": {
+                "description": "The file change tracking ID from the pull request iteration changes. Used for create.",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "commentId": {
+                "description": "The ID of the comment to update. Required for update.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "content": {
+                "description": "The content of the comment. Required for create, reply, and update.",
+                "type": "string"
+              },
+              "filePath": {
+                "description": "The file path for the comment thread. Used for create.",
+                "type": "string"
+              },
+              "firstComparingIteration": {
+                "description": "The iteration on the left side of the diff. Used for create.",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "fullResponse": {
+                "default": false,
+                "description": "Return full JSON response. Used for reply and update.",
+                "type": "boolean"
+              },
+              "project": {
+                "description": "Project ID or project name. Required when repositoryId is a name instead of a GUID.",
+                "type": "string"
+              },
+              "pullRequestId": {
+                "description": "The ID of the pull request.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "repositoryId": {
+                "description": "The ID or name of the repository. When using a name instead of a GUID, project must also be provided.",
+                "type": "string"
+              },
+              "rightFileEndLine": {
+                "description": "End line in the right file. Used for create. Must be supplied together with rightFileEndOffset.",
+                "type": "number"
+              },
+              "rightFileEndOffset": {
+                "description": "End character offset in the right file. Used for create. Must be supplied together with rightFileEndLine.",
+                "type": "number"
+              },
+              "rightFileStartLine": {
+                "description": "Start line in the right file. Used for create.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "rightFileStartOffset": {
+                "description": "Start character offset in the right file. Used for create.",
+                "type": "number"
+              },
+              "secondComparingIteration": {
+                "description": "The iteration on the right side of the diff. Used for create.",
+                "maximum": 9007199254740991,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "status": {
+                "description": "The thread status. Used for create (defaults to 'Active'), optionally for reply, and required for update_status.",
+                "enum": ["Unknown","Active","Fixed","WontFix","Closed","ByDesign","Pending"],
+                "type": "string"
+              },
+              "threadId": {
+                "description": "The ID of the thread. Required for reply, update, and update_status.",
+                "minimum": 1,
+                "type": "number"
+              }
+            },
+            "required": ["action","repositoryId","pullRequestId"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.185Z",
+          "proseHash": "783f48c3445c96263f8a23a5341da2189f3ba2ce24f235b7766a61f198ebbeed",
+          "schemaHash": "cb80fe4a4e055e2a18d7d63b02e0bfeef4b7140aeba6a7b8658e9ec593db9684"
+        },
+        "repo_pull_request_write": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Write operations for pull requests. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.185Z",
+          "hash": "d60d0715b784295ced3d476fdb64c64291475906c06a9571ffa3d568ee0c23e1",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: create (create a pull request), update (update a pull request, including setting autocomplete), update_reviewers (add or remove pull request reviewers), vote (cast a vote on a pull request).",
+                "enum": ["create","update","update_reviewers","vote"],
+                "type": "string"
+              },
+              "autoComplete": {
+                "description": "Set autocomplete when all requirements are met. Used for update.",
+                "type": "boolean"
+              },
+              "bypassPolicy": {
+                "default": false,
+                "description": "Explicitly bypass branch policies on autocomplete. Used for update and requires bypassReason when true.",
+                "type": "boolean"
+              },
+              "bypassReason": {
+                "description": "Reason for bypassing branch policies. Used for update only when bypassPolicy is true.",
+                "type": "string"
+              },
+              "deleteSourceBranch": {
+                "default": false,
+                "description": "Delete source branch on autocomplete. Used for update.",
+                "type": "boolean"
+              },
+              "description": {
+                "description": "The description of the pull request. Max 4000 characters. Used for create and update.",
+                "maxLength": 4000,
+                "type": "string"
+              },
+              "forkSourceRepositoryId": {
+                "description": "The ID of the fork repository. Used for create.",
+                "type": "string"
+              },
+              "isDraft": {
+                "description": "Whether the pull request is a draft. Defaults to false for create. When omitted during update, the existing draft state is preserved.",
+                "type": "boolean"
+              },
+              "labels": {
+                "description": "Array of label names. Used for create and update.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "mergeCommitMessage": {
+                "description": "Commit message for autocomplete. Used for update.",
+                "type": "string"
+              },
+              "mergeStrategy": {
+                "description": "The merge strategy for autocomplete. Used for update.",
+                "enum": ["NoFastForward","Squash","Rebase","RebaseMerge"],
+                "type": "string"
+              },
+              "project": {
+                "description": "Project ID or project name. Required when repositoryId is a name instead of a GUID.",
+                "type": "string"
+              },
+              "pullRequestId": {
+                "description": "The ID of the pull request. Required for update, update_reviewers, and vote.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "repositoryId": {
+                "description": "The ID or name of the repository. Required for all actions. When using a name instead of a GUID, project must also be provided.",
+                "type": "string"
+              },
+              "reviewerAction": {
+                "description": "Whether to add or remove reviewers. Required for update_reviewers.",
+                "enum": ["add","remove"],
+                "type": "string"
+              },
+              "reviewerIds": {
+                "description": "List of reviewer IDs. Required for update_reviewers.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "sourceRefName": {
+                "description": "The source branch name (e.g., 'refs/heads/feature-branch'). Required for create.",
+                "type": "string"
+              },
+              "status": {
+                "description": "The new status. Used for update.",
+                "enum": ["Active","Abandoned"],
+                "type": "string"
+              },
+              "targetRefName": {
+                "description": "The target branch name (e.g., 'refs/heads/main'). Required for create. Optional for update.",
+                "type": "string"
+              },
+              "title": {
+                "description": "The title of the pull request. Required for create. Optional for update.",
+                "type": "string"
+              },
+              "transitionWorkItems": {
+                "default": true,
+                "description": "Transition work items on autocomplete. Used for update.",
+                "type": "boolean"
+              },
+              "vote": {
+                "description": "The vote to cast. Required for vote.",
+                "enum": ["Approved","ApprovedWithSuggestions","NoVote","WaitingForAuthor","Rejected"],
+                "type": "string"
+              },
+              "workItems": {
+                "description": "Work item IDs to associate, space-separated. Used for create.",
+                "type": "string"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.185Z",
+          "proseHash": "a3daa729bc6eef7b7171aa65a3a42531bf2f3e225a518faf7feeeee30f7c3003",
+          "schemaHash": "03fcefa47ef0bedd8ff710d74ffab0b6e470fbbb65e9b1d5da52f0aee1ac0400"
+        },
+        "repo_repository": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve repository data for an organization or project. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.184Z",
+          "hash": "a8a1cd8e42b157a0afb31d9ce7253bc9de0b578b2caf8ba6ad31d38cff165d60",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: get (get a repository by name or ID), list (list repositories in a project).",
+                "enum": ["get","list"],
+                "type": "string"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Required for get and list.",
+                "type": "string"
+              },
+              "repoNameFilter": {
+                "description": "Optional filter to search for repositories by name. Used for list.",
+                "type": "string"
+              },
+              "repositoryNameOrId": {
+                "description": "Repository name or ID. Required for get.",
+                "type": "string"
+              },
+              "skip": {
+                "default": 0,
+                "description": "The number of repositories to skip. Used for list. Defaults to 0.",
+                "type": "number"
+              },
+              "top": {
+                "default": 100,
+                "description": "The maximum number of repositories to return. Used for list. Defaults to 100.",
+                "type": "number"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.184Z",
+          "proseHash": "f7487113669a98aa2545974509d75c3d23c28e7875538a8d1aaa6a4f01907002",
+          "schemaHash": "5827c2ffdb6bb0712cc3437e788e09c9a86f3ea1a755eacadbde8b712707718c"
+        },
+        "repo_search_commits": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Search commits with filtering by text, author, date range, and more.",
+          "firstSeen": "2026-11-29T00:48:01.184Z",
+          "hash": "67eca6b683c0e5c3b29718dd85abb2813e3d86a659d836d7abe6f15cfa9e4f64",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "author": {
+                "description": "The names of the commit authors to search for. Only full display names are supported.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "branch": {
+                "description": "The names of the repository branches to search within.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "commitEndDate": {
+                "description": "Filter commits up to this date (format: 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM:SS')",
+                "type": "string"
+              },
+              "commitStartDate": {
+                "description": "Filter commits from this date (format: 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM:SS')",
+                "type": "string"
+              },
+              "includeFacets": {
+                "default": false,
+                "description": "Include facets in the search results",
+                "type": "boolean"
+              },
+              "orderBy": {
+                "description": "Sort commits by date: 'ASC' for oldest-first, 'DESC' for newest-first.",
+                "enum": ["ASC","DESC"],
+                "type": "string"
+              },
+              "project": {
+                "anyOf": [{
+                    "type": "string"
+                  },{
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }],
+                "description": "The names of the projects to search within. If omitted, searches across all projects in the organization."
+              },
+              "repository": {
+                "description": "The names of the repositories to search within.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "searchText": {
+                "description": "Keywords to search for in commit messages",
+                "type": "string"
+              },
+              "skip": {
+                "default": 0,
+                "description": "Number of results to skip",
+                "type": "number"
+              },
+              "top": {
+                "default": 10,
+                "description": "Maximum number of results to return",
+                "type": "number"
+              }
+            },
+            "required": ["searchText"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.184Z",
+          "proseHash": "3e35737f2f8a6b3cb5ba00ed328c09baa0f6129e6dd89b23f9f9ddd9bd00d000",
+          "schemaHash": "2faa8a8c4232a4c695d31e4817375bbd2df03051b276a2653f0adf734be4c36d"
+        },
+        "search_code": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Search Azure DevOps Repositories for a given search text",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "26853bf6cf390e8a8da9e00f3fd28721e36b77e8285d1f788a3e399b417c2390",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "branch": {
+                "description": "Filter by branches",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "includeFacets": {
+                "default": false,
+                "description": "Include facets in the search results",
+                "type": "boolean"
+              },
+              "path": {
+                "description": "Filter by paths",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "project": {
+                "anyOf": [{
+                    "type": "string"
+                  },{
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }],
+                "description": "Filter by projects"
+              },
+              "repository": {
+                "description": "Filter by repositories",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "searchText": {
+                "description": "Keywords to search for in code repositories",
+                "type": "string"
+              },
+              "skip": {
+                "default": 0,
+                "description": "Number of results to skip",
+                "type": "number"
+              },
+              "top": {
+                "default": 5,
+                "description": "Maximum number of results to return",
+                "type": "number"
+              }
+            },
+            "required": ["searchText"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "5e51fb5652c4e34d855d17f5034af9d42f46a8b848fe892e9716066f337b3f97",
+          "schemaHash": "336f1c92fd46f17f353d4a80af14ad2436e73a2781c8f5e3e9be0161b5c8ecd9"
+        },
+        "search_wiki": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Search Azure DevOps Wiki for a given search text. Results include the repository path and a wiki-relative pagePath that can be used with the wiki tool.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "d47f90d430bf48f48a1389da7f5d96bf3de2d0d82f2e415c767f41ffd483418c",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "includeFacets": {
+                "default": false,
+                "description": "Include facets in the search results",
+                "type": "boolean"
+              },
+              "project": {
+                "description": "Filter by projects",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "searchText": {
+                "description": "Keywords to search for wiki pages",
+                "type": "string"
+              },
+              "skip": {
+                "default": 0,
+                "description": "Number of results to skip",
+                "type": "number"
+              },
+              "top": {
+                "default": 10,
+                "description": "Maximum number of results to return",
+                "type": "number"
+              },
+              "wiki": {
+                "description": "Filter by wiki names",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["searchText"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "12ca08a60bc516d4c37eb6bc96cd11bddc158d6f7db591bd00fcbb6ffd9c3e9b",
+          "schemaHash": "b234aa13f53ab1c50a29197fe1bc8ff225c3e96429b38819d64140b91f3a65a7"
+        },
+        "search_workitem": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Get Azure DevOps Work Item search results for a given search text",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "1b015294bdc94fc58b1a60853dd553fce0c77d8f6b66d4627d586a62543a9c44",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "areaPath": {
+                "description": "Filter by area paths",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "assignedTo": {
+                "description": "Filter by assigned to users",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "includeFacets": {
+                "default": false,
+                "description": "Include facets in the search results",
+                "type": "boolean"
+              },
+              "project": {
+                "description": "Filter by projects",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "searchText": {
+                "description": "Search text to find in work items",
+                "type": "string"
+              },
+              "skip": {
+                "default": 0,
+                "description": "Number of results to skip for pagination",
+                "type": "number"
+              },
+              "state": {
+                "description": "Filter by work item states",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "top": {
+                "default": 10,
+                "description": "Number of results to return",
+                "type": "number"
+              },
+              "workItemType": {
+                "description": "Filter by work item types",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": ["searchText"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "8029f28b20778c504ee2288a3218b2950321848707fa7ff6c90247f183428892",
+          "schemaHash": "a6bb834a7448639e11b3523e62474410950da4556862b0114d1cbc159f752e61"
+        },
+        "testplan": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve paginated test plan, suite, and case data for a project. Use the action parameter to specify the operation. When a response includes a continuationToken, pass it back with the same action and query parameters to fetch the next batch; null token indicates the last batch.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "bc7c62f1f13c692e1aff8099a5c8d8ee439a15d714a1d1abe7b17607b8e259ad",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: list_plans (list test plans in a project), list_suites (list test suites under a test plan), list_cases (list test cases under a test suite).",
+                "enum": ["list_plans","list_suites","list_cases"],
+                "type": "string"
+              },
+              "continuationToken": {
+                "description": "Token to continue fetching results from a previous request. Used for: list_plans, list_suites, list_cases.",
+                "type": "string"
+              },
+              "filterActivePlans": {
+                "default": true,
+                "description": "Filter to include only active test plans. Used for: list_plans. Defaults to true.",
+                "type": "boolean"
+              },
+              "includePlanDetails": {
+                "default": false,
+                "description": "Include detailed information about each test plan. Used for: list_plans.",
+                "type": "boolean"
+              },
+              "planId": {
+                "description": "The ID of the test plan. Required for: list_suites, list_cases.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "project": {
+                "description": "The unique identifier (ID or name) of the Azure DevOps project.",
+                "type": "string"
+              },
+              "suiteId": {
+                "description": "The ID of the test suite. Required for: list_cases.",
+                "minimum": 1,
+                "type": "number"
+              }
+            },
+            "required": ["action","project"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "3e45bb3c83dd36d77d618ab4edafd51a21f490d7c7f6997daf4c8b7bb76eea5f",
+          "schemaHash": "38d998a0f65d6e029bf4c28e40289819c59a37ccb16e48a848334fd29ff9c20a"
+        },
+        "testplan_show_test_results_from_build_id": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Gets a list of test results for a given project and build ID. Can filter by test outcome (e.g. Failed, Passed, Aborted). Returns test case titles, error messages, stack traces, and outcomes. Efficiently handles builds with large numbers of test runs.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "06392636dc0e58e84a09dee09a424f42cb4a14974d133d004e610b09cdee047f",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "buildid": {
+                "description": "The ID of the build.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "outcomes": {
+                "description": "Filter results by test outcome, e.g. ['Failed', 'Passed', 'Aborted'].",
+                "items": {
+                  "enum": ["Unspecified","None","Passed","Failed","Inconclusive","Timeout","Aborted","Blocked","NotExecuted","Warning","Error","NotApplicable","Paused","InProgress","NotImpacted"],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "project": {
+                "description": "The unique identifier (ID or name) of the Azure DevOps project.",
+                "type": "string"
+              }
+            },
+            "required": ["project","buildid"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "48269058bea47903d2fa80e0c6f51129c3d690b9a78e086aa8fdf81616526cb9",
+          "schemaHash": "055f59b89b4802d8a0300a336cb4490e6b2c24feb701c9aaaa9c11b3da993a0b"
+        },
+        "testplan_test_case_write": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Write operations for test cases. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "56bb0b9a3cdd2273d49f56ad643f43e7c6e53c0cc3ab8a84b526c91c97e825f9",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: create (create a new test case work item), update_steps (update steps on an existing test case).",
+                "enum": ["create","update_steps"],
+                "type": "string"
+              },
+              "areaPath": {
+                "description": "The area path for the test case. Used for: create.",
+                "type": "string"
+              },
+              "id": {
+                "description": "The ID of the test case work item to update. Required for: update_steps.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "iterationPath": {
+                "description": "The iteration path for the test case. Used for: create.",
+                "type": "string"
+              },
+              "priority": {
+                "description": "The priority of the test case. Used for: create.",
+                "type": "number"
+              },
+              "project": {
+                "description": "The unique identifier (ID or name) of the Azure DevOps project. Required for: create.",
+                "type": "string"
+              },
+              "steps": {
+                "description": "The steps for the test case. Format each step as '1. Step one|Expected result one\n2. Step two|Expected result two'. Use '|' as the delimiter between step and expected result. Required for: update_steps. Used for: create.",
+                "type": "string"
+              },
+              "testsWorkItemId": {
+                "description": "Work item ID to set as a Microsoft.VSTS.Common.TestedBy-Reverse link. Used for: create.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "title": {
+                "description": "The title of the test case. Required for: create.",
+                "type": "string"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "8a7a9ed8c068e9430529c3a822ed89c19005751fc50c44c6f881fd0c67dc7346",
+          "schemaHash": "66369e63ddfe353e1ee32f827f554bff2b9f69d8aee224270835d6f6556867eb"
+        },
+        "testplan_test_plan_write": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Write operations for test plans. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "4e29a7db93f658811e73a49cecd293f738462e8e4bb658ed6105958a8db9cfea",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: create (create a new test plan).",
+                "enum": ["create"],
+                "type": "string"
+              },
+              "areaPath": {
+                "description": "The area path for the test plan. Used for: create.",
+                "type": "string"
+              },
+              "description": {
+                "description": "The description of the test plan. Used for: create.",
+                "type": "string"
+              },
+              "endDate": {
+                "description": "The end date of the test plan. Used for: create.",
+                "type": "string"
+              },
+              "iteration": {
+                "description": "The iteration path for the test plan. Required for: create.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The name of the test plan. Required for: create.",
+                "type": "string"
+              },
+              "project": {
+                "description": "The unique identifier (ID or name) of the Azure DevOps project.",
+                "type": "string"
+              },
+              "startDate": {
+                "description": "The start date of the test plan. Used for: create.",
+                "type": "string"
+              }
+            },
+            "required": ["action","project"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "47ad250ba201d29a0b6f53793e703bc79d5a670da14719378c015c6eb8d34fb0",
+          "schemaHash": "46e2cfc5c42c800e373d090a9ea0858b6210e8b809e020e221e579e5e8f3c688"
+        },
+        "testplan_test_suite_write": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Write operations for test suites. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "ee8818133c44b31614d529ca82d7c4751aafe15409eeafb20ab12aeb522e4c1f",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: create (create a new test suite in a test plan), add_test_cases (add existing test cases to a test suite).",
+                "enum": ["create","add_test_cases"],
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the child test suite. Required for: create.",
+                "type": "string"
+              },
+              "parentSuiteId": {
+                "description": "ID of the parent suite under which the new suite will be created. Required for: create.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "planId": {
+                "description": "The ID of the test plan. Required for: create, add_test_cases.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "project": {
+                "description": "The unique identifier (ID or name) of the Azure DevOps project.",
+                "type": "string"
+              },
+              "suiteId": {
+                "description": "The ID of the test suite. Required for: add_test_cases.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "testCaseIds": {
+                "anyOf": [{
+                    "type": "string"
+                  },{
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }],
+                "description": "The ID(s) of the test case(s) to add. Required for: add_test_cases."
+              }
+            },
+            "required": ["action","project"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "c659d907a7296ee17a1dd4ab06e7604c02994fb536f87cd2aae9926d3f2f9096",
+          "schemaHash": "434fc90b9dcaddcb62a0ba87369f0cd0cef3d3d9b5a630d3804ec1576e7bb4ea"
+        },
+        "wiki": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve wiki data for an organization or project. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "6b7b480788e4ae096a6d88ac70775e26f788bcaaad07e368638b206763216835",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: list_wikis (list all wikis in an organization or project), get_wiki (get details of a specific wiki), list_pages (list pages in a wiki), get_page (get wiki page metadata without content), get_page_content (retrieve wiki page content).",
+                "enum": ["list_wikis","get_wiki","list_pages","get_page","get_page_content"],
+                "type": "string"
+              },
+              "continuationToken": {
+                "description": "Token for pagination to retrieve the next set of pages. Used for list_pages.",
+                "type": "string"
+              },
+              "pageViewsForDays": {
+                "description": "Number of days to retrieve page views for. Used for list_pages. If not specified, page views are not included.",
+                "type": "number"
+              },
+              "path": {
+                "description": "The path of the wiki page (e.g., '/Home' or '/Documentation/Setup'). Required for get_page. Optional for get_page_content.",
+                "type": "string"
+              },
+              "project": {
+                "description": "The project name or ID. Required for list_pages and get_page. Optional for list_wikis, get_wiki, and get_page_content.",
+                "type": "string"
+              },
+              "recursionLevel": {
+                "description": "Recursion level for subpages. Used for get_page. 'None' returns only the specified page. 'OneLevel' includes direct children. 'Full' includes all descendants.",
+                "enum": ["None","OneLevel","OneLevelPlusNestedEmptyFolders","Full"],
+                "type": "string"
+              },
+              "top": {
+                "default": 20,
+                "description": "Maximum number of pages to return for list_pages (up to 100; defaults to 20).",
+                "type": "number"
+              },
+              "url": {
+                "description": "The full URL of the wiki page. Used for get_page_content. If provided, wikiIdentifier, project, and path are ignored. Supported patterns: https://dev.azure.com/{org}/{project}/_wiki/wikis/{wikiIdentifier}?pagePath=%2FMy%20Page and https://dev.azure.com/{org}/{project}/_wiki/wikis/{wikiIdentifier}/{pageId}/Page-Title",
+                "type": "string"
+              },
+              "wikiIdentifier": {
+                "description": "The unique identifier of the wiki. Required for get_wiki, list_pages, get_page, and get_page_content (unless url is provided).",
+                "type": "string"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "44196a68ab907f07c5d04d750f568c66305a0a783dcd5495aba65a68c643661a",
+          "schemaHash": "3ad217f73e99aeae2d071eb6da3c5057f7955cab823d617daaea273d1ca5414a"
+        },
+        "wiki_upsert_page": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Create or update a wiki page with content.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "fae855a7505ceb70c4c858e6f11c61387f9b189983f62534a457360d14f4aef4",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "branch": {
+                "default": "wikiMaster",
+                "description": "The branch name for the wiki repository. Defaults to 'wikiMaster' which is the default branch for Azure DevOps wikis.",
+                "type": "string"
+              },
+              "content": {
+                "description": "The content of the wiki page in markdown format.",
+                "type": "string"
+              },
+              "etag": {
+                "description": "ETag for editing existing pages (optional, will be fetched if not provided).",
+                "type": "string"
+              },
+              "path": {
+                "description": "The path of the wiki page (e.g., '/Home' or '/Documentation/Setup').",
+                "type": "string"
+              },
+              "project": {
+                "description": "The project name or ID where the wiki is located. If not provided, the default project will be used.",
+                "type": "string"
+              },
+              "wikiIdentifier": {
+                "description": "The unique identifier or name of the wiki.",
+                "type": "string"
+              }
+            },
+            "required": ["wikiIdentifier","path","content"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "c46c0f9e1845fe9d622dccca2adfa8eaec501505eb3d4d755f501f0b4e679cca",
+          "schemaHash": "60cf5ff22cbefe858db8149983971d034947c032ca7a836d76e3ffa6d2ad8b12"
+        },
+        "wit_backlog": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Retrieve backlog data for a project and team. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.185Z",
+          "hash": "6be0ec641d12ad20c94f4f456ae5649cade381539deb0f7b6249be76f88d7b4e",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: list (list backlog levels for a team), list_work_items (list work items in a specific backlog level), reorder (move work items to a new position in a backlog or iteration).",
+                "enum": ["list","list_work_items","reorder"],
+                "type": "string"
+              },
+              "backlogId": {
+                "description": "The ID of the backlog category to retrieve work items from. Required for: list_work_items.",
+                "type": "string"
+              },
+              "ids": {
+                "description": "The IDs of the work items to reorder. Required for: reorder.",
+                "items": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "iterationId": {
+                "description": "The iteration ID. When provided, reorder items in that iteration instead of the team backlog. Used for: reorder.",
+                "type": "string"
+              },
+              "iterationPath": {
+                "description": "The iteration path for the reorder operation. Used when reordering items in an iteration backlog. Optional for: reorder.",
+                "type": "string"
+              },
+              "nextId": {
+                "description": "The ID of the work item that should be after the reordered items. Use 0 to specify the end of the list. Optional for: reorder.",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "parentId": {
+                "description": "The parent ID for all work items involved in the operation. Use 0 to indicate the items have no parent. Optional for: reorder.",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "previousId": {
+                "description": "The ID of the work item that should be before the reordered items. Use 0 to specify the beginning of the list. Optional for: reorder.",
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Reuse from prior context if already known. If not provided, a project selection prompt will be shown.",
+                "type": "string"
+              },
+              "team": {
+                "description": "The name or ID of the Azure DevOps team. Reuse from prior context if already known. If not provided, a team selection prompt will be shown.",
+                "type": "string"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.185Z",
+          "proseHash": "a16fd0e3e6ca281c38ba3fac7f1d604c9ce6d84a3646491fcf04f11e7466dbf4",
+          "schemaHash": "9594338577b381588fd937805ea005aaf5b0616ecd0e6a634640199a666ab5dc"
+        },
+        "wit_query": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve work item query data for a project. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.185Z",
+          "hash": "4009c5076208c9afd2f86cf323410209755bc59add04305b8a54350ea946910f",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: get (get a query by ID or path), get_results (run a saved query and return results), wiql (execute an ad-hoc WIQL query).",
+                "enum": ["get","get_results","wiql"],
+                "type": "string"
+              },
+              "depth": {
+                "default": 0,
+                "description": "Depth of expansion. Used for: get. Defaults to 0.",
+                "type": "number"
+              },
+              "expand": {
+                "description": "Expand parameter to include additional details. Used for: get.",
+                "enum": ["None","Wiql","Clauses","All","Minimal"],
+                "type": "string"
+              },
+              "id": {
+                "description": "The ID of the saved query. Required for: get_results.",
+                "type": "string"
+              },
+              "includeDeleted": {
+                "default": false,
+                "description": "Include deleted items. Used for: get. Defaults to false.",
+                "type": "boolean"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Reuse from prior context if already known. If not provided, a project selection prompt will be shown.",
+                "type": "string"
+              },
+              "query": {
+                "description": "The ID or path of the query. Required for: get.",
+                "type": "string"
+              },
+              "responseType": {
+                "default": "full",
+                "description": "Response type: 'full' returns complete results (default). 'ids' returns only work item IDs and supports flat queries only; any other query type is not supported. Used for: get_results.",
+                "enum": ["full","ids"],
+                "type": "string"
+              },
+              "team": {
+                "description": "Team name or ID. Used for: get_results, wiql.",
+                "type": "string"
+              },
+              "timePrecision": {
+                "description": "Include time precision in date fields. Used for: get_results, wiql.",
+                "type": "boolean"
+              },
+              "top": {
+                "default": 50,
+                "description": "Maximum number of results to return. Used for: get_results, wiql. Defaults to 50.",
+                "type": "number"
+              },
+              "useIsoDateFormat": {
+                "default": false,
+                "description": "Use ISO date format in the response. Used for: get. Defaults to false.",
+                "type": "boolean"
+              },
+              "wiql": {
+                "description": "The WIQL query string to execute. Required for: wiql. Example: \"SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = @project\".",
+                "maxLength": 32768,
+                "type": "string"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.185Z",
+          "proseHash": "2add874401b57143e904bfb1ff62945ddab252e39c91af95ba5521428d48f908",
+          "schemaHash": "72582a2a7460650ebcd29992266cfc82d11cf9041c4055b684f724311ef24c22"
+        },
+        "wit_work_item": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve work item data. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.185Z",
+          "hash": "596e6679540d8007c9b2e6568de93bfb74512461b2b8ded4ed1197a213d3eba7",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: get (get a single work item by ID), get_batch (get multiple work items by IDs), list_comments (list comments on a work item), my (get work items relevant to the authenticated user), list_revisions (list revisions of a work item), list_for_iteration (list work items for a team iteration), get_type (get metadata for a work item type).",
+                "enum": ["get","get_batch","list_comments","my","list_revisions","list_for_iteration","get_type"],
+                "type": "string"
+              },
+              "asOf": {
+                "description": "Retrieve the work item as of a specific date. Used for: get.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "continuationToken": {
+                "description": "Token for continuing paged results. Used for: list_comments.",
+                "type": "string"
+              },
+              "expand": {
+                "description": "Expand options (None, Fields, Relations, Links, All). Used for: get, list_revisions. For get, cannot be combined with fields.",
+                "enum": ["None","Relations","Fields","Links","All"],
+                "type": "string"
+              },
+              "fields": {
+                "description": "Field names to include in the response. Used for: get, get_batch. For get, cannot be combined with expand.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "id": {
+                "description": "Work item ID. Required for: get.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "ids": {
+                "description": "Work item IDs. Required for: get_batch.",
+                "items": {
+                  "minimum": 1,
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "includeCompleted": {
+                "default": false,
+                "description": "Include completed work items. Used for: my. Defaults to false.",
+                "type": "boolean"
+              },
+              "iterationId": {
+                "description": "Iteration ID. Required for: list_for_iteration.",
+                "type": "string"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Optional for get; when omitted, the work item is retrieved at organization scope. For other actions, a project selection prompt will be shown if omitted.",
+                "type": "string"
+              },
+              "skip": {
+                "description": "Number of results to skip for pagination. Used for: list_revisions.",
+                "type": "number"
+              },
+              "team": {
+                "description": "Team name or ID. Used for: list_for_iteration.",
+                "type": "string"
+              },
+              "top": {
+                "description": "Maximum number of results to return. Used for: list_comments, my, list_revisions. Defaults vary by action.",
+                "type": "number"
+              },
+              "type": {
+                "description": "Type of work items to retrieve. Used for: my. Defaults to 'assignedtome'.",
+                "enum": ["assignedtome","myactivity"],
+                "type": "string"
+              },
+              "workItemId": {
+                "description": "Work item ID. Required for: list_comments, list_revisions.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "workItemType": {
+                "description": "Work item type name. Required for: get_type.",
+                "type": "string"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.185Z",
+          "proseHash": "58c736740fc29f5216dc1458dda289bb676e1c9f877f6d29e7fae620c1f46ec3",
+          "schemaHash": "1cbbb1f23bcb0946ef46d635c523864737d614bc82f0d421a7e875eb769bcd92"
+        },
+        "wit_work_item_attachment": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Download a work item attachment by its ID. By default returns the content as a base64-encoded resource. If savePath is provided, saves the file locally to that directory and returns the file path instead. Useful for viewing images (e.g. screenshots) or other files attached to work items such as bugs. If a project is not specified, you will be prompted to select one.",
+          "firstSeen": "2026-11-29T00:48:01.185Z",
+          "hash": "19ef26b7d9286599079f751beee49e78429be89453490ebf3303cf84574a945a",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "attachmentId": {
+                "description": "The GUID of the attachment. Found in the attachment URL: https://dev.azure.com/{org}/{project}/_apis/wit/attachments/{attachmentId}.",
+                "type": "string"
+              },
+              "fileName": {
+                "description": "The file name of the attachment, e.g. 'screenshot.png'. Used to determine the MIME type or the saved file's name.",
+                "type": "string"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Reuse from prior context if already known. If not provided, a project selection prompt will be shown.",
+                "type": "string"
+              },
+              "savePath": {
+                "description": "Optional local directory path where the downloaded file should be saved. Must be a relative path (e.g. 'temp' or 'downloads/attachments') to an existing directory that resolves (including symlinks) inside the server's working directory; absolute paths are not allowed. If provided, saves the attachment to this directory and returns the file path. If omitted, returns the content as a base64-encoded resource.",
+                "type": "string"
+              }
+            },
+            "required": ["attachmentId"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.185Z",
+          "proseHash": "787ccccb14244597721f833dc9f6b1879f72df902bebe2ff5ec482fe4cec6267",
+          "schemaHash": "64fba42437c80b79ec60c15d106b11a4088b8057da9b9ad59631f4a9ac1dbe00"
+        },
+        "wit_work_item_attachment_link": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Link an uploaded attachment to a work item using the attachment URL returned by wit_work_item_attachment_upload.",
+          "firstSeen": "2026-11-29T00:48:01.185Z",
+          "hash": "1a6b434c9e10aa2eb456f097356551bc689471c694ecd6a9e998d735d2a4ae02",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "attachmentUrl": {
+                "description": "The attachment URL returned by wit_work_item_attachment_upload.",
+                "format": "uri",
+                "type": "string"
+              },
+              "comment": {
+                "description": "Optional comment to include with the attachment link.",
+                "type": "string"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Reuse from prior context if already known. If not provided, a project selection prompt will be shown.",
+                "type": "string"
+              },
+              "workItemId": {
+                "description": "The ID of the work item to link the uploaded attachment to.",
+                "minimum": 1,
+                "type": "number"
+              }
+            },
+            "required": ["workItemId","attachmentUrl"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.185Z",
+          "proseHash": "1683eee184e89e52b43ea4305dfd21b4bf4b0f45bee295897e2549c5e3c4fe2e",
+          "schemaHash": "0581a40e4a3f4e60f57663e7f81f25955facd786978f902a0c22a2e13e49d412"
+        },
+        "wit_work_item_attachment_upload": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Upload base64-encoded content as a new work item attachment. This tool only uploads the attachment; use wit_work_item_attachment_link separately to link the returned attachment URL to a work item.",
+          "firstSeen": "2026-11-29T00:48:01.185Z",
+          "hash": "c10bb91bb4a54983401510c1006eae72976f097fc7fbd20287a48d824acdf96e",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "content": {
+                "description": "Base64-encoded file content to upload.",
+                "type": "string"
+              },
+              "fileName": {
+                "description": "The name of the file to upload, e.g. 'screenshot.png'.",
+                "type": "string"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Reuse from prior context if already known. If not provided, a project selection prompt will be shown.",
+                "type": "string"
+              }
+            },
+            "required": ["fileName","content"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.185Z",
+          "proseHash": "0df79ae23787139388b8ae2d24fa8895f7ae4d581f97db0b8fae229860e9d755",
+          "schemaHash": "6489aa30738ce624332d1b760843d6dcc3b6a0bf14ab3cbadb5574ddd50878a6"
+        },
+        "wit_work_item_comment_write": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Write operations for work item comments. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "4e735059b24dff9a02571cbec6173674f7b03c1dabe6f7a63e72e59041d60686",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: add (add a comment to a work item), update (update an existing comment on a work item).",
+                "enum": ["add","update"],
+                "type": "string"
+              },
+              "commentId": {
+                "description": "The ID of the comment to update. Required for: update.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "format": {
+                "default": "Markdown",
+                "description": "Format of the comment text. Optional, defaults to 'Markdown'.",
+                "enum": ["Markdown","Html"],
+                "type": "string"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Reuse from prior context if already known. If not provided, a project selection prompt will be shown.",
+                "type": "string"
+              },
+              "text": {
+                "description": "The comment text. Required for: add, update.",
+                "type": "string"
+              },
+              "workItemId": {
+                "description": "The ID of the work item. Required for: add, update.",
+                "minimum": 1,
+                "type": "number"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "27cb0426aa1e638cc6c5eb8084a2f0ea28e9ab0327dc688153109c7d1c5a6623",
+          "schemaHash": "721666d10ff8c9743f8b4b5d6ab0879a03acba56b8d19777f46ae0ca2ce57112"
+        },
+        "wit_work_item_link_write": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Write operations for work item links. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "4d2b51d6b9707ff876db668ed9f8aab2c430eceaf71f3807c0fed14b64e20572",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: link (link two work items together), unlink (remove links from a work item), link_to_pull_request (link a work item to a pull request), add_artifact_link (add a repository, branch, commit, or build artifact link to a work item).",
+                "enum": ["link","unlink","link_to_pull_request","add_artifact_link"],
+                "type": "string"
+              },
+              "artifactUri": {
+                "description": "The complete VSTFS URI of the artifact. Used for: add_artifact_link. If provided, individual component parameters are ignored.",
+                "type": "string"
+              },
+              "branchName": {
+                "description": "The branch name. Used for: add_artifact_link (Branch type).",
+                "type": "string"
+              },
+              "buildId": {
+                "description": "The build ID. Used for: add_artifact_link (Build, Found in build, Integrated in build types).",
+                "minimum": 1,
+                "type": "number"
+              },
+              "comment": {
+                "description": "Comment to include with the artifact link. Used for: add_artifact_link.",
+                "type": "string"
+              },
+              "commitId": {
+                "description": "The commit SHA hash. Used for: add_artifact_link (Fixed in Commit type).",
+                "type": "string"
+              },
+              "id": {
+                "description": "Work item ID to remove links from. Required for: unlink.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "linkType": {
+                "description": "Type of artifact link. Used for: add_artifact_link. Defaults to 'Branch'.",
+                "enum": ["Branch","Build","Fixed in Changeset","Fixed in Commit","Found in build","Integrated in build","Model Link","Pull Request","Related Workitem","Result Attachment","Source Code File","Tag","Test Result","Wiki"],
+                "type": "string"
+              },
+              "pageId": {
+                "description": "The numeric wiki page ID. Used for: add_artifact_link (Wiki type). Takes precedence over pagePath.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "pagePath": {
+                "description": "The full wiki page path. Used for: add_artifact_link (Wiki type) when pageId is not provided.",
+                "type": "string"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Reuse from prior context if already known. If not provided, a project selection prompt will be shown.",
+                "type": "string"
+              },
+              "projectId": {
+                "description": "The project ID (GUID). Required for: link_to_pull_request, and add_artifact_link (Git/Wiki types).",
+                "type": "string"
+              },
+              "pullRequestId": {
+                "description": "The pull request ID. Required for: link_to_pull_request; used for: add_artifact_link (Pull Request type).",
+                "minimum": 1,
+                "type": "number"
+              },
+              "pullRequestProjectId": {
+                "description": "Project ID containing the pull request. Used for: link_to_pull_request. Defaults to projectId.",
+                "type": "string"
+              },
+              "repositoryId": {
+                "description": "The repository ID. Required for: link_to_pull_request and add_artifact_link (Git types).",
+                "type": "string"
+              },
+              "type": {
+                "description": "Link type to remove. Required for: unlink.",
+                "enum": ["parent","child","duplicate","duplicate of","related","successor","predecessor","tested by","tests","affects","affected by","artifact","hyperlink"],
+                "type": "string"
+              },
+              "updates": {
+                "description": "Link operations to apply. Required for: link.",
+                "items": {
+                  "properties": {
+                    "comment": {
+                      "description": "Optional comment for the link.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The ID of the work item to update.",
+                      "minimum": 1,
+                      "type": "number"
+                    },
+                    "linkToId": {
+                      "description": "The ID of the work item to link to. Required unless type is 'hyperlink'.",
+                      "minimum": 1,
+                      "type": "number"
+                    },
+                    "type": {
+                      "default": "related",
+                      "description": "Type of link. Defaults to 'related'.",
+                      "enum": ["parent","child","duplicate","duplicate of","related","successor","predecessor","tested by","tests","affects","affected by","hyperlink"],
+                      "type": "string"
+                    },
+                    "url": {
+                      "description": "The URL for a hyperlink. Required when type is 'hyperlink'.",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "url": {
+                "description": "URL to match when removing a link. Used for: unlink. If not provided, all links of the specified type are removed.",
+                "type": "string"
+              },
+              "wikiId": {
+                "description": "The wiki ID (GUID). Used for: add_artifact_link (Wiki type).",
+                "type": "string"
+              },
+              "workItemId": {
+                "description": "The work item ID. Required for: link_to_pull_request, add_artifact_link.",
+                "minimum": 1,
+                "type": "number"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "911dd27d7cafd5f65f326d8cf1d6d53cf30c0b8b07fdcf6558e453e1db46a05d",
+          "schemaHash": "afdb7175025a966643ab1073b74e7d3e5f86b91ef60d99b67eaacdf0e75ebb00"
+        },
+        "wit_work_item_write": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Write operations for work items. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.186Z",
+          "hash": "18a3c24ba36ae9116ac04676f42acedbe2394ef38a05286aa3dd19e1f5f137ba",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "definitions": {
+              "__schema0": {
+                "anyOf": [{
+                    "type": "string"
+                  },{
+                    "type": "number"
+                  },{
+                    "type": "boolean"
+                  },{
+                    "type": "null"
+                  },{
+                    "items": {
+                      "$ref": "#/definitions/__schema0"
+                    },
+                    "type": "array"
+                  },{
+                    "additionalProperties": {
+                      "$ref": "#/definitions/__schema0"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  }]
+              }
+            },
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: create (create a new work item), update (update fields on a single work item), update_batch (update multiple work items in one call), add_child (create child work items under a parent).",
+                "enum": ["create","update","update_batch","add_child"],
+                "type": "string"
+              },
+              "batchUpdates": {
+                "description": "Updates for multiple work items. Required for: update_batch.",
+                "items": {
+                  "properties": {
+                    "format": {
+                      "description": "Format for large text fields. Optional.",
+                      "enum": ["Html","Markdown"],
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The work item ID to update.",
+                      "minimum": 1,
+                      "type": "number"
+                    },
+                    "op": {
+                      "default": "Add",
+                      "description": "The operation to perform.",
+                      "enum": ["Add","Replace","Remove"],
+                      "type": "string"
+                    },
+                    "path": {
+                      "description": "The field path, e.g. '/fields/System.Title'.",
+                      "type": "string"
+                    },
+                    "value": {
+                      "description": "The new value for the field.",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id","path","value"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "fields": {
+                "description": "Field values to set on the work item. Required for: create.",
+                "items": {
+                  "properties": {
+                    "format": {
+                      "description": "Format for large text fields. Optional.",
+                      "enum": ["Html","Markdown"],
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The field name, e.g. 'System.Title'.",
+                      "type": "string"
+                    },
+                    "value": {
+                      "description": "The field value.",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["name","value"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "id": {
+                "description": "Work item ID to update. Required for: update.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "items": {
+                "description": "Child work items to create. Required for: add_child.",
+                "items": {
+                  "properties": {
+                    "areaPath": {
+                      "description": "Optional area path for the child work item.",
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "The description of the child work item.",
+                      "type": "string"
+                    },
+                    "format": {
+                      "default": "Markdown",
+                      "description": "Format for the description. Defaults to 'Markdown'.",
+                      "enum": ["Markdown","Html"],
+                      "type": "string"
+                    },
+                    "iterationPath": {
+                      "description": "Optional iteration path for the child work item.",
+                      "type": "string"
+                    },
+                    "title": {
+                      "description": "The title of the child work item.",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["title","description"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "parentId": {
+                "description": "The ID of the parent work item. Required for: add_child.",
+                "minimum": 1,
+                "type": "number"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Reuse from prior context if already known. If not provided, a project selection prompt will be shown.",
+                "type": "string"
+              },
+              "updates": {
+                "description": "JSON Patch operations for fields and relations on a single work item. Required for: update. For a safe read-modify-write, prepend a test operation on \"/rev\" with value set to the numeric revision returned by the preceding read; Azure DevOps rejects the entire update if the current revision differs.",
+                "items": {
+                  "properties": {
+                    "op": {
+                      "default": "add",
+                      "description": "The operation to perform. Use 'test' with path '/rev' to enforce optimistic concurrency.",
+                      "type": "string"
+                    },
+                    "path": {
+                      "description": "The path to operate on, e.g. '/fields/System.Title' or '/rev' for a revision test.",
+                      "type": "string"
+                    },
+                    "value": {
+                      "allOf": [{
+                          "$ref": "#/definitions/__schema0"
+                        }],
+                      "description": "The JSON operation value, including objects and arrays. Required for add, replace, and test; omit for remove. Pass relation objects directly, not as JSON strings. For a test on '/rev', pass the numeric revision previously read."
+                    }
+                  },
+                  "required": ["path"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "workItemType": {
+                "description": "The type of work item. Required for: create, add_child.",
+                "type": "string"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.186Z",
+          "proseHash": "7c20c0f04d3f10c0c742db7a831fdc1e3a42344aac8470b3306d965ac79e4845",
+          "schemaHash": "dcf81d3c0d43729abe62d669c22007117930b72d95c28e4f850cd49985835017"
+        },
+        "work": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": true,
+            "openWorldHint": true,
+            "readOnlyHint": true
+          },
+          "approved": true,
+          "description": "Retrieve work-related data for a project or team. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.182Z",
+          "hash": "e272329c5cdb5fb6ba2100b749b9b67e5294f83164b2f338f671c6d3e88ed96d",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. Options: list_iterations (list all iterations in a project), list_team_iterations (list iterations assigned to a team), get_team_settings (get team settings including default iteration and area path), get_team_capacity (get team capacity for an iteration), get_iteration_capacities (get capacity for all teams in an iteration).",
+                "enum": ["list_iterations","list_team_iterations","get_team_settings","get_team_capacity","get_iteration_capacities"],
+                "type": "string"
+              },
+              "depth": {
+                "default": 2,
+                "description": "Depth of children to fetch. Used for list_iterations. Defaults to 2.",
+                "type": "number"
+              },
+              "excludedIds": {
+                "description": "An optional array of iteration IDs, and their children, to exclude from results. Used for list_iterations.",
+                "items": {
+                  "minimum": 1,
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "iterationId": {
+                "description": "The Iteration ID. Required for get_team_capacity and get_iteration_capacities.",
+                "type": "string"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project. Reuse from prior context if already known. If not provided, a project selection prompt will be shown.",
+                "type": "string"
+              },
+              "team": {
+                "description": "The name or ID of the Azure DevOps team. Required for list_team_iterations, get_team_settings, and get_team_capacity. Reuse from prior context if already known.",
+                "type": "string"
+              },
+              "timeframe": {
+                "description": "The timeframe for list_team_iterations. Only 'current' is supported.",
+                "enum": ["current"],
+                "type": "string"
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.182Z",
+          "proseHash": "616495ec976241036f589126c2d2fd079248268ec0ef99275d37e44bf30db1e8",
+          "schemaHash": "e3ab198e7d8e7a0991ce2b3b2730d32b44cb038142c6fc2c6f30240683513fb3"
+        },
+        "work_capacity_write": {
+          "annotations": {
+            "destructiveHint": true,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Update the team capacity of a team member for a specific iteration in a project.",
+          "firstSeen": "2026-11-29T00:48:01.183Z",
+          "hash": "66a4e35ce26a65e857a956ee30ad91dcbf74ea82c88e32121e3e0dabadfb514f",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "const": "update",
+                "description": "The action to perform. Only 'update' is supported.",
+                "type": "string"
+              },
+              "activities": {
+                "description": "Array of activities and their daily capacities for the team member.",
+                "items": {
+                  "properties": {
+                    "capacityPerDay": {
+                      "description": "The capacity per day for this activity.",
+                      "type": "number"
+                    },
+                    "name": {
+                      "description": "The name of the activity (e.g., 'Development').",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["name","capacityPerDay"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "daysOff": {
+                "description": "Days off for the team member (ISO start/end dates). Replaces existing days off; omitted updates preserve them.",
+                "items": {
+                  "properties": {
+                    "end": {
+                      "description": "End date of the day off in ISO format.",
+                      "type": "string"
+                    },
+                    "start": {
+                      "description": "Start date of the day off in ISO format.",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["start","end"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "iterationId": {
+                "description": "The Iteration Id to update the capacity for.",
+                "type": "string"
+              },
+              "project": {
+                "description": "The name or Id of the Azure DevOps project.",
+                "type": "string"
+              },
+              "team": {
+                "description": "The name or Id of the Azure DevOps team.",
+                "type": "string"
+              },
+              "teamMemberId": {
+                "description": "The team member Id for the specific team member.",
+                "type": "string"
+              }
+            },
+            "required": ["action","project","team","teamMemberId","iterationId","activities"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.183Z",
+          "proseHash": "6d9d123bdb8b39c28e05281e849b0d887a6b25c2bd3771603c6b7bf30448fb00",
+          "schemaHash": "2fae091f080df057e3c7172e67c789cdb1f3f262e7107a5c3fb7e96017946ad5"
+        },
+        "work_iteration_write": {
+          "annotations": {
+            "destructiveHint": false,
+            "idempotentHint": false,
+            "openWorldHint": true,
+            "readOnlyHint": false
+          },
+          "approved": true,
+          "description": "Create or assign iterations in an Azure DevOps project. Use the action parameter to specify the operation.",
+          "firstSeen": "2026-11-29T00:48:01.183Z",
+          "hash": "d064daf19a118945141fd3d4b7d1fd64cf0b21bc92b25531a0d32da12773ce62",
+          "inputSchema": {
+            "$schema": "http://json-schema.org/draft-07/schema#",
+            "properties": {
+              "action": {
+                "description": "The action to perform. 'create' creates new iterations in the project; 'assign' assigns existing iterations to a team.",
+                "enum": ["create","assign"],
+                "type": "string"
+              },
+              "iterations": {
+                "description": "An array of iterations to process. For create: provide iterationName and optional dates. For assign: provide identifier and path.",
+                "items": {
+                  "properties": {
+                    "finishDate": {
+                      "description": "The finish date of the iteration in ISO format (e.g., '2023-01-31T23:59:59Z'). Used for create.",
+                      "type": "string"
+                    },
+                    "identifier": {
+                      "description": "The identifier of the iteration to assign. Used for assign.",
+                      "type": "string"
+                    },
+                    "iterationName": {
+                      "description": "The name of the iteration to create. Used for create.",
+                      "type": "string"
+                    },
+                    "path": {
+                      "description": "The path of the iteration to assign, e.g., 'Project/Iteration'. Used for assign.",
+                      "type": "string"
+                    },
+                    "startDate": {
+                      "description": "The start date of the iteration in ISO format (e.g., '2023-01-01T00:00:00Z'). Used for create.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "project": {
+                "description": "The name or ID of the Azure DevOps project.",
+                "type": "string"
+              },
+              "team": {
+                "description": "The name or ID of the Azure DevOps team. Required for assign.",
+                "type": "string"
+              }
+            },
+            "required": ["action","project","iterations"],
+            "type": "object"
+          },
+          "pinnedAt": "2026-11-29T00:48:01.183Z",
+          "proseHash": "879f1680c16506601c1bca31bdb293b3926ccb53ea6da5b6d8ce3f37b0142819",
+          "schemaHash": "cb2601577b822c6c17ff173be7875b8f58b2129f32996bedae1d8b80e66ba5a8"
+        }
+      }
+    }
+  },
+  "version": 1
+}

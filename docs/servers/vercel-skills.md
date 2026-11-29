@@ -20,3 +20,7 @@ npx rugsnare@1.3.0 skills scan    # pins the skill tree (226 files at 13e4063)
 ```
 
 Baseline captured 2026-10-12 (rugsnare 1.3.0). Part of the [drift watch](../../audits/drift-watch/2026-10-12.md).
+
+## 2026-11-29 watch
+
+Both `13e4063` → `e7fd0e9` and `d3701c1` → `e7fd0e9` yielded zero findings with a clean HOME. The scanner saw one project skill. The prior Windows capture also contained user-level plugin files, so its file total is not comparable. [Corpus report](../../audits/drift-watch/2026-11-29.md).

@@ -30,3 +30,7 @@ Baseline captured 2026-10-12 (rugsnare 1.3.0). Part of the [drift watch](../../a
 ## 2026-11-07 window
 
 2.1.2 -> 2.1.15: 2 findings (stable; the same `assessments_create` BREAKING pair - templateId removed, assessmentGroupId required; graded rugsnare 1.4.3). Pins: audits/drift-watch/pins/transcend@2.1.15.json. See audits/drift-watch/2026-11-07.md.
+
+## 2026-11-29 watch
+
+RugSnare 1.4.3 found **14** changes between fresh installs of `2.1.15` and `2.3.0`, and **15** findings against the archived `2.1.2` baseline. [Latest capture](../../audits/drift-watch/pins/transcend@2.3.0.json). [Corpus report](../../audits/drift-watch/2026-11-29.md).
