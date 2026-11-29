@@ -1,3 +1,4 @@
+import { collectToolPages } from './tool-pages.js';
 import { spawn } from 'node:child_process';
 
 /**
@@ -89,16 +90,7 @@ export function fetchTools({ command, args = [], env = {}, cwd, timeoutMs = 1500
       // tools/list may be paginated (nextCursor per the MCP spec) - a missing
       // page would silently produce an incomplete baseline, so we follow the
       // cursor to the end (with a hard cap against malicious loops).
-      const tools = [];
-      let cursor;
-      let pages = 0;
-      do {
-        const list = await request('tools/list', cursor === undefined ? {} : { cursor });
-        if (list.error) throw new Error(`tools/list failed: ${JSON.stringify(list.error)}`);
-        const r = list.result ?? {};
-        if (Array.isArray(r.tools)) tools.push(...r.tools);
-        cursor = typeof r.nextCursor === 'string' && r.nextCursor ? r.nextCursor : undefined;
-      } while (cursor !== undefined && ++pages < 100);
+      const tools = await collectToolPages(params => request('tools/list', params));
 
       // also fetch prompts and resources (may not be supported by all servers)
       let prompts = [];

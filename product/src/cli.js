@@ -6,7 +6,7 @@ import { toolHash, surfaceHash, short } from './hash.js';
 import { discoverConfigs, discoverZCodePlugins, serverCommand } from './discovery.js';
 import { fetchTools } from './rpc.js';
 import {
-  loadPins, savePins, ensureServer, pinTool, compareTools, commandDisplay, detectShadows, summarizeVerdicts,
+  loadPins, savePins, ensureServer, pinTool, compareToolSnapshot, commandDisplay, detectShadows, summarizeVerdicts,
 } from './pins.js';
 import { loadConfig, saveConfig } from './alerts.js';
 import { logEvent, eventsPath } from './events.js';
@@ -224,7 +224,9 @@ function printVerdict(server, verdicts, json) {
     const driftLabel = v.driftType ? ` (${v.driftType})` : '';
     // prompt/resource verdicts carry {item, kind}; tools carry {tool}
     const target = v.tool ?? `${v.item}${v.kind ? ` (${v.kind})` : ''}`;
-    console.log(`  [${STATUS_ICON[v.status] ?? v.status}] ${target}${driftLabel}${hashes}`);
+    const source = v.route ? ` [${JSON.stringify(v.route.server)} / ${JSON.stringify(v.route.upstreamIdentity)}]` : '';
+    const prior = v.previousPublicName ? ` (previously ${JSON.stringify(v.previousPublicName)})` : '';
+    console.log(`  [${STATUS_ICON[v.status] ?? v.status}] ${target}${source}${prior}${driftLabel}${hashes}`);
     // PIN-SPEC v1.1 classes: identity/policy drift is not a tool finding
     if (v.driftType === 'IDENTITY' && v.identityChanged) {
       const moved = Object.entries(v.identityChanged).map(([k, { from, to }]) => `${k}: ${from ?? 'absent'} -> ${to ?? 'absent'}`).join(', ');
@@ -611,7 +613,7 @@ async function cmdDiff(flags) {
       // prompts AND resources - spawning the server twice per diff is waste
       // (and for HTTP, a second full handshake)
       const { tools, prompts: livePrompts = [], resources: liveResources = [] } = await connect();
-      const allVerdicts = compareTools(sp, tools, toolHash);
+      const allVerdicts = compareToolSnapshot(sp, tools, toolHash);
       // R36: OpenAPI crosscheck - if the vendor publishes a spec, tighten
       // changes that existed in the spec are regraded to MIRRORED
       if (flags.openapi) {
@@ -1311,7 +1313,6 @@ async function cmdSkills(flags) {
       let mcpResults = [];
       if (Object.keys(pins.servers ?? {}).length > 0) {
         try {
-          const { compareTools } = await import('./pins.js');
           const { toolHash } = await import('./hash.js');
           const configServers = flags.config ? readServersFromConfigFile(flags.config) : null;
           const pinNames = Object.keys(pins.servers).filter((n) => pins.servers[n].cmd || configServers?.[n]);
@@ -1323,7 +1324,7 @@ async function cmdSkills(flags) {
             const { fetchToolsHttp } = await import('./rpc-http.js');
             const { resolveAuth } = await import('./auth.js');
             const tools = (await fetchToolsHttp({ url: httpUrl, headers: resolveAuth({}), timeoutMs: flags.timeout })).tools;
-            const verdicts = compareTools(sp, tools, toolHash);
+            const verdicts = compareToolSnapshot(sp, tools, toolHash);
             mcpResults.push({ server: name, verdicts: verdicts.filter((v) => v.status !== 'UNCHANGED') });
           }
         } catch { /* MCP fetch failed - skills report still works */ }
@@ -1443,7 +1444,7 @@ async function cmdReport(flags) {
         } else {
           ({ tools } = await fetchTools({ command: sp.cmd.command, args: sp.cmd.args, env: {}, cwd: process.cwd(), timeoutMs: flags.timeout }));
         }
-        const verdicts = compareTools(sp, tools, toolHash);
+        const verdicts = compareToolSnapshot(sp, tools, toolHash);
         const bad = badVerdicts(verdicts);
         liveStatus = bad.length === 0 ? ' ✓ live' : ` ⚠ ${bad.length} finding(s)`;
         json.servers.push({ name, tools: toolCount, approved: approvedCount, lastPinned, live: badVerdicts(verdicts) });

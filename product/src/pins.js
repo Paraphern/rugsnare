@@ -258,6 +258,14 @@ export function detectShadows(pins) {
     .map(([tool, servers]) => ({ tool, servers }));
 }
 
+function sourceRoute(tool) {
+  const route = tool._meta?.['app.1mcp/route'];
+  if (route?.kind === 'tools' && typeof route.server === 'string' && route.server
+    && typeof route.upstreamIdentity === 'string' && route.upstreamIdentity) {
+    return { server: route.server, upstreamIdentity: route.upstreamIdentity };
+  }
+}
+
 export function pinTool(serverPin, tool, hash, { approved = true, reason = 'scan' } = {}) {
   const now = new Date().toISOString();
   // own-property only (T-039 F-2): proto names must not surface phantom entries
@@ -272,9 +280,12 @@ export function pinTool(serverPin, tool, hash, { approved = true, reason = 'scan
   //     approvable with an unchanged contract - "NEVER APPROVED" was a bug);
   //   - annotations are pinned but not part of toolHash, so a hint change
   //     with an identical hash must refresh the stored entry.
+  const route = sourceRoute(tool);
   if (reason === 'scan' && existing && existing.hash === hash
     && existing.schemaHash === computeSchemaHash(tool)
     && existing.proseHash === computeProseHash(tool)
+    && existing.route?.server === route?.server
+    && existing.route?.upstreamIdentity === route?.upstreamIdentity
     && existing.approved === true
     // P1 (preverification): outputHash must be in the skip-guard too -
     // toolHash does NOT include outputSchema, so an output-only change
@@ -289,6 +300,7 @@ export function pinTool(serverPin, tool, hash, { approved = true, reason = 'scan
     return existing;
   }
   serverPin.tools[tool.name] = {
+    ...(route && { route }),
     hash,
     schemaHash: computeSchemaHash(tool),
     proseHash: computeProseHash(tool),
@@ -874,4 +886,59 @@ export function compareTools(serverPin, liveTools, toolHashFn) {
     if (!liveNames.has(name)) result.push({ tool: name, status: 'REMOVED' });
   }
   return result;
+}
+
+// Attribution is for snapshot comparison only. Runtime approvals are keyed by
+// the public invocation name and must never transfer to another alias.
+export function compareToolSnapshot(serverPin, liveTools, toolHashFn) {
+  const pins = new Map(Object.entries(serverPin.tools));
+  const liveRoutes = new Map(liveTools.map(tool => [tool.name, sourceRoute(tool)]));
+  const matched = new Map();
+  const key = route => JSON.stringify([route.server, route.upstreamIdentity]);
+  function match(liveName, oldName) {
+    matched.set(liveName, oldName);
+    pins.delete(oldName);
+  }
+
+  // Prefer exact matches before resolving renamed aliases, even when two
+  // descriptors advertise the same tuple.
+  for (const [name, route] of liveRoutes) {
+    const old = pins.get(name);
+    if (old && route && old.route && key(route) === key(old.route)) match(name, name);
+  }
+  function uniqueRoutes(entries) {
+    const index = new Map();
+    for (const [name, route] of entries) {
+      if (!route) continue;
+      const id = key(route);
+      index.set(id, index.has(id) ? null : name);
+    }
+    return index;
+  }
+  const bySource = uniqueRoutes([...pins].map(([name, pin]) => [name, pin.route]));
+  const liveBySource = uniqueRoutes([...liveRoutes].filter(([name]) => !matched.has(name)));
+  for (const [id, name] of liveBySource) {
+    const oldName = bySource.get(id);
+    if (name != null && oldName != null) match(name, oldName);
+  }
+  for (const [name, route] of liveRoutes) {
+    const old = pins.get(name);
+    if (!matched.has(name) && old && (!route || !old.route)) match(name, name);
+  }
+  const aligned = Object.fromEntries([...matched].map(([name, old]) => [name, serverPin.tools[old]]));
+  const verdicts = compareTools({ tools: aligned }, liveTools, toolHashFn);
+  for (const verdict of verdicts) {
+    const name = verdict.tool;
+    const route = liveRoutes.get(name);
+    if (route) verdict.route = route;
+    if (matched.has(name) && matched.get(name) !== name) {
+      verdict.previousPublicName = matched.get(name);
+      // Losing the old invocation name is breaking for existing clients.
+      verdict.driftType = 'BREAKING';
+    }
+  }
+  for (const [tool, pin] of pins) {
+    verdicts.push({ tool, status: 'REMOVED', ...(pin.route && { route: pin.route }) });
+  }
+  return verdicts;
 }

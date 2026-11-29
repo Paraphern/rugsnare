@@ -1,3 +1,4 @@
+import { collectToolPages } from './tool-pages.js';
 import https from 'node:https';
 import http from 'node:http';
 
@@ -176,22 +177,10 @@ export async function fetchToolsHttp({ url, headers = {}, timeoutMs = DEFAULT_TI
   }).catch(() => {}); // some servers return 202, some don't care
 
   // 3. tools/list (with pagination)
-  const tools = [];
-  let cursor;
-  let pages = 0;
-  do {
-    const list = await httpRpc({
-      url: resolvedUrl, headers, timeoutMs, sessionId, env,
-      message: {
-        jsonrpc: '2.0', id: 2 + pages, method: 'tools/list',
-        params: cursor === undefined ? {} : { cursor },
-      },
-    });
-    if (list.error) throw new Error(`tools/list failed: ${JSON.stringify(list.error)}`);
-    const r = list.result ?? {};
-    if (Array.isArray(r.tools)) tools.push(...r.tools);
-    cursor = typeof r.nextCursor === 'string' && r.nextCursor ? r.nextCursor : undefined;
-  } while (cursor !== undefined && ++pages < 100);
+  const tools = await collectToolPages((params, page) => httpRpc({
+    url: resolvedUrl, headers, timeoutMs, sessionId, env,
+    message: { jsonrpc: '2.0', id: 2 + page, method: 'tools/list', params },
+  }));
 
   // 4. prompts/list (optional - not all servers support it)
   let prompts = [];
