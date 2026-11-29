@@ -105,7 +105,7 @@
         <div class="flow-k">GATE</div>
         <div>
           <h3>Gate your CI</h3>
-          <pre class="term" style="margin:8px 0;font-size:13px"><span class="l f"><span class="dim">$</span> npx --yes rugsnare@1.6.1 diff --config .mcp.json</span>
+          <pre class="term" style="margin:8px 0;font-size:13px"><span class="l f"><span class="dim">$</span> npx --yes rugsnare@1.7.0 diff --config .mcp.json</span>
 <span class="l f">github  (npx -y @modelcontextprotocol/server-github)</span>
 <span class="l f">  [ok ] create_issue</span>
 <span class="l f">  [ok ] search_code</span>
@@ -241,6 +241,21 @@
   </div>
 </section>
 
+<section id="new17">
+  <div class="shell">
+    <div class="sec-head">
+      <h2>What’s new in 1.7</h2>
+      <p>Drift you can attribute: aggregator snapshots now say which upstream tool actually changed, and baselines refuse to lie.</p>
+    </div>
+    <div class="pledges">
+      <div class="pledge"><b>1MCP Upstream Attribution</b><p>When your MCP endpoint is an aggregator gateway, scan now records the upstream server and tool identity behind every public name. Diff reports carry that provenance in text and JSON, and a public invocation-name change is called out instead of masquerading as remove+add. Older pins keep matching by public name.</p></div>
+      <div class="pledge"><b>Snapshots Refuse to Lie</b><p>A truncated or partial <code>tools/list</code> response used to be indistinguishable from a mass removal. Snapshot readers for stdio and HTTP now reject incomplete listings before computing removals or recording a baseline - a flaky transport can no longer pin a lie.</p></div>
+      <div class="pledge"><b>Machine-Readable Skills Reports</b><p><code>rugsnare skills report --json</code> prints the same report data as JSON to stdout - for CI gates and other tools, alongside the visual browser report.</p></div>
+      <div class="pledge"><b>Honest CI, 535 Tests</b><p>Our own CI now verifies the signed pin baseline before running scan and diff tests - the same tamper check we recommend, dogfooded on every push. Suite: 535 passing.</p></div>
+    </div>
+  </div>
+</section>
+
 <section id="new161">
   <div class="shell">
     <div class="sec-head">
@@ -329,7 +344,7 @@
       <a href="https://github.com/Paraphern/rugsnare/releases" target="_blank" rel="noopener" style="color:var(--ink-2)">Releases</a>
     </div>
   </div>
-  <div class="shell foot-note" style="margin-top:18px">RugSnare 1.6.1 &#183; <a href="https://github.com/Paraphern/rugsnare/blob/main/product/CHANGELOG.md" target="_blank" rel="noopener" style="color:#6F654E">Changelog</a> &#183; The attack corpus is educational and sends nothing anywhere.</div>
+  <div class="shell foot-note" style="margin-top:18px">RugSnare 1.7.0 &#183; <a href="https://github.com/Paraphern/rugsnare/blob/main/product/CHANGELOG.md" target="_blank" rel="noopener" style="color:#6F654E">Changelog</a> &#183; The attack corpus is educational and sends nothing anywhere.</div>
 </footer>
 
 <script>
