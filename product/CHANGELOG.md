@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.7.0] - 2026-11-29
+
+- Scan records the upstream server and tool identity advertised by 1MCP. Diff includes this provenance in text and JSON reports, and identifies public invocation-name changes. Older pins continue to match by public name.
+- Snapshot readers for stdio and HTTP reject incomplete tool listings before computing removals or recording a baseline.
+
 ## [1.6.1] - 2026-11-21
 
 ### Security hardening: four fixes from an external report
