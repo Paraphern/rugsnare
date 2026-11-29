@@ -295,4 +295,4 @@ The public [drift-feed](drift-feed/README.md) watches hosted (remote HTTP) endpo
 | **v1.6.1** | ✅ shipped | **Security hardening** (external report, four fixes, PR #23): JSON-RPC batch rejected in enforce (-32600, both transports) · prototype-name bypass closed via own-property-only pin lookups (proxies, pins, skills) · HTTP Origin check (foreign Origin 403 before any gate; non-browser clients unaffected) · status-branch runId guard (stale re-runs can't overwrite fresh verdicts) + portable stdin read for Windows · 531 tests (+5) |
 | **Later** | 💭 | Hosted policy panel · Agent payment guardrails · resource/skill drift in history scans (see `docs/future.md`) |
 
-*531 tests · CI on ubuntu+windows × Node 18/20/22 · CodeQL · field-tested on real packages · on-chain verified · zero dependencies · no telemetry.*
+*535 tests · CI on ubuntu+windows × Node 18/20/22 · CodeQL · field-tested on real packages · on-chain verified · zero dependencies · no telemetry.*

@@ -1,20 +1,27 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Paraphern/rugsnare",
-  "description": "Pin MCP tool contracts, catch silent drift, scan a package's whole published history. Zero deps.",
+  "title": "RugSnare",
+  "description": "Pin MCP tool contracts by sha-256; catch silent drift, rug pulls and bait-and-switch in CI.",
   "repository": {
     "url": "https://github.com/Paraphern/rugsnare",
     "source": "github"
   },
-  "version": "1.6.0",
+  "version": "1.7.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "rugsnare",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "transport": {
         "type": "stdio"
-      }
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
     }
   ]
 }
