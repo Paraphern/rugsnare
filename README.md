@@ -30,7 +30,7 @@ After committing the baseline, add these steps to a workflow job with access to 
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: Paraphern/rugsnare/.github/actions/diff@v1
+  - uses: Paraphern/rugsnare/.github/actions/diff@5337f0625ccf6b60141a1661fea6f7c577ca0b7a
     with:
       config: .mcp.json
       version: '1.7.0'
