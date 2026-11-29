@@ -69,3 +69,15 @@ test('edge: UTF-8 BOM in config files (Windows Notepad) does not break parsing',
     try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch { /* best-effort */ }
   }
 });
+
+test('incomplete tool listings cannot establish removals or a new baseline', async () => {
+  const { collectToolPages } = await import('../src/tool-pages.js');
+  for (const status of [{ partial: true }, { complete: false }]) {
+    await assert.rejects(collectToolPages(async ({ cursor }) => ({
+      result: cursor ? { tools: [], _meta: { 'app.1mcp/capability-pagination': status } }
+        : { tools: [], nextCursor: 'next' },
+    })), /Incomplete tools\/list/);
+  }
+  await assert.rejects(collectToolPages(async () => ({ result: { tools: [], nextCursor: 'loop' } })), /pagination/);
+  await assert.rejects(collectToolPages(async () => ({ result: {} })), /Incomplete/);
+});

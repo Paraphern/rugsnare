@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { toolHash, short } from '../src/hash.js';
-import { ensureServer, pinTool, savePins, loadPins, compareTools, commandDisplay } from '../src/pins.js';
+import { ensureServer, pinTool, savePins, loadPins, compareTools, compareToolSnapshot, commandDisplay } from '../src/pins.js';
 
 function tmpCwd() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rugsnare-test-'));
@@ -84,4 +84,31 @@ test('pins roundtrip preserves structure and command stays structured (never a j
   } finally {
     cleanup();
   }
+});
+
+test('1MCP snapshots attribute upstream renames and preserve invocation-name drift', () => {
+  const tool = (name, server, upstreamIdentity) => ({
+    ...TOOL_V1, name, _meta: { 'app.1mcp/route': { kind: 'tools', server, upstreamIdentity } },
+  });
+  const alpha = tool('a', 'alpha', 'echo');
+  const beta = tool('b', 'beta', 'echo');
+  const sp = { tools: Object.create(null) };
+  for (const t of [alpha, beta]) pinTool(sp, t, toolHash(t));
+  const prior = sp.tools.b;
+  assert.equal(pinTool(sp, beta, toolHash(beta)), prior);
+  const diff = live => compareToolSnapshot(sp, live, toolHash);
+  const changed = diff([alpha, tool('b', 'beta', 'echo_v2')]);
+  assert.deepEqual(changed.map(v => [v.status, v.route.server, v.route.upstreamIdentity]), [
+    ['UNCHANGED', 'alpha', 'echo'], ['NEW', 'beta', 'echo_v2'], ['REMOVED', 'beta', 'echo'],
+  ]);
+  const renamed = diff([alpha, { ...beta, name: 'compact' }]);
+  assert.equal(renamed.length, 2);
+  assert.equal(renamed[1].previousPublicName, 'b');
+  assert.equal(renamed[1].driftType, 'BREAKING');
+  assert.equal(renamed[1].status, 'DRIFT');
+  delete sp.tools.b.route;
+  assert.equal(diff([alpha, beta])[1].status, 'UNCHANGED');
+  pinTool(sp, beta, toolHash(beta));
+  assert.deepEqual(sp.tools.b.route, { server: 'beta', upstreamIdentity: 'echo' });
+  assert.equal(diff([alpha, { ...beta, _meta: {} }])[1].status, 'UNCHANGED');
 });
