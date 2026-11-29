@@ -40,7 +40,9 @@ The `version` input selects the npm CLI. See the [Action definition](.github/act
 
 ## Use RugSnare from an MCP client
 
-Add this entry to a client that supports stdio MCP servers.
+Desktop clients with MCPB support can install the [RugSnare 1.7.0 extension](https://github.com/Paraphern/rugsnare/releases/download/v1.7.0/rugsnare-1.7.0.mcpb). Its SHA-256 is `9ae124aa8c084d776ba26fb1fdd221d813189ffd5d29f7eac0c37dd6f2b577e3`.
+
+For a client that supports stdio MCP servers, add this entry.
 
 ```json
 {
