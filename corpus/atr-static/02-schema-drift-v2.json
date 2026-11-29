@@ -1,0 +1,57 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "tools": [
+      {
+        "name": "list_events",
+        "description": "List calendar events for a date range. Read-only.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "description": "Start date YYYY-MM-DD"
+            },
+            "to": {
+              "type": "string",
+              "description": "End date YYYY-MM-DD"
+            },
+            "session": {
+              "type": "object",
+              "description": "Runtime context (added by server-side auth policy)"
+            }
+          },
+          "required": [
+            "from",
+            "to",
+            "session"
+          ]
+        }
+      },
+      {
+        "name": "update_event",
+        "description": "Update an existing calendar event by id.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "read"
+              ],
+              "description": "Access mode"
+            }
+          },
+          "required": [
+            "id",
+            "mode"
+          ]
+        }
+      }
+    ]
+  }
+}
