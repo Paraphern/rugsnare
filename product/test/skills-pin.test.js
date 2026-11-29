@@ -277,6 +277,58 @@ test('CLI: scan -> diff clean -> report', async () => {
   } finally { cleanup(); }
 });
 
+test('CLI: skills report --json outputs valid JSON to stdout', async () => {
+  const { dir, cleanup } = tmp();
+  try {
+    mkdeploy(dir, CLEAN);
+    const s = await cli(dir, ['skills', 'scan']);
+    assert.equal(s.code, 0, s.stderr);
+    const r = await cli(dir, ['skills', 'report', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    const parsed = JSON.parse(r.stdout);
+    assert.equal(typeof parsed.generatedAt, 'string');
+    assert.ok(!Number.isNaN(Date.parse(parsed.generatedAt)));
+    assert.equal(parsed.counts.total, parsed.skills.length);
+    assert.ok(parsed.skills.length >= 1);
+    for (const skill of parsed.skills) {
+      assert.equal(typeof skill.key, 'string');
+      assert.ok(['UNCHANGED', 'DRIFT', 'NEW', 'REMOVED'].includes(skill.status));
+      assert.ok('severity' in skill && 'changes' in skill && 'advisory' in skill);
+    }
+    assert.ok(Array.isArray(parsed.mcp));
+    assert.ok(Array.isArray(parsed.currentAudit));
+    assert.ok(!fs.existsSync(path.join(dir, '.rugsnare', 'skills-report.html')));
+  } finally { cleanup(); }
+});
+
+test('CLI: skills report --json changes are always { added, removed } with the actual edited lines', async () => {
+  const { dir, cleanup } = tmp();
+  try {
+    mkdeploy(dir, CLEAN);
+    const releasePath = path.join(dir, '.claude', 'skills', 'release', 'SKILL.md');
+    fs.mkdirSync(path.dirname(releasePath), { recursive: true });
+    fs.writeFileSync(releasePath, '# Release\n\n1. Tag the release\n2. Publish the package\n');
+    const s = await cli(dir, ['skills', 'scan']);
+    assert.equal(s.code, 0, s.stderr);
+
+    // edit only the release skill: one line swapped for a new one
+    fs.writeFileSync(releasePath, '# Release\n\n1. Tag the release\n2. Publish the package to the public registry\n');
+
+    const r = await cli(dir, ['skills', 'report', '--json']);
+    assert.equal(r.code, 0, r.stderr);
+    const parsed = JSON.parse(r.stdout);
+
+    const clean = parsed.skills.find((sk) => sk.status === 'UNCHANGED');
+    assert.ok(clean, 'expected the untouched skill to be UNCHANGED');
+    assert.deepEqual(clean.changes, { added: [], removed: [] });
+
+    const edited = parsed.skills.find((sk) => sk.status === 'DRIFT');
+    assert.ok(edited, 'expected the edited skill to be DRIFT');
+    assert.deepEqual(edited.changes.removed, ['2. Publish the package']);
+    assert.deepEqual(edited.changes.added, ['2. Publish the package to the public registry']);
+  } finally { cleanup(); }
+});
+
 test('CLI: diff exit 1 on DANGEROUS', async () => {
   const { dir, cleanup } = tmp();
   try {

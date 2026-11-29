@@ -118,6 +118,34 @@ ${cards.join('')}${more}
 }
 
 /**
+ * The one shape of the counts object, shared by the HTML and JSON
+ * reports so the JSON builder does not have to render (and discard)
+ * the whole HTML document just to count the results.
+ */
+function countSkillsResults(results) {
+  return {
+    total: results.length,
+    dangerous: results.filter((r) => r.severity === 'DANGEROUS').length,
+    review: results.filter((r) => r.severity === 'REVIEW').length,
+    safe: results.filter((r) => r.severity === 'SAFE').length,
+    unchanged: results.filter((r) => r.status === 'UNCHANGED').length,
+    new: results.filter((r) => r.status === 'NEW').length,
+    removed: results.filter((r) => r.status === 'REMOVED').length,
+  };
+}
+
+/**
+ * diffSkills reports line changes as { added, removed } for DRIFT but
+ * as a bare [] when there are no line changes (UNCHANGED, NEW, REMOVED).
+ * The public JSON always uses the object shape, so consumers can read
+ * skill.changes.added / .removed without checking the status first.
+ */
+function normalizeChanges(changes) {
+  if (!changes || Array.isArray(changes)) return { added: [], removed: [] };
+  return { added: changes.added ?? [], removed: changes.removed ?? [] };
+}
+
+/**
  * Generate a self-contained HTML report covering skills drift, MCP tool drift,
  * and optionally audit findings. Returns { html, counts }.
  */
@@ -269,7 +297,28 @@ ${mcpFindings.join('\n')}`;
 </body>
 </html>`;
 
-  return { html, counts: { total: results.length, dangerous: dangerous.length, review: review.length, safe: safe.length, unchanged: unchanged.length, new: allNew.length, removed: removed.length } };
+  return { html, counts: countSkillsResults(results) };
+}
+
+/**
+ * Machine-readable version of the same report data the HTML report uses.
+ * Returned as a plain object so callers can JSON.stringify it to stdout
+ * for CI pipelines and other tools.
+ */
+export function buildSkillsReportJson(results, { generatedAt, mcpResults = [], currentAudit = [] } = {}) {
+  return {
+    generatedAt: new Date(generatedAt ?? Date.now()).toISOString(),
+    counts: countSkillsResults(results),
+    skills: results.map((r) => ({
+      key: r.key,
+      status: r.status,
+      severity: r.severity ?? null,
+      changes: normalizeChanges(r.changes),
+      advisory: r.advisory ? { score: r.advisory.score, signals: r.advisory.signals } : null,
+    })),
+    mcp: mcpResults,
+    currentAudit,
+  };
 }
 
 /**
