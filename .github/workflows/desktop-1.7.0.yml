@@ -1,0 +1,41 @@
+name: Deliver verified desktop extension
+on:
+  push:
+    branches: ['release-staging/desktop-1.7.0']
+    paths: ['.github/workflows/desktop-1.7.0.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Deliver verified commit and release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base64 -d "$GITHUB_WORKSPACE/recovery/desktop.bundle.b64" > desktop.bundle
+          echo '2ba7522cf4a67e6def6321b3538d00b8333731ac1162ae51fe953215b029d3a2  desktop.bundle' | sha256sum -c -
+          cd "$GITHUB_WORKSPACE"
+          git fetch --no-tags "$RUNNER_TEMP/desktop.bundle" refs/heads/desktop-1.7.0-verified:refs/heads/desktop-1.7.0-verified
+          test "$(git rev-parse desktop-1.7.0-verified)" = 4d8bf0f03f2f27629c77c033673bb7e43b89c079
+          asset=rugsnare-1.7.0.mcpb
+          git show "desktop-1.7.0-verified:site/download/$asset" > "$RUNNER_TEMP/$asset"
+          echo "9ae124aa8c084d776ba26fb1fdd221d813189ffd5d29f7eac0c37dd6f2b577e3  $RUNNER_TEMP/$asset" | sha256sum -c -
+          git push origin refs/heads/desktop-1.7.0-verified
+          gh release upload v1.7.0 "$RUNNER_TEMP/$asset"
+          gh release view v1.7.0 --json body --jq .body > "$RUNNER_TEMP/notes.md"
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])/'notes.md'
+          text=p.read_text()
+          old='For desktop clients, use the npm stdio configuration'
+          assert text.count(old)==1 and text[text.index(old):].count('\n') < 4
+          p.write_text(text[:text.index(old)]+'Desktop clients with MCPB support can install the [verified ZIP extension](https://github.com/Paraphern/rugsnare/releases/download/v1.7.0/rugsnare-1.7.0.mcpb) from the release assets. SHA-256: `9ae124aa8c084d776ba26fb1fdd221d813189ffd5d29f7eac0c37dd6f2b577e3`. The original source tag retains the earlier TAR-formatted file.\n')
+          PY
+          gh release edit v1.7.0 --notes-file "$RUNNER_TEMP/notes.md"
