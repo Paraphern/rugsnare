@@ -26,9 +26,9 @@ export async function resolveScanInput(input, request = guardFetch) {
       if (repo === 'microsoft/mcp' && ref === 'main' && folder === 'servers/Azure.Mcp.Server') {
         name = '@azure/mcp';
       } else {
-        const manifest = await request('https://api.github.com/repos/' + repo + '/contents/' +
-          (folder ? folder + '/' : '') + 'package.json' + (ref ? '?ref=' + encodeURIComponent(ref) : ''), {
-          headers: { accept: 'application/vnd.github.raw+json', 'user-agent': 'rugsnare-history' }, redirect: 'error',
+        const manifest = await request('https://raw.githubusercontent.com/' + repo + '/' + encodeURIComponent(ref || 'HEAD') + '/' +
+          (folder ? folder + '/' : '') + 'package.json', {
+          redirect: 'manual',
         });
         if (manifest.status === 404) return invalid(missingManifest);
         if (!manifest.ok) return invalid('GitHub could not verify this folder. Try again or paste the npm package name.', 503);
@@ -41,7 +41,7 @@ export async function resolveScanInput(input, request = guardFetch) {
   } else name = normalizePackageInput(name);
   name = cleanPackageName(name);
   if (!name || name.length > 214 || name === '.' || name === '..') return invalid(help);
-  const response = await request('https://registry.npmjs.org/' + encodeURIComponent(name) + '/latest', { redirect: 'error' });
+  const response = await request('https://registry.npmjs.org/' + encodeURIComponent(name) + '/latest', { redirect: 'manual' });
   if (response.status === 404) {
     const hint = name === 'unusual-whales-mcp' ? ' For the official server enter @unusualwhales/mcp. For the community server enter @erikmaday/unusual-whales-mcp.' : ' Check the spelling and include the @scope if present.';
     return invalid('No published npm package found for ' + name + '.' + hint, 404);
