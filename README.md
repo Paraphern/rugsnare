@@ -10,6 +10,17 @@ RugSnare shows what changed in an MCP server after you approved it. Save the too
 
 ![RugSnare showing a tool description change](docs/demo-drift.gif)
 
+## Install with Homebrew
+
+On macOS or Linux with Homebrew installed:
+
+```sh
+brew install paraphern/rugsnare/rugsnare
+rugsnare --version
+```
+
+Run `rugsnare scan` and `rugsnare diff` from your project. Homebrew installs Node.js as a dependency. [Formula and upgrade instructions](https://github.com/Paraphern/homebrew-rugsnare)
+
 ## Try it in a project
 
 Use Node.js 18 or newer. From a project with a trusted MCP configuration, run the following commands. Replace `.mcp.json` with the path to your client's configuration. For a local stdio entry, scanning starts the server command in that file.
