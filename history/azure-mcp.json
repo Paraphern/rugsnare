@@ -1,0 +1,10 @@
+{
+  "package": "@azure/mcp",
+  "ts": "2026-11-30T00:26:50.165Z",
+  "runUrl": "https://github.com/Paraphern/rugsnare/actions/runs/46328833828",
+  "mode": "runtime (GitHub Actions sandbox)",
+  "result": {
+    "error": "scan failed (exit 2): history scan: @azure/mcp (last 10 versions) NOTE: this downloads and RUNS each version locally - the same code you would run by installing it. history: no version of @azure/mcp could be scanned - \"no data\" is not \"no changes\" (exit 2) ",
+    "package": "@azure/mcp"
+  }
+}
