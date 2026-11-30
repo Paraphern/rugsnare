@@ -146,7 +146,7 @@ function runtimeResultHtml(res) {
   var r = res.result || {};
   if (r.error) return card('#fef2f2,#dc2626', 'Scan failed: ' + esc(r.error) + ' - details in the <a href="' + esc(res.runUrl || '#') + '" target="_blank" rel="noopener">run log</a>.');
   if (!r.checked) {
-    return card('#eff6ff,#3b82f6', 'ℹ️ ' + esc(res.package) + ': 0 of ' + esc(r.planned ?? '?') + ' version(s) returned a usable tool listing. The scanner could not compare contracts.');
+    return card('#eff6ff,#3b82f6', 'ℹ️ ' + esc(res.package) + ': 0 of ' + esc(r.planned ?? '?') + ' version(s) returned a usable tool listing. The scanner could not compare contracts.' + (r.unreachable?.length ? ' ' + esc(r.unreachable[0].reason) : ''));
   }
   var head = r.checked === 1
     ? card('#eff6ff,#3b82f6', esc(res.package) + ': one version returned a tool listing. At least two are needed to compare changes.')
@@ -166,6 +166,11 @@ function runtimeResultHtml(res) {
   }
   var slug = String(res.package || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   var evidence = '<div style="margin-top:10px;font-size:12px;color:#94a3b8">Evidence for this package: <a href="' + esc(res.runUrl || 'https://github.com/Paraphern/rugsnare/actions') + '" target="_blank" rel="noopener" style="color:#64748b">GitHub Actions run log</a> · <a href="https://github.com/Paraphern/rugsnare/blob/scans/history/' + (r.source === 'https://github.com/gemini-cli-extensions/workspace' ? 'github/' : '') + esc(slug) + '.json" target="_blank" rel="noopener" style="color:#64748b">result JSON</a></div>';
+  if (String(res.package || '').startsWith('github:')) {
+    evidence = '<p><a href="/api/history-result?package=' + encodeURIComponent(res.package) + '">Result JSON</a> · <a href="' + esc(res.runUrl) + '">GitHub Actions run</a></p>';
+    const revisions = (r.releases || []).map(v => esc(v.tag) + ' (' + esc(v.toolCount) + ' tools)');
+    if (revisions.length) body += '<p>' + revisions.join(' → ') + '</p>';
+  }
   return head + body + evidence;
 }
 /* archive row expansion: lazily fetch the result once, then toggle */

@@ -50,6 +50,8 @@ jobs:
           set +e
           if [[ "$PKG" == "github:gemini-cli-extensions/workspace" ]]; then
             node tools/scan-google-workspace.mjs > /tmp/scan.json 2>/tmp/scan.err
+          elif [[ "$PKG" == github:* ]]; then
+            node tools/scan-github.mjs "$PKG" > /tmp/scan.json 2>/tmp/scan.err
           else
             node product/src/cli.js history "$PKG" --last 10 --json "${launch_args[@]}" > /tmp/scan.json 2>/tmp/scan.err
           fi
@@ -117,9 +119,11 @@ jobs:
               result: scan,
             };
             const slug = (process.env.SLUG || process.env.PKG).toLowerCase().replace(/^@/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-            const folder = process.env.PKG === "github:gemini-cli-extensions/workspace" ? "history/github" : "history";
+            const fromGitHub = process.env.PKG.startsWith("github:");
+            const key = fromGitHub && process.env.PKG !== "github:gemini-cli-extensions/workspace" ? require("node:crypto").createHash("sha256").update(process.env.PKG).digest("hex") : slug;
+            const folder = fromGitHub ? "history/github" : "history";
             fs.mkdirSync(folder, {recursive: true});
-            fs.writeFileSync(`${folder}/${slug}.json`, JSON.stringify(out, null, 2) + "\n");
+            fs.writeFileSync(`${folder}/${key}.json`, JSON.stringify(out, null, 2) + "\n");
             console.log(`wrote history/${slug}.json`);
           '
           git add history

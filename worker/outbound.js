@@ -4,6 +4,7 @@
 // hosts. Nothing from a request ever reaches a URL: package names travel
 // in request BODIES only, after whitelist reconstruction.
 
+import { parseSource } from './github-source.js';
 import { packageSlug } from './history-core.js';
 
 const GH_DISPATCH_URL = 'https://api.github.com/repos/Paraphern/rugsnare/dispatches';
@@ -22,7 +23,7 @@ export function cleanPackageName(raw) {
 export const workspaceTarget = 'github:gemini-cli-extensions/workspace';
 
 export function cleanScanTarget(raw) {
-  return raw === workspaceTarget ? workspaceTarget : cleanPackageName(raw);
+  return parseSource(raw) ? raw : cleanPackageName(raw);
 }
 
 async function guardFetch(url, init) {
@@ -63,7 +64,13 @@ export async function dispatchHistoryScan(rawName, token) {
 export async function fetchHistoryResult(rawName) {
   const pkg = cleanScanTarget(rawName);
   if (!pkg) throw new Error('invalid package name');
-  const res = await guardFetch(GH_RAW_RESULTS + (pkg === workspaceTarget ? 'github/' : '') + encodeURIComponent(packageSlug(pkg)) + '.json', {
+  let location = encodeURIComponent(packageSlug(pkg));
+  if (pkg === workspaceTarget) location = 'github/' + location;
+  else if (parseSource(pkg)) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pkg));
+    location = 'github/' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  const res = await guardFetch(GH_RAW_RESULTS + location + '.json', {
     cf: { cacheTtl: 0, cacheEverything: false },
   });
   if (res.status === 404) return null;
