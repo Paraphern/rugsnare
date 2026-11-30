@@ -1,0 +1,22 @@
+name: Import reviewed site
+on:
+  push:
+    branches: ['web-staging/2026-11-30']
+    paths: ['.github/workflows/import-site-review.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          set -euo pipefail
+          base64 -d staging/site.bundle.b64 > "$RUNNER_TEMP/site.bundle"
+          echo "957332b7003116558aff8f38d3c16564feb5ae002ff84614a010980eda56b3e2  $RUNNER_TEMP/site.bundle" | sha256sum -c -
+          git bundle verify "$RUNNER_TEMP/site.bundle"
+          git fetch --no-tags "$RUNNER_TEMP/site.bundle" refs/heads/web/redesign-2026-11-30:refs/heads/web/redesign-2026-11-30
+          test "$(git rev-parse web/redesign-2026-11-30)" = 511f90d194f09e38ea68d0cc8005f04df2c92b4f
+          git push origin refs/heads/web/redesign-2026-11-30
