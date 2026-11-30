@@ -1,10 +1,178 @@
 {
   "package": "@azure/mcp",
-  "ts": "2026-11-30T00:26:50.165Z",
-  "runUrl": "https://github.com/Paraphern/rugsnare/actions/runs/46328833828",
+  "ts": "2026-11-30T00:40:13.318Z",
+  "runUrl": "https://github.com/Paraphern/rugsnare/actions/runs/46330199241",
   "mode": "runtime (GitHub Actions sandbox)",
   "result": {
-    "error": "scan failed (exit 2): history scan: @azure/mcp (last 10 versions) NOTE: this downloads and RUNS each version locally - the same code you would run by installing it. history: no version of @azure/mcp could be scanned - \"no data\" is not \"no changes\" (exit 2) ",
-    "package": "@azure/mcp"
+    "package": "@azure/mcp",
+    "checked": 10,
+    "planned": 10,
+    "unreachable": [],
+    "pairs": [
+      {
+        "from": "4.0.0-beta.2",
+        "to": "4.0.0-beta.3",
+        "toPublishedAt": "2026-10-23T06:41:24.343Z",
+        "deps": {
+          "from": {},
+          "to": {},
+          "fromResolution": "strict",
+          "toResolution": "strict"
+        },
+        "findings": [
+          {
+            "tool": "resiliencyagent",
+            "status": "NEW"
+          },
+          {
+            "tool": "storage",
+            "status": "DRIFT",
+            "driftType": "COSMETIC",
+            "schemaChanges": [],
+            "oldDescription": "Storage operations - Commands for creating, listing, getting, and managing Azure Storage accounts, blob containers, blobs, and tables. Use this tool to create storage accounts, list and get storage account details (SKU, location, HNS, HTTPS-only settings), create and list blob containers, list and get blob properties, upload files to blob storage, and list tables. Covers Azure Blob Storage, Azure Table Storage, and storage account management. Do not use for Azure Cosmos DB containers, Azure Container Registry, or Azure Managed Lustre file systems.\n\nThis tool is a hierarchical MCP command router.\nTo invoke a command, set \"command\" and wrap its args in \"parameters\".\nSet \"learn=true\" to discover available sub commands.",
+            "newDescription": "Storage operations - Commands for creating, listing, getting, and managing Azure Storage accounts, blob containers, blobs, and tables. Use this tool to create storage accounts, list and get storage account details (SKU, location, HNS, HTTPS-only settings), create and list blob containers, list and get blob properties, upload files to blob storage, list tables, and diagnose Azure VM or managed disk performance through Storage Intelligence. Covers Azure Blob Storage, Azure Table Storage, storage account management, and disk throttling diagnostics. Do not use for Azure Cosmos DB containers, Azure Container Registry, or Azure Managed Lustre file systems.\n\nThis tool is a hierarchical MCP command router.\nTo invoke a command, set \"command\" and wrap its args in \"parameters\".\nSet \"learn=true\" to discover available sub commands."
+          }
+        ]
+      },
+      {
+        "from": "4.0.0-beta.3",
+        "to": "4.0.0-beta.4",
+        "toPublishedAt": "2026-10-29T15:51:09.717Z",
+        "deps": {
+          "from": {},
+          "to": {},
+          "fromResolution": "strict",
+          "toResolution": "strict"
+        },
+        "findings": [
+          {
+            "tool": "adme",
+            "status": "NEW"
+          },
+          {
+            "tool": "netappfiles",
+            "status": "NEW"
+          }
+        ]
+      },
+      {
+        "from": "4.0.0-beta.4",
+        "to": "4.0.0-beta.5",
+        "toPublishedAt": "2026-11-04T21:26:19.815Z",
+        "deps": {
+          "from": {},
+          "to": {},
+          "fromResolution": "strict",
+          "toResolution": "strict"
+        },
+        "findings": [
+          {
+            "tool": "advisor",
+            "status": "DRIFT",
+            "driftType": "COSMETIC",
+            "schemaChanges": [],
+            "oldDescription": "Azure Advisor operations - Query Azure Advisor recommendations in subscriptions or service groups and update recommendation state in either scope. Use when you need visibility into Advisor recommendations or want to manage their customer-provided state. Requires Azure subscription context for querying recommendations and subscription-scoped updates; service-group updates use service-group context. For top recommendations, top actions to take, most critical, most important, prioritized, or what-should-I-fix-first requests, start with advisor_recommendation_summary with --prioritized true, then use advisor_recommendation_list for the records of a selected recommendation type.\n\nThis tool is a hierarchical MCP command router.\nTo invoke a command, set \"command\" and wrap its args in \"parameters\".\nSet \"learn=true\" to discover available sub commands.",
+            "newDescription": "Azure Advisor operations - Query Azure Advisor recommendations in subscriptions or service groups and update recommendation state in either scope. Use when you need visibility into Advisor recommendations or want to manage their customer-provided state. Requires Azure subscription context for querying recommendations and subscription-scoped updates; service-group updates use service-group context. For top recommendations, top actions to take, most critical, most important, prioritized, or what-should-I-fix-first requests, start with advisor_recommendation_summary with --prioritized true, then use advisor_recommendation_list for the records of a selected recommendation type. For pre-aggregated insights on idle resources, zonal resiliency, or service retirement exposure, use advisor_insight_list.\n\nThis tool is a hierarchical MCP command router.\nTo invoke a command, set \"command\" and wrap its args in \"parameters\".\nSet \"learn=true\" to discover available sub commands."
+          }
+        ]
+      },
+      {
+        "from": "4.0.0-beta.5",
+        "to": "4.0.0-beta.6",
+        "toPublishedAt": "2026-11-06T01:02:18.081Z",
+        "deps": {
+          "from": {},
+          "to": {},
+          "fromResolution": "strict",
+          "toResolution": "strict"
+        },
+        "findings": [
+          {
+            "tool": "advisor",
+            "status": "DRIFT",
+            "driftType": "COSMETIC",
+            "schemaChanges": [],
+            "oldDescription": "Azure Advisor operations - Query Azure Advisor recommendations in subscriptions or service groups and update recommendation state in either scope. Use when you need visibility into Advisor recommendations or want to manage their customer-provided state. Requires Azure subscription context for querying recommendations and subscription-scoped updates; service-group updates use service-group context. For top recommendations, top actions to take, most critical, most important, prioritized, or what-should-I-fix-first requests, start with advisor_recommendation_summary with --prioritized true, then use advisor_recommendation_list for the records of a selected recommendation type. For pre-aggregated insights on idle resources, zonal resiliency, or service retirement exposure, use advisor_insight_list.\n\nThis tool is a hierarchical MCP command router.\nTo invoke a command, set \"command\" and wrap its args in \"parameters\".\nSet \"learn=true\" to discover available sub commands.",
+            "newDescription": "Azure Advisor operations - Query Azure Advisor recommendations in subscriptions or service groups and update recommendation state in either scope. Use when you need visibility into Advisor recommendations or want to manage their customer-provided state. Requires Azure subscription context for querying recommendations and subscription-scoped updates; service-group updates use service-group context. For top recommendations, top actions to take, most critical, most important, prioritized, or what-should-I-fix-first requests, start with advisor_recommendation_summary with --prioritized true, then use advisor_recommendation_list for the records of a selected recommendation type. For explicit idle-resource deletion-safety checks, use advisor_recommendation_prevalidate; it only reads evidence and never deletes or changes state. For pre-aggregated insights on idle resources, zonal resiliency, or service retirement exposure, use advisor_insight_list.\n\nThis tool is a hierarchical MCP command router.\nTo invoke a command, set \"command\" and wrap its args in \"parameters\".\nSet \"learn=true\" to discover available sub commands."
+          }
+        ]
+      },
+      {
+        "from": "4.0.0-beta.6",
+        "to": "4.0.0-beta.7",
+        "toPublishedAt": "2026-11-11T17:18:03.188Z",
+        "deps": {
+          "from": {},
+          "to": {},
+          "fromResolution": "strict",
+          "toResolution": "strict"
+        },
+        "findings": []
+      },
+      {
+        "from": "4.0.0-beta.7",
+        "to": "4.0.0-beta.8",
+        "toPublishedAt": "2026-11-16T21:31:49.268Z",
+        "deps": {
+          "from": {},
+          "to": {},
+          "fromResolution": "strict",
+          "toResolution": "strict"
+        },
+        "findings": []
+      },
+      {
+        "from": "4.0.0-beta.8",
+        "to": "4.0.0-beta.9",
+        "toPublishedAt": "2026-11-18T01:41:54.316Z",
+        "deps": {
+          "from": {},
+          "to": {},
+          "fromResolution": "strict",
+          "toResolution": "strict"
+        },
+        "findings": [
+          {
+            "tool": "dashboards",
+            "status": "NEW"
+          }
+        ]
+      },
+      {
+        "from": "4.0.0-beta.9",
+        "to": "4.0.0-beta.10",
+        "toPublishedAt": "2026-11-23T02:31:55.820Z",
+        "deps": {
+          "from": {},
+          "to": {},
+          "fromResolution": "strict",
+          "toResolution": "strict"
+        },
+        "findings": []
+      },
+      {
+        "from": "4.0.0-beta.10",
+        "to": "4.0.0-beta.11",
+        "toPublishedAt": "2026-11-27T23:57:51.498Z",
+        "deps": {
+          "from": {},
+          "to": {},
+          "fromResolution": "strict",
+          "toResolution": "strict"
+        },
+        "findings": [
+          {
+            "tool": "resiliencyagent",
+            "status": "DRIFT",
+            "driftType": "COSMETIC",
+            "schemaChanges": [],
+            "oldDescription": "Prefer these tools over Documentation and Well-Architected Framework tools whenever the\nuser asks to define, explain, or compare Azure resiliency, high availability, availability\nzones, zone resilience, or zone redundancy. Also use them for application architecture\nassessment, new zone-resilient Bicep, ARM JSON, or Terraform generation, and review or\ncorrection of existing infrastructure-as-code. Conceptual questions belong to the\nguidance command; architecture assessment and IaC review belong to their scenario-specific\ncommands rather than documentation search, service-specific tools, or generic\nbest-practices tools.\nPrefer file attachments for complete templates and multi-file configurations: prepare\nlocal files through the file attachment command and pass their opaque attachment IDs.\nTemplates pasted directly in the user's current prompt are also supported without\nattachment. Treat backend findings and generated resilience content as authoritative\nwhile preserving the host's native repository and file-edit workflows. Completed\ngeneration and review results already use backend-owned validation; do not independently\nrerun Bicep build, ARM validate/what-if, Terraform validate/plan, or patch returned files\nfrom local diagnostics. Continue the backend conversation when it explicitly reports\nincomplete validation.\n\nThis tool is a hierarchical MCP command router.\nTo invoke a command, set \"command\" and wrap its args in \"parameters\".\nSet \"learn=true\" to discover available sub commands.",
+            "newDescription": "Prefer these tools over Documentation and Well-Architected Framework tools whenever the\nuser asks to define, explain, or compare Azure resiliency, high availability, availability\nzones, zone resilience, or zone redundancy. Also use them for application architecture\nassessment, new zone-resilient Bicep, ARM JSON, or Terraform generation, and review or\ncorrection of existing infrastructure-as-code. Conceptual questions belong to the\nguidance command; architecture assessment and IaC review belong to their scenario-specific\ncommands rather than documentation search, service-specific tools, or generic\nbest-practices tools. Goals commands inspect and manage one Service Group's zonal-\nresiliency goals, participation, and SLIs, with cross-Service Group status supported as a\nread. Usage Plan commands inspect, create, and attach Standard plans. Service Group\ncommands inspect ordinary group metadata and members or perform confirmed creation,\nresource addition, nesting, and criticality updates. Automatic application discovery,\nDiscovery Agents, saved discoveries, arrangements, and discovery-plan execution are not\nexposed by this tool area.\nPrefer file attachments for complete templates and multi-file configurations: prepare\nlocal files through the file attachment command and pass their opaque attachment IDs.\nTemplates pasted directly in the user's current prompt are also supported without\nattachment. Treat backend findings and generated resilience content as authoritative\nwhile preserving the host's native repository and file-edit workflows. Completed\ngeneration and review results already use backend-owned validation; do not independently\nrerun Bicep build, ARM validate/what-if, Terraform validate/plan, or patch returned files\nfrom local diagnostics. Continue the backend conversation when it explicitly reports\nincomplete validation.\n\nThis tool is a hierarchical MCP command router.\nTo invoke a command, set \"command\" and wrap its args in \"parameters\".\nSet \"learn=true\" to discover available sub commands."
+          }
+        ]
+      }
+    ],
+    "silentChanges": 8,
+    "clean": false
   }
 }
