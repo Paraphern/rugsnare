@@ -1,19 +1,47 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RugSnare: pin release v1.0.0 on-chain</title>
-<link rel="stylesheet" href="pin.css">
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Release pin v1.0.0 · RugSnare</title>
+  <meta name="description" content="ReleaseLog record for RugSnare 1.0.0 on Base Mainnet.">
+  <link rel="icon" type="image/png" href="/assets/favicon-32.png">
+  <link rel="stylesheet" href="/pin.css">
 </head>
 <body>
-<div class="card">
-  <h1>RugSnare: pin release <code>v1.0.0</code></h1>
-  <p>This sends one transaction to the <b>ReleaseLog</b> contract on <b>Base Mainnet</b>.</p>
-  <p>artifact sha256: <code>39c0b9a…f7a6d</code></p>
-  <p class="ok">✅ Already pinned - tx <a href="https://basescan.org/tx/0x3be565297e9805c197ad38486b40f36e65b47d1dcb19371fa3526e68b121d2ee" target="_blank">0x3be5…d2ee</a> (block 52173201)</p>
-  <p id="status" class="small">Verify locally: <code>npx rugsnare verify rugsnare-1.0.0.tgz --version 1.0.0 --chain base</code></p>
-</div>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <div class="frame mast-inner">
+    <a class="brand" href="/"><img src="/assets/logo-128.png" width="36" height="36" alt="">RugSnare</a>
+    <nav aria-label="Primary">
+      <a href="/#start">Quick start</a>
+      <a href="/#history">Scan a package</a>
+      <a href="/scans">Archive</a>
+      <a href="https://github.com/Paraphern/rugsnare">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="frame content">
+  <div class="crumb"><a href="/">RugSnare</a><span>/</span>Release pin</div>
+  <div class="intro">
+    <h1>Release pin <span>v1.0.0</span></h1>
+    <p>Compare the npm archive with its hash recorded in the Base ReleaseLog contract.</p>
+  </div>
+  <div class="pin-layout">
+    <section class="panel">
+      <h2>Release record</h2>
+      <dl class="facts"><div><dt>Network</dt><dd>Base Mainnet</dd></div>
+          <div><dt>Artifact SHA-256</dt><dd><code>39c0b9a…f7a6d</code></dd></div>
+          <div><dt>Block</dt><dd>52,173,201</dd></div>
+          <div><dt>Transaction</dt><dd><a href="https://basescan.org/tx/0x3be565297e9805c197ad38486b40f36e65b47d1dcb19371fa3526e68b121d2ee"><code>0x3be565297e9805c197ad38486b40f36e65b47d1dcb19371fa3526e68b121d2ee</code></a></dd></div></dl>
+    </section>
+    <section class="panel pin-action"><h2>Verify this archive</h2>
+        <p>Download the tarball, then run the verifier from the same directory.</p>
+        <pre><code>npm pack rugsnare@1.0.0
+npx rugsnare verify rugsnare-1.0.0.tgz --version 1.0.0 --chain base</code></pre></section>
+  </div>
+</main>
+<footer class="foot"><div class="frame"><a href="/">RugSnare</a><a href="https://github.com/Paraphern/rugsnare/releases">GitHub releases</a><a href="https://www.npmjs.com/package/rugsnare">npm package</a></div></footer>
+
 </body>
 </html>
