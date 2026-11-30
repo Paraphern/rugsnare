@@ -1,3 +1,5 @@
+import { parseSource } from './github-source.js';
+
 // Pure functions for the static history scan - no Node APIs, runs in a
 // Cloudflare Worker. Shared logic mirrors product/src/{tarball,history}.js
 // but stays dependency-free and Workers-compatible (DecompressionStream for
@@ -199,7 +201,7 @@ export function parseScanCommit(commit) {
   // separator: the workflow used em-dash before the cleanup, and existing
   // scans-branch commits still carry it (P1 from review 52)
   const m = message.match(/^scan\(history\): (\S+) \[skip ci\](?:\s+[\u2014\u2013-]\s+(?:(\d+)c\/(\d+)v|(fail)))?/);
-  if (!m || !validPackageName(m[1])) return null;
+  if (!m || (!validPackageName(m[1]) && !parseSource(m[1]))) return null;
   return {
     package: m[1],
     ts: commit.commit.committer?.date ?? commit.commit.author?.date ?? null,

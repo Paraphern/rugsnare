@@ -70,7 +70,7 @@ export async function fetchHistoryResult(rawName) {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pkg));
     location = 'github/' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
   }
-  const res = await guardFetch(GH_RAW_RESULTS + location + '.json', {
+  const res = await guardFetch(GH_RAW_RESULTS + location + '.json?minute=' + Math.floor(Date.now() / 60000), {
     cf: { cacheTtl: 0, cacheEverything: false },
   });
   if (res.status === 404) return null;

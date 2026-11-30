@@ -136,6 +136,10 @@ test('parseScanCommit: feed entries from scans-branch commits', () => {
   assert.equal(e.slug, 'jadchene-mcp-ssh-service');
   assert.equal(e.ts, '2026-10-06T21:36:38Z');
   assert.equal(e.commitUrl, 'https://github.com/Paraphern/rugsnare/commit/abc');
+  const source = 'github:modelcontextprotocol/servers/tree/main/src/time';
+  const githubEntry = parseScanCommit({commit: {message: `scan(history): ${source} [skip ci] - 0c/2v`}});
+  assert.equal(githubEntry.package, source);
+  assert.equal(githubEntry.checked, 2);
   // branch-creation and unrelated commits are skipped
   assert.equal(parseScanCommit({ commit: { message: 'Initial commit' } }), null);
   assert.equal(parseScanCommit(null), null);
