@@ -1,102 +1,43 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Runtime scan archive - RugSnare</title>
-<meta name="description" content="Every runtime MCP history scan ever run through RugSnare: each result actually started every published version in an ephemeral sandbox and links to its public run log.">
-<link rel="stylesheet" href="style.css">
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Runtime scan archive · RugSnare</title>
+  <meta name="description" content="Browse runtime measurements of MCP server releases, compare tool changes, and inspect the public commit for each scan.">
+  <link rel="icon" type="image/png" href="/assets/favicon-32.png">
+  <link rel="stylesheet" href="/pin.css">
 </head>
-<body id="top">
-
-<header class="site-head">
-  <div class="shell nav-row">
-    <a class="brand" href="/"><img src="assets/logo-128.png" alt="RugSnare logo" width="30" height="30"><span>RugSnare</span></a>
-    <nav class="nav-links" aria-label="Primary">
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <div class="frame mast-inner">
+    <a class="brand" href="/"><img src="/assets/logo-128.png" width="36" height="36" alt="">RugSnare</a>
+    <nav aria-label="Primary">
       <a href="/#start">Quick start</a>
-      <a href="/#history">Runtime scan</a>
-      <a href="https://github.com/Paraphern/rugsnare" target="_blank" rel="noopener">GitHub</a>
+      <a href="/#history">Scan a package</a>
+      <a href="/scans" aria-current="page">Archive</a>
+      <a href="https://github.com/Paraphern/rugsnare">GitHub</a>
     </nav>
-    <a class="btn btn-sm" href="https://github.com/Paraphern/rugsnare" target="_blank" rel="noopener">GitHub</a>
   </div>
 </header>
-
-<section style="padding:40px 0 10px">
-  <div class="shell">
-    <div class="sec-head">
-      <h2>Runtime scan archive</h2>
-      <p>Every runtime scan ever run through this site, newest first. Each one downloaded every published version, actually started it in an ephemeral GitHub Actions sandbox, took its real tools/list, and diffed the contracts pair by pair. Every row links to the public run log - the evidence cannot be forged after the fact.</p>
-    </div>
-    <div id="scanArchive" style="max-width:860px">
-      <div style="color:#64748b;font-size:13px">loading the archive...</div>
-    </div>
-    <div style="margin:20px 0">
-      <button id="archMore" class="btn btn-sm" type="button" onclick="loadArchivePage()" style="display:none">Load more</button>
-    </div>
-    <p style="font-size:12px;color:#94a3b8;max-width:860px">Public by design: every scan is a commit in the open <a href="https://github.com/Paraphern/rugsnare/tree/scans" target="_blank" rel="noopener" style="color:#64748b">scans</a> branch of the repository. Nothing here is recorded about visitors - only the scans themselves exist. Run your own from the <a href="/#history" style="color:#64748b">home page</a>.</p>
+<main id="main" class="frame content">
+  <div class="crumb"><a href="/">RugSnare</a><span>/</span>Scan archive</div>
+  <div class="archive-intro">
+    <div class="intro"><h1>Runtime scan archive</h1>
+    <p>Explore public measurements of MCP tool contracts across package versions. Each record links to the commit for that scan.</p></div>
+    <a class="action" href="/#history">Run a scan</a>
   </div>
-</section>
-
+  <section class="panel archive" aria-labelledby="record-title">
+    <div class="panel-head"><h2 id="record-title">Scan records</h2><a href="https://github.com/Paraphern/rugsnare/tree/scans">View source</a></div>
+    <div id="scanArchive"></div>
+    <p id="archStatus" role="status">Loading scan records…</p>
+    <button id="archMore" type="button" hidden>Load more records</button>
+    <noscript><p>Enable JavaScript to load the archive or <a href="https://github.com/Paraphern/rugsnare/commits/scans/">browse the public scan commits</a>.</p></noscript>
+  </section>
+</main>
+<footer class="foot"><div class="frame"><a href="/">RugSnare</a><a href="https://github.com/Paraphern/rugsnare/releases">GitHub releases</a><a href="https://www.npmjs.com/package/rugsnare">npm package</a></div></footer>
 <script src="/history.js"></script>
-<script>
-var archPage = 0;
-var archSeq = 0;
-function loadArchivePage() {
-  archPage++;
-  var btn = document.getElementById('archMore');
-  if (btn) btn.style.display = 'none';
-  fetch('/api/history-archive?page=' + archPage)
-    .then(function (r) { return r.json(); })
-    .then(function (a) {
-      if (a.error) {
-        document.getElementById('scanArchive').innerHTML = card('#fef2f2,#dc2626', 'Archive unavailable: ' + esc(a.error));
-        return;
-      }
-      var host = document.getElementById('scanArchive');
-      if (archPage === 1) host.innerHTML = '';
-      if (!a.entries.length && archPage === 1) {
-        host.innerHTML = card('#eff6ff,#3b82f6', 'No runtime scans yet - <a href="/#history">run the first one</a>.');
-        return;
-      }
-      a.entries.forEach(function (e) {
-        var when = e.ts ? timeAgo(new Date(e.ts)) : '';
-        var rowId = 'arch-' + (++archSeq);
-        var verdict = '';
-        if (e.failed) {
-          verdict = '<span style="color:#b45309;font-size:12px">⚠ scan failed - see the log</span>';
-        } else if (e.silentChanges !== undefined && e.checked === 0) {
-          verdict = '<span style="color:#64748b;font-size:12px">⊘ no data - 0 of 0 versions could start</span>';
-        } else if (e.silentChanges !== undefined) {
-          verdict = (e.silentChanges === 0)
-            ? '<span style="color:#059669;font-size:12px">✅ ' + e.silentChanges + ' changes / ' + e.checked + ' versions</span>'
-            : '<span style="color:#ea580c;font-size:12px;font-weight:600">⚠️ ' + e.silentChanges + ' change(s) / ' + e.checked + ' versions</span>';
-        }
-        var row = document.createElement('div');
-        row.style.cssText = 'padding:10px 0;border-bottom:1px solid #e5e7eb;font-size:13px';
-        row.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">'
-          + '<span style="font-family:var(--font-mono);cursor:pointer"><b>▾</b> ' + esc(e.package) + '</span>'
-          + '<span style="color:#64748b;font-size:12px">' + verdict
-          + (verdict ? ' · ' : '') + esc(when)
-          + ' · <a href="#" data-row="' + rowId + '" class="arch-toggle" style="color:#2563eb">details</a>'
-          + (e.commitUrl ? ' · <a href="' + esc(e.commitUrl) + '" target="_blank" rel="noopener" style="color:#64748b">log</a>' : '')
-          + '</span></div>'
-          + '<div id="' + rowId + '" style="display:none;margin-top:8px"></div>';
-        // listeners with closures: no inline JS built from external values
-        (function (id, pkg) {
-          row.querySelector('.arch-toggle').addEventListener('click', function (ev) { ev.preventDefault(); toggleArchiveRow(id, pkg); });
-          row.querySelector('span[style*="cursor:pointer"]').addEventListener('click', function () { toggleArchiveRow(id, pkg); });
-        })(rowId, e.package);
-        host.appendChild(row);
-      });
-      if (a.hasMore && btn) btn.style.display = 'inline-block';
-    })
-    .catch(function (e) {
-      document.getElementById('scanArchive').innerHTML = card('#fef2f2,#dc2626', 'Archive load failed: ' + esc(String(e)));
-    });
-}
-loadArchivePage();
-</script>
-
+<script src="/archive.js"></script>
 </body>
 </html>
