@@ -52,7 +52,7 @@ $('status').textContent='Switching to Base Sepolia…';
 try{await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:CHAIN_ID}]})}catch(e){if(e.code===4902){await window.ethereum.request({method:'wallet_addEthereumChain',params:[{chainId:CHAIN_ID,chainName:'Base Sepolia',rpcUrls:['https://sepolia.base.org'],nativeCurrency:{name:'ETH',symbol:'ETH',decimals:18},blockExplorerUrls:['https://sepolia.basescan.org']}]})}else throw e}
 $('status').textContent='Confirm in MetaMask…';
 const tx=await window.ethereum.request({method:'eth_sendTransaction',params:[{from:a[0],to:CONTRACT,value:'0x0',data:DATA}]});
-$('status').innerHTML='<span class="ok">Pinned! Tx: <a href="https://sepolia.basescan.org/tx/'+tx+'" target="_blank">'+tx.slice(0,18)+'…</a></span>';b.textContent='DONE ✔';
+$('status').innerHTML='<span class="ok">Transaction submitted. Check confirmation in the explorer: <a href="https://sepolia.basescan.org/tx/'+tx+'" target="_blank">'+tx.slice(0,18)+'…</a></span>';b.textContent='Submitted';
 }catch(e){$('status').innerHTML='<span class="err">'+(e.message||e)+'</span>';b.disabled=false}}
 </script>
 </body>

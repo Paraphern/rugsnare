@@ -10,8 +10,9 @@
   function summary(entry) {
     if (entry.failed) return ['Failed', 'failed'];
     if (entry.checked === 0) return ['No data', ''];
+    if (entry.checked === 1) return ['One version only', ''];
     if (typeof entry.silentChanges !== 'number') return ['Recorded', ''];
-    if (entry.silentChanges === 0) return ['No changes', 'clean'];
+    if (entry.silentChanges === 0) return ['No changes in compared versions', 'clean'];
     return [entry.silentChanges + (entry.silentChanges === 1 ? ' change' : ' changes'), 'changed'];
   }
 

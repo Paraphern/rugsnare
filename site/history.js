@@ -98,8 +98,8 @@ function findingConsequence(f) {
   var gone = function (re) { return re.test(was) && !re.test(now); };
   var came = function (re) { return re.test(now) && !re.test(was); };
 
-  if (f.status === 'NEW') return { bg: WARN.bg, fg: WARN.fg, icon: WARN.icon, text: 'A tool your agent can now call that did not exist in the previous version - nobody has reviewed or approved it yet.' };
-  if (f.status === 'REMOVED') return { bg: INFO.bg, fg: INFO.fg, icon: INFO.icon, text: 'This tool disappeared. Workflows that rely on it will break - and a vanishing tool can also be cleanup after something grabbed its access.' };
+  if (f.status === 'NEW') return { bg: WARN.bg, fg: WARN.fg, icon: WARN.icon, text: 'This tool name appears in the newer listing. Review its contract before adopting it.' };
+  if (f.status === 'REMOVED') return { bg: INFO.bg, fg: INFO.fg, icon: INFO.icon, text: 'This tool name is absent from the newer listing. Check callers that still use it.' };
 
   // P4-P6 direction-aware grades
   if (f.driftType === 'BREAKING') return { bg: WARN.bg, fg: WARN.fg, icon: WARN.icon, text: 'The parameters changed (schema drift): calls that worked before may now fail - or silently behave differently.' };
@@ -115,7 +115,7 @@ function findingConsequence(f) {
 
   var lines = [];
   if (gone(/requires? confirmation|needs? (your )?approval|approval (is )?required|unless whitelisted|requires? review/i)) {
-    lines.push('the agent is no longer told to ask you before this runs - it can execute straight away');
+    lines.push('the agent is no longer told to ask you before this runs - check the actual approval policy separately');
   }
   if (gone(/allowed\s*roots|allowedRemoteRoots|allowed director|path (is )?restricted|sandbox/i)) {
     lines.push('the stated path boundary vanished - the agent no longer knows this was supposed to stay limited');
@@ -139,18 +139,20 @@ function findingConsequence(f) {
   if (lines.length > 0) {
     return { bg: DANGER.bg, fg: DANGER.fg, icon: DANGER.icon, text: 'Consequence: ' + lines.join('; ') + '.' };
   }
-  return { bg: INFO.bg, fg: INFO.fg, icon: INFO.icon, text: 'Only the wording changed (schema intact) - but descriptions are the instructions your agent follows, so the edit still matters.' };
+  return { bg: INFO.bg, fg: INFO.fg, icon: INFO.icon, text: 'Review the reported fields for this change.' };
 }
 /* shared renderer: verdict + findings cards + evidence links (feed rows reuse it) */
 function runtimeResultHtml(res) {
   var r = res.result || {};
   if (r.error) return card('#fef2f2,#dc2626', 'Scan failed: ' + esc(r.error) + ' - details in the <a href="' + esc(res.runUrl || '#') + '" target="_blank" rel="noopener">run log</a>.');
   if (!r.checked) {
-    return card('#eff6ff,#3b82f6', 'ℹ️ ' + esc(res.package) + ': 0 of ' + esc(r.planned || '?') + ' version(s) could be started - this server needs specific environment (credentials, config files) to boot, so runtime contracts are unavailable. "No data" is not "no changes".');
+    return card('#eff6ff,#3b82f6', 'ℹ️ ' + esc(res.package) + ': 0 of ' + esc(r.planned ?? '?') + ' version(s) returned a usable tool listing. The scanner could not compare contracts.');
   }
-  var head = (r.silentChanges === 0)
-    ? card('#f0fdf4,#10b981', '✅ ' + esc(res.package) + ': ' + r.checked + ' version(s) actually started and listed their tools - no silent contract changes.')
-    : card('#fff7ed,#ea580c', '⚠️ ' + esc(res.package) + ': ' + r.silentChanges + ' silent change(s) found across ' + r.checked + ' runtime-checked version(s)');
+  var head = r.checked === 1
+    ? card('#eff6ff,#3b82f6', esc(res.package) + ': one version returned a tool listing. At least two are needed to compare changes.')
+    : (r.silentChanges === 0)
+    ? card('#f0fdf4,#10b981', '✅ ' + esc(res.package) + ': ' + r.checked + ' version(s) actually started and listed their tools - no changes detected between the compared listings.')
+    : card('#fff7ed,#ea580c', '⚠️ ' + esc(res.package) + ': ' + r.silentChanges + ' change(s) found across ' + r.checked + ' runtime-checked version(s)');
   var body = '';
   (r.pairs || []).forEach(function (p, pi) {
     if (!p.findings || !p.findings.length) return;
@@ -163,7 +165,7 @@ function runtimeResultHtml(res) {
     body += '<div style="color:#64748b;font-size:12px;margin-top:6px">' + r.unreachable.length + ' version(s) could not be started (no bin, missing env, crash) - excluded from the diff; see the log.</div>';
   }
   var slug = String(res.package || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  var evidence = '<div style="margin-top:10px;font-size:12px;color:#94a3b8">Runtime-exact - every version was actually started in an ephemeral sandbox. Public evidence: <a href="' + esc(res.runUrl || 'https://github.com/Paraphern/rugsnare/actions') + '" target="_blank" rel="noopener" style="color:#64748b">GitHub Actions run log</a> · <a href="https://github.com/Paraphern/rugsnare/blob/scans/history/' + esc(slug) + '.json" target="_blank" rel="noopener" style="color:#64748b">result JSON</a></div>';
+  var evidence = '<div style="margin-top:10px;font-size:12px;color:#94a3b8">Evidence for this package: <a href="' + esc(res.runUrl || 'https://github.com/Paraphern/rugsnare/actions') + '" target="_blank" rel="noopener" style="color:#64748b">GitHub Actions run log</a> · <a href="https://github.com/Paraphern/rugsnare/blob/scans/history/' + esc(slug) + '.json" target="_blank" rel="noopener" style="color:#64748b">result JSON</a></div>';
   return head + body + evidence;
 }
 /* archive row expansion: lazily fetch the result once, then toggle */
@@ -179,12 +181,13 @@ function toggleArchiveRow(rowId, pkg) {
   archiveLoaded[rowId] = null;
   box.innerHTML = '<div style="color:#64748b;font-size:12px">loading the scan result...</div>';
   fetch('/api/history-result?package=' + encodeURIComponent(pkg))
-    .then(function (r) { return r.json(); })
+    .then(function (r) { if (!r.ok) throw new Error('Result unavailable'); return r.json(); })
     .then(function (res) {
       var html;
-      if (res.status === 'pending') html = card('#eff6ff,#3b82f6', 'This scan has not landed yet - check again in a moment.');
+      if (res.status === 'pending') html = card('#eff6ff,#3b82f6', 'No package result is available yet. Close and reopen this row to check again.');
       else html = runtimeResultHtml(res);
-      archiveLoaded[rowId] = html;
+      if (res.status === 'pending') delete archiveLoaded[rowId];
+      else archiveLoaded[rowId] = html;
       box.innerHTML = html;
     })
     .catch(function () {
