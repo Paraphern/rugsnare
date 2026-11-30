@@ -19,6 +19,12 @@ export function cleanPackageName(raw) {
   return m ? m[0] : null;
 }
 
+export const workspaceTarget = 'github:gemini-cli-extensions/workspace';
+
+export function cleanScanTarget(raw) {
+  return raw === workspaceTarget ? workspaceTarget : cleanPackageName(raw);
+}
+
 async function guardFetch(url, init) {
   const u = new URL(url);
   if (u.protocol !== 'https:' || !OUTBOUND_HOSTS.has(u.hostname)) {
@@ -34,7 +40,7 @@ export { guardFetch };
  * Returns the raw Response for the caller to map to status codes.
  */
 export async function dispatchHistoryScan(rawName, token) {
-  const pkg = cleanPackageName(rawName);
+  const pkg = cleanScanTarget(rawName);
   if (!pkg) throw new Error('invalid package name');
   return guardFetch(GH_DISPATCH_URL, {
     method: 'POST',
@@ -55,9 +61,9 @@ export async function dispatchHistoryScan(rawName, token) {
  * minutes, which would keep a fresh result looking "pending".
  */
 export async function fetchHistoryResult(rawName) {
-  const pkg = cleanPackageName(rawName);
+  const pkg = cleanScanTarget(rawName);
   if (!pkg) throw new Error('invalid package name');
-  const res = await guardFetch(GH_RAW_RESULTS + encodeURIComponent(packageSlug(pkg)) + '.json', {
+  const res = await guardFetch(GH_RAW_RESULTS + (pkg === workspaceTarget ? 'github/' : '') + encodeURIComponent(packageSlug(pkg)) + '.json', {
     cf: { cacheTtl: 0, cacheEverything: false },
   });
   if (res.status === 404) return null;

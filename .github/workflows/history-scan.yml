@@ -48,7 +48,11 @@ jobs:
             launch_args=(--server-args "server start")
           fi
           set +e
-          node product/src/cli.js history "$PKG" --last 10 --json "${launch_args[@]}" > /tmp/scan.json 2>/tmp/scan.err
+          if [[ "$PKG" == "github:gemini-cli-extensions/workspace" ]]; then
+            node tools/scan-google-workspace.mjs > /tmp/scan.json 2>/tmp/scan.err
+          else
+            node product/src/cli.js history "$PKG" --last 10 --json "${launch_args[@]}" > /tmp/scan.json 2>/tmp/scan.err
+          fi
           code=$?
           set -e
           # exit 0 = clean, exit 1 = findings found - BOTH are successful scans
@@ -113,7 +117,9 @@ jobs:
               result: scan,
             };
             const slug = (process.env.SLUG || process.env.PKG).toLowerCase().replace(/^@/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-            fs.writeFileSync(`history/${slug}.json`, JSON.stringify(out, null, 2) + "\n");
+            const folder = process.env.PKG === "github:gemini-cli-extensions/workspace" ? "history/github" : "history";
+            fs.mkdirSync(folder, {recursive: true});
+            fs.writeFileSync(`${folder}/${slug}.json`, JSON.stringify(out, null, 2) + "\n");
             console.log(`wrote history/${slug}.json`);
           '
           git add history

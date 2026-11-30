@@ -1,4 +1,4 @@
-﻿import { dispatchHistoryScan, fetchHistoryResult, cleanPackageName } from './outbound.js';
+﻿import { dispatchHistoryScan, fetchHistoryResult, cleanScanTarget } from './outbound.js';
 import { resolveScanInput } from './scan-input.js';
 
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -58,7 +58,7 @@ export async function handleHistoryRun(request, env) {
 
 export async function handleHistoryResult(request) {
   const url = new URL(request.url);
-  const pkg = cleanPackageName(url.searchParams.get('package'));
+  const pkg = cleanScanTarget(url.searchParams.get('package'));
   if (!pkg) return jsonResponse({ error: 'pass a valid npm package name' }, 400);
   let text;
   try {

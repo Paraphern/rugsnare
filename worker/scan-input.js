@@ -1,4 +1,4 @@
-import { cleanPackageName, guardFetch } from './outbound.js';
+import { cleanPackageName, guardFetch, workspaceTarget } from './outbound.js';
 import { normalizePackageInput } from './history-core.js';
 
 const help = 'Enter an npm package name, an npm package page, or a GitHub repository or folder URL.';
@@ -22,6 +22,7 @@ export async function resolveScanInput(input, request = guardFetch) {
       if (!match) return invalid(help);
       const [, owner, project, ref, rawFolder] = match;
       repo = (owner + '/' + project).toLowerCase();
+      if ('github:' + repo === workspaceTarget && !ref) return { name: workspaceTarget };
       const folder = (rawFolder || '').replace(/\/$/, '');
       if (repo === 'microsoft/mcp' && ref === 'main' && folder === 'servers/Azure.Mcp.Server') {
         name = '@azure/mcp';

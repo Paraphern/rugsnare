@@ -7,7 +7,7 @@ function runHistory() {
   if (!pkg) { status.textContent = 'Type a package name first.'; return; }
   out.replaceChildren();
   btn.disabled = true;
-  status.textContent = 'Checking the published npm package before requesting a scan…';
+  status.textContent = 'Checking the scan source…';
   out.innerHTML = '';
   var requestedAt = Date.now();
   fetch('/api/history-run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ package: pkg }) })
