@@ -1,0 +1,34 @@
+{
+  "package": "github:gemini-cli-extensions/workspace",
+  "ts": "2026-11-30T01:02:15.553Z",
+  "runUrl": "https://github.com/Paraphern/rugsnare/actions/runs/46332367803",
+  "mode": "runtime (GitHub Actions sandbox)",
+  "result": {
+    "package": "github:gemini-cli-extensions/workspace",
+    "source": "https://github.com/gemini-cli-extensions/workspace",
+    "planned": 2,
+    "checked": 2,
+    "releases": [
+      {
+        "tag": "preview-2026-11-16",
+        "revision": "089927ead01433f38c65c12cdcd2ed9a18165277",
+        "toolCount": 57
+      },
+      {
+        "tag": "preview-2026-11-23",
+        "revision": "089927ead01433f38c65c12cdcd2ed9a18165277",
+        "toolCount": 57
+      }
+    ],
+    "unreachable": [],
+    "pairs": [
+      {
+        "from": "preview-2026-11-16",
+        "to": "preview-2026-11-23",
+        "findings": []
+      }
+    ],
+    "silentChanges": 0,
+    "clean": true
+  }
+}
