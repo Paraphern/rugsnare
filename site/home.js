@@ -6,13 +6,8 @@ function runHistory() {
   var btn = document.getElementById('histRunBtn');
   if (!pkg) { status.textContent = 'Type a package name first.'; return; }
   out.replaceChildren();
-  if (/(?:https?:\/\/|git@github\.com:|github\.com\/|npmjs\.com\/)/i.test(pkg)) {
-    status.textContent = 'Enter the published npm package name, such as @azure/mcp. A repository or package-page URL cannot start a scan.';
-    document.getElementById('histPkg').focus();
-    return;
-  }
   btn.disabled = true;
-  status.textContent = 'Dispatching a sandboxed runner (GitHub Actions)... requesting a scan of up to 10 recent npm releases. Queue and startup times vary.';
+  status.textContent = 'Checking the published npm package before requesting a scan…';
   out.innerHTML = '';
   var requestedAt = Date.now();
   fetch('/api/history-run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ package: pkg }) })
@@ -32,8 +27,8 @@ function runHistory() {
           .then(function (res) {
             if (res.status === 'pending') { status.textContent = 'Waiting for a published result (checking every 5 seconds).'; setTimeout(poll, 5000); return; }
             if (Date.parse(res.ts) <= requestedAt) {
-              if (tries === 1) renderRuntimeResult(res);
-              status.textContent = 'Scan queued. The previous report for ' + pkg + ' was published at ' + res.ts + '. Waiting for a newer report.';
+
+              status.textContent = 'Scan requested for ' + pkg + '. Waiting for a new report.';
               setTimeout(poll, 5000);
               return;
             }

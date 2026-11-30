@@ -1,5 +1,5 @@
 ﻿import { dispatchHistoryScan, fetchHistoryResult, cleanPackageName } from './outbound.js';
-import { normalizePackageInput } from './history-core.js';
+import { resolveScanInput } from './scan-input.js';
 
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX = 10;
@@ -32,13 +32,14 @@ export async function handleHistoryRun(request, env) {
 
   let body = {};
   try { body = JSON.parse(await request.text()); } catch { body = {}; }
-  // users paste what their MCP config says ("npx -y server-name") - normalize first
-  const pkg = cleanPackageName(normalizePackageInput(body.package));
-  if (!pkg) return jsonResponse({ error: 'pass a valid npm package name' }, 400);
-
   const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
   if (rateLimited(ip)) return jsonResponse({ error: 'you have started 10 scans in the last 10 minutes - give it a couple of minutes. Scans run one at a time in a shared queue, so everyone gets a turn.' }, 429);
 
+  let resolved;
+  try { resolved = await resolveScanInput(body?.package); }
+  catch { return jsonResponse({ error: 'Package lookup is temporarily unavailable. Please try again.' }, 503); }
+  if (resolved.error) return jsonResponse({ error: resolved.error }, resolved.status);
+  const pkg = resolved.name;
   let res;
   try {
     res = await dispatchHistoryScan(pkg, env.GH_DISPATCH_TOKEN);
