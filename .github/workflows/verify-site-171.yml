@@ -1,0 +1,25 @@
+name: Verify live RugSnare website
+on:
+  pull_request:
+    paths: ['.github/workflows/verify-site-171.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check production pages
+        run: |
+          set -euo pipefail
+          for page in / /pin171; do
+            file=$(mktemp)
+            curl --fail --silent --show-error --location --retry 3 --retry-all-errors --max-time 30 -H 'Cache-Control: no-cache' "https://rugsnare.com${page}?verify=${GITHUB_RUN_ID}" -o "$file"
+            if [[ "$page" == / ]]; then
+              grep -F 'v1.7.1' "$file"
+            else
+              grep -F '2950ab1c1c44b1a382b308c4a12641abced9efffbabc8a2ab54b42319ef87bdb' "$file"
+            fi
+            echo "VERIFIED $page"
+          done
+          curl --fail --silent --show-error --max-time 30 https://rugsnare.com/api/history-archive -o /tmp/archive.json
+          python3 -c 'import json; json.load(open("/tmp/archive.json")); print("ARCHIVE API JSON OK")'
