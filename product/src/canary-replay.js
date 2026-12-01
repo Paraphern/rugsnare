@@ -1,3 +1,5 @@
+import { useModern, modernParams, completeModern, verifyDiscovery, applicationResult, SERVER_KEY } from './mcp-modern.js';
+import { collectToolPages } from './tool-pages.js';
 import readline from 'node:readline';
 import { compareTools } from './pins.js';
 import { toolHash } from './hash.js';
@@ -85,7 +87,8 @@ export function classifyCallForReplay(toolName, { include = [], allCalls = false
  * Returns { serverInfo, tools, calls } - never throws on tool errors; a call
  * that errors or times out is DATA for the classifier, not a failure.
  */
-export function replayCorpus({ command, args = [], env = {}, cwd, url, corpus, timeoutMs = 15000, include = [], allCalls = false }) {
+export function replayCorpus({ command, args = [], env = {}, cwd, url, corpus, timeoutMs = 15000, include = [], allCalls = false, protocolVersion }) {
+  const modern = useModern(protocolVersion);
   return new Promise((resolve) => {
     if (url) {
       startWithHttp(url);
@@ -113,7 +116,7 @@ export function replayCorpus({ command, args = [], env = {}, cwd, url, corpus, t
           const { resolve: ok, timer: t } = pending.get(msg.id);
           pending.delete(msg.id);
           clearTimeout(t);
-          ok(msg);
+          try { ok(modern ? completeModern(msg) : msg); } catch (err) { ok({ error: { message: String(err) } }); }
         }
       });
       const request = (method, params) =>
@@ -124,7 +127,7 @@ export function replayCorpus({ command, args = [], env = {}, cwd, url, corpus, t
           }, timeoutMs);
           pending.set(id, { resolve: ok, timer: t });
           try {
-            child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+            child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params: modern ? modernParams(params, 'rugsnare-canary') : params }) + '\n');
           } catch (err) {
             failReq(err);
           }
@@ -143,9 +146,9 @@ export function replayCorpus({ command, args = [], env = {}, cwd, url, corpus, t
       const request = async (method, params) => {
         const { httpRpc } = await import('./rpc-http.js');
         const id = request.seq = (request.seq ?? 0) + 1;
-        const out = await httpRpc({ url: targetUrl, env, timeoutMs, sessionId, message: { jsonrpc: '2.0', id, method, params } });
-        if (out.sessionId) sessionId = out.sessionId;
-        return out;
+        const out = await httpRpc({ url: targetUrl, env, timeoutMs, sessionId, message: { jsonrpc: '2.0', id, method, params: modern ? modernParams(params, 'rugsnare-canary') : params } });
+        if (!modern && out.sessionId) sessionId = out.sessionId;
+        return modern ? completeModern(out) : out;
       };
       request.seq = 0;
       const notify = async () => {
@@ -176,21 +179,17 @@ export function replayCorpus({ command, args = [], env = {}, cwd, url, corpus, t
       timers.add(timer);
 
       (async () => {
+        if (modern) {
+          const discovery = verifyDiscovery(await request('server/discover', {}));
+          serverInfo = discovery._meta?.[SERVER_KEY] ?? null;
+        } else {
         const init = await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'rugsnare-canary', version: '1' } });
         if (init.error) return fail(`initialize failed: ${JSON.stringify(init.error)}`);
         serverInfo = init.result?.serverInfo ?? null;
         await notify();
+        }
 
-        // tools/list with pagination (same discipline as rpc.js)
-        let cursor;
-        let pages = 0;
-        do {
-          const list = await request('tools/list', cursor === undefined ? {} : { cursor });
-          if (list.error) return fail(`tools/list failed: ${JSON.stringify(list.error)}`);
-          const r = list.result ?? {};
-          if (Array.isArray(r.tools)) tools.push(...r.tools);
-          cursor = typeof r.nextCursor === 'string' && r.nextCursor ? r.nextCursor : undefined;
-        } while (cursor !== undefined && ++pages < 100);
+        tools = await collectToolPages(params => request('tools/list', params));
 
         for (const entry of corpus) {
           const verdict = classifyCallForReplay(entry.tool, { include, allCalls });
@@ -202,7 +201,7 @@ export function replayCorpus({ command, args = [], env = {}, cwd, url, corpus, t
           try {
             const t0 = Date.now();
             const live = await request('tools/call', { name: entry.tool, arguments: entry.args ?? {} });
-            calls.push({ entry, live, ms: Date.now() - t0 });
+            calls.push({ entry, live: modern ? applicationResult(live) : live, ms: Date.now() - t0 });
           } catch (err) {
             calls.push({ entry, live: null, note: String(err) });
           }
