@@ -6,13 +6,15 @@
 
 RugSnare shows what changed in an MCP server after you approved it. Save the tool definitions your agent can see, then compare them on the next deployment. If a tool disappears, its instructions change, or its input schema starts requiring a new field, reviewers get a diff and CI can stop the rollout.
 
+Chrome DevTools MCP 1.13.0 and 1.14.0 both listed 33 tools. Three input schemas changed, including `take_screenshot`. [Read the upgrade report](https://github.com/book000/chrome-mcp-router/pull/245#issuecomment-7269674909).
+
+[Browse public scan reports](https://rugsnare.com/) or [run the two-server demo](repro/1mcp/README.md). If a report helped you review an upgrade, star RugSnare on GitHub to find it again.
+
 **Version 1.7.1** is a distribution-only patch with verified npm build provenance and a confirmed Base Mainnet archive pin. Runtime behavior and MCP tool contracts are unchanged from 1.7.0. [Release evidence](https://github.com/Paraphern/rugsnare/actions/runs/46760819977) · [Sigstore provenance](https://search.sigstore.dev/?logIndex=4204358774).
 
 **Version 1.7.0** records the upstream server and tool identity supplied by 1MCP. If two upstream servers both expose `echo`, the report identifies which one changed. The stdio and HTTP readers also reject incomplete tool listings before saving a baseline or reporting removals. [Changelog](product/CHANGELOG.md) · [Reproduce the two-server example](repro/1mcp/README.md)
 
 ![RugSnare showing a tool description change](docs/demo-drift.gif)
-
-Chrome DevTools MCP 1.13.0 and 1.14.0 both listed 33 tools. Three input schemas changed, including `take_screenshot`. [Read the upgrade report](https://github.com/book000/chrome-mcp-router/pull/245#issuecomment-7269674909).
 
 Reviewing an upgrade? Share the public repository or npm package and the two versions to get a short report for your PR. [Request a diff](https://github.com/Paraphern/rugsnare/discussions/38).
 
