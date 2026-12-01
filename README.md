@@ -94,6 +94,8 @@ A diff identifies a change in the contract exposed to the client. For example, a
 
 ## Verify the npm archive
 
+[Reproducible release integrity case: npm provenance, source commit and Base pin](docs/release-verification-1.7.1.md).
+
 ```sh
 npm pack rugsnare@1.7.1
 npx --yes rugsnare@1.7.1 verify rugsnare-1.7.1.tgz --version 1.7.1

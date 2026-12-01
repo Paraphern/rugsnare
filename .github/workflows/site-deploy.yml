@@ -1,0 +1,58 @@
+name: Deploy RugSnare website
+on:
+  push:
+    branches: [main]
+    paths: ['.github/release-requests/site-1.7.1']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rugsnare-website-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'Paraphern/rugsnare' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check existing deployment authorization
+        id: authorization
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No Cloudflare deployment credential configured. No deployment attempted."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.authorization.outputs.ready == 'true'
+        with:
+          node-version: '22'
+      - name: Install pinned deployment CLI
+        if: steps.authorization.outputs.ready == 'true'
+        run: npm install --prefix "$RUNNER_TEMP/rugsnare-wrangler" --no-audit --no-fund --save-exact wrangler@4.169.1
+      - name: Deploy existing production Worker and static asset directory
+        if: steps.authorization.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: e9dd9279d84218bdf09e6be43f42d25d
+        run: |
+          set -euo pipefail
+          test "$(node -p "JSON.parse(require('fs').readFileSync('wrangler.jsonc','utf8')).name")" = red-unit-bf71
+          "$RUNNER_TEMP/rugsnare-wrangler/node_modules/.bin/wrangler" deploy --config wrangler.jsonc --keep-vars
+      - name: Verify published release page
+        if: steps.authorization.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 4 https://rugsnare.com/pin171 -o /tmp/pin171.html
+          grep -F '2950ab1c1c44b1a382b308c4a12641abced9efffbabc8a2ab54b42319ef87bdb' /tmp/pin171.html
+          curl --fail --silent --show-error --retry 3 https://rugsnare.com/ -o /tmp/home.html
+          grep -F 'v1.7.1' /tmp/home.html
+          echo "PRODUCTION SITE VERIFIED"
