@@ -4,6 +4,7 @@
 FROM node:22-alpine
 
 WORKDIR /app
+COPY product/package.json ./package.json
 COPY product/src ./src
 
 # no install step: the whole point of rugsnare is zero dependencies
