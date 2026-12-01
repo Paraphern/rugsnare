@@ -1,0 +1,83 @@
+name: Finalize verified release 1.7.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/finalize-171.yml']
+permissions:
+  contents: read
+concurrency:
+  group: finalize-1.7.1
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'Paraphern/rugsnare' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Paraphern/rugsnare
+      RELEASE_SHA: 7f8048b76b9dd49bd056364b8bd80cd793fe26d2
+      TAG: v1.7.1
+    steps:
+      - name: Verify published bytes before creating immutable tag
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 3 https://registry.npmjs.org/rugsnare/-/rugsnare-1.7.1.tgz -o rugsnare-1.7.1.tgz
+          echo "2950ab1c1c44b1a382b308c4a12641abced9efffbabc8a2ab54b42319ef87bdb  rugsnare-1.7.1.tgz" | sha256sum -c -
+          gh api "repos/$GH_REPO/commits/$RELEASE_SHA" --jq .sha | grep -Fx "$RELEASE_SHA"
+          if ! gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/tmp/tag.json 2>/dev/null; then
+            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$RELEASE_SHA" >/dev/null
+            gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/tmp/tag.json
+          fi
+          jq -e --arg sha "$RELEASE_SHA" '.object.type=="commit" and .object.sha==$sha' /tmp/tag.json
+      - name: Create GitHub release from verified source
+        run: |
+          set -euo pipefail
+          cat > /tmp/notes.md <<'EOF'
+          Stable distribution-only patch. The MCP 2025-06-18 implementation, tool definitions and runtime remain unchanged.
+
+          - npm: [rugsnare@1.7.1](https://www.npmjs.com/package/rugsnare/v/1.7.1)
+          - Tests: 535/535 passed.
+          - npm Trusted Publishing (OIDC); [verified SLSA provenance](https://search.sigstore.dev/?logIndex=4204358774).
+          - Attested source: 7f8048b76b9dd49bd056364b8bd80cd793fe26d2.
+          - SHA-256: 2950ab1c1c44b1a382b308c4a12641abced9efffbabc8a2ab54b42319ef87bdb
+          - [Base Mainnet contract](https://basescan.org/address/0x78406c32F2054C7DF91aD0A2C258Ad0936838B1e), release pin confirmed at 2026-12-01 22:31:27 UTC.
+          - [Independent verification: registry signatures, provenance subject and source, and Base contract storage](https://github.com/Paraphern/rugsnare/actions/runs/46760819977).
+
+          The npm package is the verified release artifact. The previous MCPB desktop extension remains 1.7.0. No new native binary is claimed by this patch.
+          EOF
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "RugSnare 1.7.1" --notes-file /tmp/notes.md --latest
+          fi
+          gh release view "$TAG" --json tagName,isDraft,url
+  registry:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7f8048b76b9dd49bd056364b8bd80cd793fe26d2
+          persist-credentials: false
+      - name: Validate published manifest and install pinned publisher
+        run: |
+          set -euo pipefail
+          jq -e '.name=="io.github.Paraphern/rugsnare" and .version=="1.7.1" and .packages[0].version=="1.7.1"' server.json
+          curl --fail --silent --show-error --location -o mcp-publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.7/mcp-publisher_linux_amd64.tar.gz
+          echo "00b21004149a4ce66f0782508ae4a2bce67d1bea395a8da0bd8028159fb59579  mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf mcp-publisher.tar.gz mcp-publisher
+          ./mcp-publisher validate server.json
+      - name: Publish exact 1.7.1 manifest to official MCP Registry
+        run: |
+          set -euo pipefail
+          url='https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Paraphern%2Frugsnare/versions/1.7.1'
+          if ! curl --fail --silent --show-error "$url" -o registry.json; then
+            ./mcp-publisher login github-oidc
+            ./mcp-publisher publish server.json
+          fi
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 4 "$url" -o registry.json
+          jq -e '(.server // .) | .name=="io.github.Paraphern/rugsnare" and .version=="1.7.1" and .packages[0].version=="1.7.1"' registry.json
+          echo "MCP REGISTRY 1.7.1 VERIFIED"
