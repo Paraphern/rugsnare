@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Read-only MCP server: implement 2026-07-28 stateless discovery/list/call alongside legacy 2025-06-18 initialization; modern list/discovery results prohibit cache reuse (`ttlMs: 0`, `cacheScope: private`), carry result type and server metadata, and the hosted HTTP endpoint validates routing headers and rejects modern batches. Tool definitions and existing pin hashes are unchanged. This server-side change does not yet extend the scanner, enforcing proxies or canary replay to modern upstreams; see #41.
+
 ## [1.7.0] - 2026-11-29
 
 - Scan records the upstream server and tool identity advertised by 1MCP. Diff includes this provenance in text and JSON reports, and identifies public invocation-name changes. Older pins continue to match by public name.
