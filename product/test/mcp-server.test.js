@@ -55,6 +55,8 @@ test('mcp server: handshake + tools/list exposes exactly the two read-only tools
   assert.equal(tools.length, 2);
   const names = tools.map((t) => t.name).sort();
   assert.deepEqual(names, ['drift_feed_status', 'pins_report']);
+  assert.match(tools.find(t => t.name === 'drift_feed_status').description, /Example: \{"server":"server-filesystem"\}/);
+  assert.match(tools.find(t => t.name === 'pins_report').description, /Example: \{\}/);
   // descriptions must be clean of agent-instructions (we are the anti-poisoning tool)
   for (const t of tools) {
     assert.ok(!/IMPORTANT|NOTE:|ignore|you must|system prompt/i.test(t.description), `description must stay factual: ${t.name}`);
