@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Add concise, factual argument examples to both read-only MCP tool descriptions across stdio, hosted worker and Smithery source. This intentionally changes the description and surface hashes (PROSE drift); input schemas and execution remain unchanged. Review and explicitly approve/re-sign any self-pins before deployment. Historical baselines remain immutable.
+
 ## [1.7.0] - 2026-11-29
 
 - Scan records the upstream server and tool identity advertised by 1MCP. Diff includes this provenance in text and JSON reports, and identifies public invocation-name changes. Older pins continue to match by public name.
