@@ -6,6 +6,8 @@
 
 RugSnare shows what changed in an MCP server after you approved it. Save the tool definitions your agent can see, then compare them on the next deployment. If a tool disappears, its instructions change, or its input schema starts requiring a new field, reviewers get a diff and CI can stop the rollout.
 
+**Version 1.7.1** is a distribution-only patch with verified npm build provenance and a confirmed Base Mainnet archive pin. Runtime behavior and MCP tool contracts are unchanged from 1.7.0. [Release evidence](https://github.com/Paraphern/rugsnare/actions/runs/46760819977) · [Sigstore provenance](https://search.sigstore.dev/?logIndex=4204358774).
+
 **Version 1.7.0** records the upstream server and tool identity supplied by 1MCP. If two upstream servers both expose `echo`, the report identifies which one changed. The stdio and HTTP readers also reject incomplete tool listings before saving a baseline or reporting removals. [Changelog](product/CHANGELOG.md) · [Reproduce the two-server example](repro/1mcp/README.md)
 
 ![RugSnare showing a tool description change](docs/demo-drift.gif)
@@ -30,8 +32,8 @@ Run `rugsnare scan` and `rugsnare diff` from your project. Homebrew installs Nod
 Use Node.js 18 or newer. From a project with a trusted MCP configuration, run the following commands. Replace `.mcp.json` with the path to your client's configuration. For a local stdio entry, scanning starts the server command in that file.
 
 ```sh
-npx --yes rugsnare@1.7.0 scan --config .mcp.json
-npx --yes rugsnare@1.7.0 diff --config .mcp.json
+npx --yes rugsnare@1.7.1 scan --config .mcp.json
+npx --yes rugsnare@1.7.1 diff --config .mcp.json
 ```
 
 Run the first command once you have reviewed the server. Commit the generated `.rugsnare/pins.json`, `.rugsnare/pins.sig` and `.rugsnare/pins.pub.pem` together. Keep the private key local. Use the second command for subsequent checks. An unchanged listing exits with code 0. A detected change exits with code 1. If the change is intentional, review the diff before approving the updated baseline.
@@ -48,7 +50,7 @@ steps:
   - uses: Paraphern/rugsnare/.github/actions/diff@5337f0625ccf6b60141a1661fea6f7c577ca0b7a
     with:
       config: .mcp.json
-      version: '1.7.0'
+      version: '1.7.1'
 ```
 
 The `version` input selects the npm CLI. See the [Action definition](.github/actions/diff/action.yml) for filtering, SARIF output and badge options.
@@ -64,7 +66,7 @@ For a client that supports stdio MCP servers, add this entry.
   "mcpServers": {
     "rugsnare": {
       "command": "npx",
-      "args": ["--yes", "rugsnare@1.7.0", "mcp"]
+      "args": ["--yes", "rugsnare@1.7.1", "mcp"]
     }
   }
 }
@@ -93,12 +95,12 @@ A diff identifies a change in the contract exposed to the client. For example, a
 ## Verify the npm archive
 
 ```sh
-npm pack rugsnare@1.7.0
-npx --yes rugsnare@1.7.0 verify rugsnare-1.7.0.tgz --version 1.7.0
+npm pack rugsnare@1.7.1
+npx --yes rugsnare@1.7.1 verify rugsnare-1.7.1.tgz --version 1.7.1
 ```
 
-The verifier compares the downloaded archive against the release hash on Base. SHA-256 for 1.7.0 is `9d28fb8bb896c0892678e0f7fe5b40fdff0980e95daea9571cb3135f32adc3f0`.
+The verifier compares the downloaded archive against the release hash on Base. SHA-256 for 1.7.1 is `2950ab1c1c44b1a382b308c4a12641abced9efffbabc8a2ab54b42319ef87bdb`. The Base pin and the signed SLSA provenance subject and source commit were checked independently in [CI](https://github.com/Paraphern/rugsnare/actions/runs/46760819977). The attested build commit is [`7f8048b76b9d`](https://github.com/Paraphern/rugsnare/commit/7f8048b76b9dd49bd056364b8bd80cd793fe26d2).
 
-RugSnare has zero npm runtime dependencies. The 1.7.0 test suite contains 535 tests. To run it from a checkout, use `cd product && npm test`.
+RugSnare has zero npm runtime dependencies. The 1.7.1 test suite contains 535 tests. To run it from a checkout, use `cd product && npm test`.
 
 [Security policy](SECURITY.md) · [Release procedure](DEPLOY.md) · [Installation in Chinese](llms-install.zh.md) · [Installation in Japanese](llms-install.ja.md) · [Apache 2.0 license](LICENSE)
