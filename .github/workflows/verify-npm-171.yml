@@ -32,3 +32,35 @@ jobs:
           assert expected==m["dist"]["integrity"]
           print("Registry SRI verified:",expected)
           PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify registry signatures and npm provenance cryptographically
+        run: |
+          set -euo pipefail
+          mkdir audit-install
+          cd audit-install
+          npm init -y >/dev/null
+          npm install --ignore-scripts --save-exact --no-audit --no-fund rugsnare@1.7.1
+          npm audit signatures
+      - name: Check signed provenance subject and source commit
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 3 https://registry.npmjs.org/-/npm/v1/attestations/rugsnare@1.7.1 -o attestations.json
+          python3 - <<'PY'
+          import json,base64,hashlib
+          a=json.load(open("attestations.json"))
+          d=open("release.tgz","rb").read()
+          expected_sha="7f8048b76b9dd49bd056364b8bd80cd793fe26d2"
+          assert hashlib.sha256(d).hexdigest()=="2950ab1c1c44b1a382b308c4a12641abced9efffbabc8a2ab54b42319ef87bdb"
+          matching=[x for x in a["attestations"] if x.get("predicateType")=="https://slsa.dev/provenance/v1"]
+          assert len(matching)==1, "Expected exactly one SLSA provenance statement"
+          envelope=matching[0]["bundle"]["dsseEnvelope"]
+          statement=json.loads(base64.b64decode(envelope["payload"]))
+          assert statement["predicateType"]=="https://slsa.dev/provenance/v1"
+          print("Signed statement:", json.dumps(statement,sort_keys=True))
+          assert any(s.get("name")=="pkg:npm/rugsnare@1.7.1" and s.get("digest",{}).get("sha512")==hashlib.sha512(d).hexdigest() for s in statement["subject"]), "Provenance subject mismatch"
+          definition=statement["predicate"]["buildDefinition"]
+          assert any(dep.get("uri","").lower().startswith("git+https://github.com/paraphern/rugsnare@") and dep.get("digest",{}).get("gitCommit")==expected_sha for dep in definition["resolvedDependencies"]), "Source repository or commit mismatch"
+          print("PROVENANCE SUBJECT AND SOURCE COMMIT VERIFIED:",expected_sha)
+          PY
