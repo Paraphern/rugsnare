@@ -140,3 +140,138 @@ test('mcp server: serverInfo version follows package.json (no stale hardcoded st
   assert.equal(res.result.serverInfo.name, 'rugsnare');
   assert.equal(res.result.serverInfo.version, pkg.version, 'advertised version must match the published package');
 });
+
+
+// Raw wire tests are independent of the legacy fetchTools client.
+const MODERN_VERSION = '2026-07-28';
+const versionKey = 'io.modelcontextprotocol/protocolVersion';
+const capabilityKey = 'io.modelcontextprotocol/clientCapabilities';
+const identityKey = 'io.modelcontextprotocol/serverInfo';
+function modernRequest(method, params = {}, id = 1) {
+  return { jsonrpc: '2.0', id, method, params: {
+    ...params, _meta: { [versionKey]: MODERN_VERSION, [capabilityKey]: {} },
+  } };
+}
+
+function exchange(server, cwd, message) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [server], { cwd, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    let buffer = '';
+    let settled = false;
+    const finish = (err, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      child.kill();
+      if (err) reject(err); else resolve(value);
+    };
+    const timer = setTimeout(() => finish(new Error('wire request timed out')), 10000);
+    child.once('error', finish);
+    child.once('exit', code => finish(new Error('server exited early: ' + code)));
+    child.stderr.resume();
+    child.stdout.on('data', chunk => {
+      buffer += chunk;
+      const i = buffer.indexOf('\n');
+      if (i < 0) return;
+      try { finish(null, JSON.parse(buffer.slice(0, i))); }
+      catch (err) { finish(err); }
+    });
+    child.stdin.write(JSON.stringify(message) + '\n');
+  });
+}
+
+test('modern stdio: discovery, list, call without initialize; unchanged legacy contract', async () => {
+  const { dir, cleanup } = tmpCwd();
+  try {
+    const discover = await exchange(SERVER, dir, modernRequest('server/discover'));
+    assert.equal(discover.result.resultType, 'complete');
+    assert.ok(discover.result.supportedVersions.includes(MODERN_VERSION));
+    assert.ok(discover.result.supportedVersions.includes('2025-06-18'));
+    assert.equal(discover.result._meta[identityKey].name, 'rugsnare');
+    assert.equal(discover.result.ttlMs, 0);
+    assert.equal(discover.result.cacheScope, 'private');
+    const list = await exchange(SERVER, dir, modernRequest('tools/list'));
+    assert.equal(list.result.resultType, 'complete');
+    assert.equal(list.result.ttlMs, 0);
+    assert.equal(list.result.cacheScope, 'private');
+    const legacy = await fetchTools({ command: process.execPath, args: [SERVER], cwd: dir });
+    assert.deepEqual(list.result.tools, legacy.tools);
+    const call = await exchange(SERVER, dir, modernRequest('tools/call', { name: 'pins_report', arguments: {} }));
+    assert.equal(call.result.resultType, 'complete');
+    assert.match(call.result.content[0].text, /No pin store/);
+  } finally { cleanup(); }
+});
+
+test('modern stdio: unsupported revision, absent capabilities and unknown methods are rejected', async () => {
+  const { dir, cleanup } = tmpCwd();
+  try {
+    const wrong = modernRequest('tools/list');
+    wrong.params._meta[versionKey] = '2099-01-01';
+    const response = await exchange(SERVER, dir, wrong);
+    assert.equal(response.error.code, -32022);
+    assert.ok(response.error.data.supported.includes(MODERN_VERSION));
+    assert.equal(response.error.data.requested, '2099-01-01');
+    const missing = modernRequest('tools/call', { name: 'pins_report' });
+    delete missing.params._meta[capabilityKey];
+    assert.equal((await exchange(SERVER, dir, missing)).error.code, -32602);
+    assert.equal((await exchange(SERVER, dir, modernRequest('tools/list', { cursor: 'bad' }))).error.code, -32602);
+    assert.equal((await exchange(SERVER, dir, modernRequest('not/a/method'))).error.code, -32601);
+  } finally { cleanup(); }
+});
+
+async function workerRequest(worker, msg, extra = {}) {
+  const headers = {
+    'content-type': 'application/json',
+    accept: 'application/json, text/event-stream',
+    'mcp-protocol-version': msg.params?._meta?.[versionKey] ?? MODERN_VERSION,
+    'mcp-method': msg.method,
+    ...(msg.method === 'tools/call' ? { 'mcp-name': msg.params.name } : {}),
+    ...extra,
+  };
+  return worker.fetch(new Request('https://example.test/mcp', { method: 'POST', headers, body: JSON.stringify(msg) }), {});
+}
+
+test('modern HTTP: same tool definitions, no session, no caching, validates routing headers', async () => {
+  const { default: worker } = await import('../worker/src/index.js');
+  const discovery = await workerRequest(worker, modernRequest('server/discover'), { 'mcp-session-id': 'old-session' });
+  assert.equal(discovery.status, 200);
+  assert.equal(discovery.headers.get('mcp-session-id'), null);
+  assert.equal((await discovery.json()).result.resultType, 'complete');
+  const listing = await workerRequest(worker, modernRequest('tools/list'));
+  const listed = (await listing.json()).result;
+  assert.equal(listed.ttlMs, 0);
+  assert.equal(listed.cacheScope, 'private');
+  const local = await fetchTools({ command: process.execPath, args: [SERVER], cwd: process.cwd() });
+  assert.deepEqual(listed.tools, local.tools);
+  const call = modernRequest('tools/call', { name: 'pins_report', arguments: {} });
+  const result = await workerRequest(worker, call);
+  assert.equal(result.status, 200);
+  assert.equal((await result.json()).result.resultType, 'complete');
+  const encoded = await workerRequest(worker, call, { 'mcp-name': '=?base64?cGluc19yZXBvcnQ=?=' });
+  assert.equal(encoded.status, 200);
+  for (const extra of [
+    { 'mcp-name': 'drift_feed_status' },
+    { 'mcp-name': '=?base64?!!!!?=' },
+    { 'mcp-method': 'tools/list' },
+    { 'mcp-protocol-version': '2025-06-18' },
+  ]) {
+    const res = await workerRequest(worker, call, extra);
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error.code, -32020);
+  }
+  const rejectedOrigin = await workerRequest(worker, call, { origin: 'https://other.example' });
+  assert.equal(rejectedOrigin.status, 403);
+  const batch = await worker.fetch(new Request('https://example.test/mcp', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'mcp-protocol-version': MODERN_VERSION },
+    body: JSON.stringify([call]),
+  }), {});
+  assert.equal(batch.status, 400);
+});
+
+test('modern stdio copies and HTTP share identical modern protocol implementation', () => {
+  const extract = file => fs.readFileSync(file, 'utf8').match(/\/\/ Modern wire protocol\.[\s\S]*?\/\/ End modern wire protocol\./)?.[0];
+  const local = extract(SERVER);
+  assert.ok(local);
+  assert.equal(extract(new URL('../../smithery/server/mcp-server.js', import.meta.url)), local);
+  assert.equal(extract(new URL('../worker/src/index.js', import.meta.url)), local);
+});
