@@ -1,0 +1,31 @@
+name: MCP SDK interop
+on:
+  pull_request:
+    paths:
+      - 'product/**'
+      - 'tools/mcp-sdk-interop.mjs'
+      - '.github/workflows/mcp-sdk-interop.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  official-sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned SDK in isolated test directory
+        run: |
+          mkdir -p "$RUNNER_TEMP/rugsnare-sdk"
+          npm install --prefix "$RUNNER_TEMP/rugsnare-sdk" --ignore-scripts --no-save --no-audit --no-fund @modelcontextprotocol/client@2.4.0
+      - name: Exercise official SDK over stdio and HTTP
+        env:
+          RUGSNARE_REPO_ROOT: ${{ github.workspace }}
+        run: |
+          cp tools/mcp-sdk-interop.mjs "$RUNNER_TEMP/rugsnare-sdk/interop.mjs"
+          node "$RUNNER_TEMP/rugsnare-sdk/interop.mjs"
