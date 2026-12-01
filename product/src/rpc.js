@@ -1,3 +1,4 @@
+import { useModern, modernParams, completeModern, verifyDiscovery } from './mcp-modern.js';
 import { collectToolPages } from './tool-pages.js';
 import { spawn } from 'node:child_process';
 
@@ -7,7 +8,8 @@ import { spawn } from 'node:child_process';
  * Used by `scan` / `diff` / `approve`. The long-lived proxy lives in proxy.js.
  */
 
-export function fetchTools({ command, args = [], env = {}, cwd, timeoutMs = 15000, clientName = 'rugsnare' }) {
+export function fetchTools({ command, args = [], env = {}, cwd, timeoutMs = 15000, clientName = 'rugsnare', protocolVersion }) {
+  const modern = useModern(protocolVersion);
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd,
@@ -56,7 +58,7 @@ export function fetchTools({ command, args = [], env = {}, cwd, timeoutMs = 1500
           const { resolve: ok, timer: t } = pending.get(msg.id);
           pending.delete(msg.id);
           clearTimeout(t);
-          ok(msg);
+          try { ok(modern ? completeModern(msg) : msg); } catch (err) { finish(reject, err); }
         }
       }
     });
@@ -79,14 +81,17 @@ export function fetchTools({ command, args = [], env = {}, cwd, timeoutMs = 1500
         }, timeoutMs);
         timers.add(t);
         pending.set(id, { resolve: ok, timer: t });
-        send({ jsonrpc: '2.0', id, method, params });
+        send({ jsonrpc: '2.0', id, method, params: modern ? modernParams(params, clientName) : params });
       });
     request.seq = 0;
 
     (async () => {
+      if (modern) verifyDiscovery(await request('server/discover', {}));
+      else {
       const init = await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: clientName, version: '1' } });
       if (init.error) throw new Error(`initialize failed: ${JSON.stringify(init.error)}`);
       send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+      }
       // tools/list may be paginated (nextCursor per the MCP spec) - a missing
       // page would silently produce an incomplete baseline, so we follow the
       // cursor to the end (with a hard cap against malicious loops).
