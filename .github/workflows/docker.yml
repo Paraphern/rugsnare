@@ -2,29 +2,104 @@ name: docker
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['.github/release-requests/docker-1.7.1']
+  pull_request:
+    paths:
+      - 'docker/**'
+      - '.github/workflows/docker.yml'
+      - '.github/release-requests/docker-1.7.1'
+      - 'product/src/**'
+      - 'product/package.json'
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-release
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     steps:
       - uses: actions/checkout@v4
-
-      - uses: docker/setup-buildx-action@v3
-
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Identify release and verify source
+        id: version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./product/package.json').version")"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$EVENT_NAME" != pull_request ]]; then
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+              test "$REF_NAME" = "v$VERSION"
+            elif [[ "$GITHUB_REF" == refs/heads/main ]]; then
+              if [[ "$EVENT_NAME" == push ]]; then
+                test "$VERSION" = 1.7.1
+                test "$(cat .github/release-requests/docker-1.7.1)" = "$VERSION"
+                git diff --exit-code 7f8048b76b9dd49bd056364b8bd80cd793fe26d2 HEAD -- product/src product/package.json
+              fi
+            else
+              echo "Publishing is restricted to main or a matching release tag" >&2
+              exit 1
+            fi
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Build image
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: docker build --label "org.opencontainers.image.version=$VERSION" --label "org.opencontainers.image.revision=$GITHUB_SHA" -t rugsnare-smoke -f docker/Dockerfile .
+      - name: Smoke-test actual image and compare exposed contracts
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          requests = [
+              {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"docker-smoke","version":"1"}}},
+              {"jsonrpc":"2.0","method":"notifications/initialized"},
+              {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}},
+          ]
+          wire = "".join(json.dumps(r)+"\n" for r in requests)
+          def call(command):
+              run = subprocess.run(command, input=wire, text=True, capture_output=True, timeout=30, check=True)
+              return {r["id"]:r["result"] for r in map(json.loads, run.stdout.splitlines())}
+          host=call(["node","product/src/mcp-server.js"])
+          image=call(["docker","run","--rm","-i","rugsnare-smoke"])
+          assert image[1]["serverInfo"]["version"] == os.environ["VERSION"], image[1]
+          assert image[1]["protocolVersion"] == host[1]["protocolVersion"]
+          assert sorted(t["name"] for t in image[2]["tools"]) == ["drift_feed_status","pins_report"]
+          assert image[2] == host[2]
+          print("Docker handshake and complete tool contracts verified:",os.environ["VERSION"])
+          PY
       - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/Dockerfile
-          push: true
-          tags: |
-            geraldmuddlethwack/rugsnare-mcp:latest
-            geraldmuddlethwack/rugsnare-mcp:${{ github.ref_name }}
+      - name: Publish the tested image
+        if: github.event_name != 'pull_request'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          IMAGE=geraldmuddlethwack/rugsnare-mcp
+          docker tag rugsnare-smoke "$IMAGE:v$VERSION"
+          docker push "$IMAGE:v$VERSION"
+          LATEST="$(curl --fail --silent --show-error https://registry.npmjs.org/rugsnare/latest | jq -r .version)"
+          if [[ "$VERSION" == "$LATEST" ]]; then
+            docker tag rugsnare-smoke "$IMAGE:latest"
+            docker push "$IMAGE:latest"
+          else
+            echo "npm latest is $LATEST; leaving Docker latest unchanged"
+          fi
