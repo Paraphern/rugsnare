@@ -39,7 +39,7 @@ jobs:
           node --input-type=module -e '
             import fs from "node:fs";
             const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-            if (pkg.name !== "rugsnare" || !/^\\d+\\.\\d+\\.\\d+$/.test(pkg.version) || pkg.version !== process.env.EXPECTED_VERSION) {
+            if (pkg.name !== "rugsnare" || !/^\d+\.\d+\.\d+$/.test(pkg.version) || pkg.version !== process.env.EXPECTED_VERSION) {
               throw new Error("Expected an exact stable release version matching package.json");
             }
           '
@@ -51,13 +51,13 @@ jobs:
       - name: Test and pack release
         run: |
           npm test
-          npm pack --json > "${RUNNER_TEMP}/rugsnare-pack.json"
+          npm pack --ignore-scripts --json > "${RUNNER_TEMP}/rugsnare-pack.json"
           node --input-type=module -e '
             import fs from "node:fs";
             import crypto from "node:crypto";
             const [{filename}] = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/rugsnare-pack.json", "utf8"));
             const digest = crypto.createHash("sha256").update(fs.readFileSync(filename)).digest("hex");
-            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "Release tarball: " + filename + "\\n\\nSHA-256: " + digest + "\\n");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "Release tarball: " + filename + "\n\nSHA-256: " + digest + "\n");
           '
       - name: Publish with OIDC and provenance
         env:
