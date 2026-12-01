@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.7.1] - 2026-12-02
+
+- Stable distribution-only patch: prepare npm release through GitHub Actions Trusted Publishing (OIDC) with build provenance. No runtime, tool-definition, canonicalization, or protocol changes. Existing 1.7.0 contract pins remain unchanged. The new release's published archive is verified separately before recording its immutable on-chain digest.
+
 ## [1.7.0] - 2026-11-29
 
 - Scan records the upstream server and tool identity advertised by 1MCP. Diff includes this provenance in text and JSON reports, and identifies public invocation-name changes. Older pins continue to match by public name.
