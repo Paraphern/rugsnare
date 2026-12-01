@@ -1,19 +1,19 @@
 # MCP Drift Watch - weekly report
 
-**Run:** 2026-11-23 · pinned baselines from `audits/watch-list.json` (advance a pin deliberately, via PR, when you accept a new contract). Method: pin -> install latest -> `rugsnare diff`.
+**Run:** 2026-12-01 · pinned baselines from `audits/watch-list.json` (advance a pin deliberately, via PR, when you accept a new contract). Method: pin -> install latest -> `rugsnare diff`.
 
-**Total findings since baselines: 294**
+**Total findings since baselines: 301**
 
 | server | package | pinned -> latest | findings | status |
 |---|---|---|---|---|
-| chrome-devtools | chrome-devtools-mcp | 1.8.0 -> 1.13.0 | 0 | clean |
-| azure-devops | @azure-devops/mcp | 2.5.0 -> 2.11.0 | 119 | ok |
+| chrome-devtools | chrome-devtools-mcp | 1.8.0 -> 1.14.0 | 0 | clean |
+| azure-devops | @azure-devops/mcp | 2.5.0 -> 2.11.1 | 119 | ok |
 | currents | @currents/mcp | 2.3.3 -> 2.8.0 | 52 | ok |
-| hostinger | hostinger-api-mcp | 2.4.0 -> 4.20.0 | 72 | ok |
+| hostinger | hostinger-api-mcp | 2.4.0 -> 6.6.0 | 77 | ok |
 | notion | @notionhq/notion-mcp-server | 2.4.1 -> 2.6.1 | 1 | ok |
 | heroku | @heroku/mcp-server | 1.2.5 -> 1.2.15 | 33 | ok |
-| context7 | @upstash/context7-mcp | 4.0.4 -> 4.7.3 | 1 | ok |
-| sentry | @sentry/mcp-server | 0.42.0 -> 0.50.0 | 0 | clean |
+| context7 | @upstash/context7-mcp | 4.0.4 -> 4.9.1 | 3 | ok |
+| sentry | @sentry/mcp-server | 0.42.0 -> 0.51.0 | 0 | clean |
 | launchdarkly | @launchdarkly/mcp-server | 0.7.0 -> 0.7.2 | 16 | ok |
 
 Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-10.md). Tool: [rugsnare](https://www.npmjs.com/package/rugsnare).
@@ -21,18 +21,18 @@ Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-
 ## azure-devops - drift excerpt
 
 ```
-  [DRIFT] core_list_project_teams (ANNOTATION) 7a520cf0f4d8cdb6 -> 7a520cf0f4d8cdb6
-  [DRIFT] core_list_projects (ANNOTATION) 1b46d421cb4d1998 -> 1b46d421cb4d1998
-  [DRIFT] core_get_identity_ids (ANNOTATION) 946ecb63377c97d7 -> 946ecb63377c97d7
-  [NEW ] work 8901a5976504428a
-  [NEW ] work_iteration_write 3044855da2bfc590
-  [NEW ] work_capacity_write 26a8f4073f925f2a
-  [NEW ] pipelines_build ee28e600be80ff39
-  [NEW ] pipelines_build_log 32d892b420e0959d
-  [NEW ] pipelines_definition 7243ce37950dc9f1
-  [NEW ] pipelines_run fe259e7d1ffefed9
-  [NEW ] pipelines_artifact 56988ef13f597c2e
-  [NEW ] pipelines_write cf73a0e774264de4
+  [DRIFT] core_list_project_teams (LOOSENED) 7a520cf0f4d8cdb6 -> c0e3bcc849f2456c
+  [DRIFT] core_list_projects (LOOSENED) 1b46d421cb4d1998 -> 810626028c3a6174
+  [DRIFT] core_get_identity_ids (LOOSENED) 946ecb63377c97d7 -> cd3f488f5b07b34a
+  [NEW ] work e1e2da6b515500ae
+  [NEW ] work_iteration_write 31c1b708b27ee429
+  [NEW ] work_capacity_write d8a325e381c9ba25
+  [NEW ] pipelines_build bc2952bd3f9ed654
+  [NEW ] pipelines_build_log 071723e68a1cb4cc
+  [NEW ] pipelines_definition d189fc61ebdfa118
+  [NEW ] pipelines_run ec26d71f0a4d48de
+  [NEW ] pipelines_artifact 18e8762d1fab0366
+  [NEW ] pipelines_write 4a493cee3cfae853
 ```
 
 ## currents - drift excerpt
@@ -62,11 +62,11 @@ Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-
   [NEW ] deploy-to-hosting/SKILL.md (resource) 5f0ed3a42707c09d
   [NEW ] deploy-to-vps/SKILL.md (resource) bc5c21a5ff1357cb
   [DRIFT] hostinger-headless/SKILL.md (resource) a58a5d028a799a8a -> a58a5d028a799a8a
+  [NEW ] hostinger-headless/check-findings.mjs (resource) 0c69f1dff3977b5f
   [NEW ] hostinger-headless/connect/SKILL.md (resource) e9083a01dbddfbb8
   [NEW ] hostinger-headless/connect/bootstrap.mjs (resource) b44166da80115afd
   [NEW ] hostinger-headless/connect/launch.mjs (resource) 9bf2122178fc711a
   [NEW ] hostinger-headless/connect/launch.sh (resource) 4301d2ca698549b5
-  [NEW ] hostinger-headless/connect/tools/antigravity.md (resource) 16e46cad0defcd81
 ```
 
 ## notion - drift excerpt
@@ -95,7 +95,9 @@ Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-
 ## context7 - drift excerpt
 
 ```
-  [DRIFT] query-docs (EXPANDED) 219df2124ef8c1a3 -> 001cabe9b73dae93
+  [DRIFT] resolve-library-id (COSMETIC) ed9fc7c1ab0004f2 -> 0eb8beaf2eaa94d3
+  [DRIFT] query-docs (EXPANDED) 219df2124ef8c1a3 -> 826f4583902e91c2
+  [NEW ] context7-mcp (resource) 38bc53925d6aa621
 ```
 
 ## launchdarkly - drift excerpt
