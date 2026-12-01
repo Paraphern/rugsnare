@@ -2,6 +2,22 @@
 
 ## Status: MAINNET LIVE since 2026-10-04 (chainId 8453, contract 0x78406c32F2054C7DF91aD0A2C258Ad0936838B1e); Sepolia 2026-09-29 = initial contract test only
 
+## Пин 1.7.1 (2026-12-01 UTC) — ОПУБЛИКОВАНО И ЗАПИНЕНО
+
+| Parameter | Value |
+|---|---|
+| npm | `rugsnare@1.7.1`, published with GitHub Actions OIDC |
+| Artifact SHA-256 | `2950ab1c1c44b1a382b308c4a12641abced9efffbabc8a2ab54b42319ef87bdb` |
+| versionKey | `0x31a7fbae8cd9be657055192eac3963c4f9e6c68aa2cc67ca44d28b9479dbfe5e` |
+| Base Mainnet contract | `0x78406c32F2054C7DF91aD0A2C258Ad0936838B1e`, chainId 8453 |
+| Contract timestamp | 2026-12-01 22:31:27 UTC |
+| Attested source commit | `7f8048b76b9dd49bd056364b8bd80cd793fe26d2` |
+| Provenance | [Sigstore log 4204358774](https://search.sigstore.dev/?logIndex=4204358774) |
+| Verification | [Independent registry signature, SRI, provenance and Base storage check](https://github.com/Paraphern/rugsnare/actions/runs/46760819977) |
+| Tests | 535/535 |
+
+No runtime or MCP tool definition changes from 1.7.0. The archive pin was checked by reading getRelease(versionKey) on Base Mainnet. The transaction hash and event string are not yet independently recorded in this document. The npm gitHead field is absent; the verified SLSA attestation binds the package digest to the exact source commit.
+
 ## Пин 1.6.1 (2026-11-21) - ОПУБЛИКОВАНО, ПИН ОЖИДАЕТ ТРАНЗАКЦИИ
 
 | Parameter | Value |

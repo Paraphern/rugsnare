@@ -1,9 +1,5 @@
 name: Publish npm with provenance
 on:
-  # One-time explicit release request, reviewed on main. Future versions still use workflow_dispatch.
-  push:
-    branches: [main]
-    paths: ['.github/release-requests/npm-1.7.1']
   workflow_dispatch:
     inputs:
       version:
@@ -36,12 +32,9 @@ jobs:
         with:
           node-version: '24'
           registry-url: https://registry.npmjs.org
-      - name: Validate explicit release request
-        if: github.event_name == 'push'
-        run: test "$(cat ../.github/release-requests/npm-1.7.1)" = "1.7.1"
       - name: Check release version
         env:
-          EXPECTED_VERSION: ${{ github.event_name == 'push' && '1.7.1' || inputs.version }}
+          EXPECTED_VERSION: ${{ inputs.version }}
         run: |
           node --input-type=module -e '
             import fs from "node:fs";
@@ -68,5 +61,5 @@ jobs:
           '
       - name: Publish with OIDC and provenance
         env:
-          EXPECTED_VERSION: ${{ github.event_name == 'push' && '1.7.1' || inputs.version }}
+          EXPECTED_VERSION: ${{ inputs.version }}
         run: npm publish "./rugsnare-${EXPECTED_VERSION}.tgz" --access public --provenance
