@@ -1,0 +1,34 @@
+name: Verify published npm 1.7.1
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/verify-npm-171.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and verify published npm metadata and tarball
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 4 https://registry.npmjs.org/rugsnare/1.7.1 -o metadata.json
+          python3 - <<'PY'
+          import json
+          m=json.load(open("metadata.json"))
+          assert m["name"]=="rugsnare" and m["version"]=="1.7.1"
+          print("gitHead:", m.get("gitHead"))
+          print("dist:", json.dumps(m["dist"],sort_keys=True))
+          assert m["dist"]["shasum"]=="18735fe49491ad3fb2e167d8e09f5cfa7eacb239"
+          PY
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 4 https://registry.npmjs.org/rugsnare/-/rugsnare-1.7.1.tgz -o release.tgz
+          echo "18735fe49491ad3fb2e167d8e09f5cfa7eacb239  release.tgz" | sha1sum -c -
+          sha256sum release.tgz
+          python3 - <<'PY'
+          import base64, hashlib, json
+          m=json.load(open("metadata.json"))
+          d=open("release.tgz","rb").read()
+          expected="sha512-"+base64.b64encode(hashlib.sha512(d).digest()).decode()
+          assert expected==m["dist"]["integrity"]
+          print("Registry SRI verified:",expected)
+          PY
