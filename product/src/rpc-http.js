@@ -1,3 +1,4 @@
+import { useModern, modernParams, modernHeaders, completeModern, verifyDiscovery } from './mcp-modern.js';
 import { collectToolPages } from './tool-pages.js';
 import https from 'node:https';
 import http from 'node:http';
@@ -45,7 +46,14 @@ export function httpRpc({ url, headers = {}, message, timeoutMs = DEFAULT_TIMEOU
       'mcp-protocol-version': '2025-06-18',
       ...headers,
     };
-    if (sessionId) reqHeaders['mcp-session-id'] = sessionId;
+    const routing = modernHeaders(message);
+    if (routing) {
+      // Remove case-insensitive collisions from configuration; body is authoritative.
+      for (const key of Object.keys(reqHeaders)) {
+        if (['mcp-protocol-version', 'mcp-method', 'mcp-name', 'mcp-session-id'].includes(key.toLowerCase())) delete reqHeaders[key];
+      }
+      Object.assign(reqHeaders, routing);
+    } else if (sessionId) reqHeaders['mcp-session-id'] = sessionId;
 
     const req = mod.request(u, {
       method: 'POST',
@@ -151,9 +159,34 @@ export function httpRpc({ url, headers = {}, message, timeoutMs = DEFAULT_TIMEOU
  * Fetch tools from an HTTP-based MCP server.
  * Same return shape as rpc.js fetchTools: { tools, prompts, resources }.
  */
-export async function fetchToolsHttp({ url, headers = {}, timeoutMs = DEFAULT_TIMEOUT, env = {}, clientName = 'rugsnare' }) {
+export async function fetchToolsHttp({ url, headers = {}, timeoutMs = DEFAULT_TIMEOUT, env = {}, clientName = 'rugsnare', protocolVersion }) {
   const resolvedUrl = resolveUrl(url, env);
   let sessionId;
+  const modern = useModern(protocolVersion);
+  if (modern) {
+    const request = async (method, params, id) => completeModern(await httpRpc({
+      url: resolvedUrl, headers, timeoutMs, env,
+      message: { jsonrpc: '2.0', id, method, params: modernParams(params, clientName) },
+    }));
+    const discovery = verifyDiscovery(await request('server/discover', {}, 1));
+    const tools = await collectToolPages((params, page) => request('tools/list', params, page + 2));
+    const optionalList = async (capability, id) => {
+      if (!discovery.capabilities?.[capability]) return [];
+      const items = [];
+      const seen = new Set();
+      let cursor;
+      do {
+        const response = await request(capability + '/list', cursor === undefined ? {} : { cursor }, id + seen.size);
+        if (response.error || !Array.isArray(response.result?.[capability])) throw new Error('Incomplete ' + capability + '/list');
+        items.push(...response.result[capability]);
+        cursor = response.result.nextCursor;
+        if (cursor == null || cursor === '') return items;
+        if (typeof cursor !== 'string' || seen.has(cursor) || seen.size >= 99) throw new Error('Incomplete ' + capability + ' pagination');
+        seen.add(cursor);
+      } while (true);
+    };
+    return { tools, prompts: await optionalList('prompts', 1000), resources: await optionalList('resources', 2000) };
+  }
 
   // 1. initialize
   const init = await httpRpc({
