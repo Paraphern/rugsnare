@@ -55,7 +55,7 @@ function assertSafeUrl(url) {
 const TOOLS = [
   {
     name: 'drift_feed_status',
-    description: 'Report the current versions and contract-change events of popular MCP servers, from the public RugSnare drift-feed (daily scans). Optional filter by server name.',
+    description: 'Report the current versions and contract-change events of popular MCP servers, from the public RugSnare drift-feed (daily scans). Optional filter by server name. Example: {"server":"server-filesystem"}.',
     inputSchema: {
       type: 'object',
       properties: { server: { type: 'string', description: 'Server name to filter by (e.g. server-filesystem). Omit for all.' } },
@@ -63,7 +63,7 @@ const TOOLS = [
   },
   {
     name: 'pins_report',
-    description: 'Report the RugSnare pin store of this project: which MCP servers are pinned, how many tools are approved, unapproved, or shadowed across servers. Read-only.',
+    description: 'Report the RugSnare pin store of this project: which MCP servers are pinned, how many tools are approved, unapproved, or shadowed across servers. Read-only. Example: {} (current project).',
     inputSchema: { type: 'object', properties: {} },
   },
 ];
