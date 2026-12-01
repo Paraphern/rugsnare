@@ -1,3 +1,4 @@
+import { modernMessage, validModernRequest, matchingModernHeaders, modernHeaders, freshToolApproval, completeModern, applicationResult, SERVER_KEY, MODERN_VERSION } from './mcp-modern.js';
 import http from 'node:http';
 import https from 'node:https';
 import crypto from 'node:crypto';
@@ -81,11 +82,17 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
         ...targetHeaders,
         ...extraHeaders,
       };
-      if (sessionId) reqHeaders['mcp-session-id'] = sessionId;
+      const routing = modernHeaders(body);
+      if (routing) {
+        for (const key of Object.keys(reqHeaders)) {
+          if (['mcp-protocol-version', 'mcp-method', 'mcp-name', 'mcp-session-id'].includes(key.toLowerCase())) delete reqHeaders[key];
+        }
+        Object.assign(reqHeaders, routing);
+      } else if (sessionId) reqHeaders['mcp-session-id'] = sessionId;
 
       const req = mod.request(u, { method: 'POST', headers: reqHeaders, timeout: 30000 }, (res) => {
         const sid = res.headers['mcp-session-id'];
-        if (sid) sessionId = sid;
+        if (!routing && sid) sessionId = sid;
         let raw = '';
         let settled = false;
         const settle = (fn, value) => { if (!settled) { settled = true; fn(value); } };
@@ -186,6 +193,38 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
     clientReq.on('end', async () => {
       try {
         const msg = JSON.parse(body);
+        const modern = modernMessage(msg) || clientReq.headers['mcp-protocol-version'] === MODERN_VERSION ||
+          clientReq.headers['mcp-method'] !== undefined || clientReq.headers['mcp-name'] !== undefined;
+        const rejectModern = (status, code, message) => {
+          clientRes.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+          clientRes.end(JSON.stringify({ jsonrpc: '2.0', id: msg?.id ?? null, error: { code, message } }));
+        };
+        if (modern) {
+          if (!validModernRequest(msg)) {
+            rejectModern(400, -32600, '[RUGSNARE] Invalid or unsupported modern request');
+            return;
+          }
+          let matches = false;
+          try { matches = matchingModernHeaders(msg, clientReq.headers); } catch { /* malformed routing metadata */ }
+          if (!matches) {
+            rejectModern(400, -32020, '[RUGSNARE] Header mismatch');
+            return;
+          }
+        }
+        let freshApproved = false;
+        if (modern && mode === 'enforce' && msg.method === 'tools/call') {
+          try {
+            freshApproved = await freshToolApproval({
+              call: msg, serverPin,
+              requestPage: params => forward({ jsonrpc: '2.0', id: 'rugsnare-internal:' + crypto.randomUUID(), method: 'tools/list', params }),
+            });
+          } catch { /* incomplete snapshots never authorize a call */ }
+          if (!freshApproved) {
+            logEvent({ kind: 'quarantine-call-block', server: name, tool: msg.params?.name, note: 'modern fresh contract verification failed' }, cwd);
+            rejectModern(200, -32603, '[RUGSNARE] Tool is quarantined or fresh contract verification failed.');
+            return;
+          }
+        }
 
         // JSON-RPC batch (T-039 F-1): the per-message gates never see inside
         // an array - reject outright in enforce, forward with a log in observe.
@@ -205,7 +244,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           // Fail-closed for unknown-in-session names (REVIEW T-031 / T-034);
           // T-039 F-2: own-property lookups only - proto names must not
           // resolve through Object.prototype.
-          if (mode === 'enforce' && (
+          if (mode === 'enforce' && !freshApproved && (
             quarantinedTools.has(msg.params.name)
             || (Object.hasOwn(serverPin.tools, msg.params.name) && serverPin.tools[msg.params.name].approved === false)
             || (!hasSeenToolsList && !Object.hasOwn(serverPin.tools, msg.params.name))
@@ -269,7 +308,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           // Undeclared tool detection: the tool was never in tools/list but the
           // agent is calling it - progressive-discovery surface. Runs AFTER
           // kill-switch and policies (those have more specific messages).
-          if (hasSeenToolsList && !declaredTools.has(msg.params.name)) {
+          if (!freshApproved && hasSeenToolsList && !declaredTools.has(msg.params.name)) {
             if (mode === 'enforce') {
               process.stderr.write(`[rugsnare] UNDECLARED TOOL: ${name}/${msg.params.name} - never in tools/list; blocked (enforce)\n`);
               logEvent({ kind: 'undeclared-tool-block', server: name, tool: msg.params.name, note: 'tool not in tools/list; progressive-discovery surface' }, cwd);
@@ -331,6 +370,16 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
 
         const t0 = canary && msg.method === 'tools/call' ? Date.now() : 0;
         const response = await forward(msg);
+        if (modern) {
+          try { completeModern(response); } catch {
+            rejectModern(502, -32603, '[RUGSNARE] Incomplete or unsupported modern response');
+            return;
+          }
+          if (response.result && (msg.method === 'tools/list' || msg.method === 'server/discover')) {
+            response.result.ttlMs = 0;
+            response.result.cacheScope = 'private';
+          }
+        }
 
         // Vault redaction BEFORE canary capture and result inspection - and
         // errors are scrubbed too: a server echoing the secret in an error
@@ -363,12 +412,12 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
         // every tools/call id-correlated with ITS response (same POST).
         // args come from the pre-substitution snapshot - placeholders only.
         if (canary) {
-          if (msg.method === 'initialize' && response?.result?.serverInfo) {
-            appendTrace({ kind: 'server-info', server: name, serverInfo: response.result.serverInfo }, cwd);
+          if ((msg.method === 'initialize' || msg.method === 'server/discover') && (response?.result?.serverInfo || response?.result?._meta?.[SERVER_KEY])) {
+            appendTrace({ kind: 'server-info', server: name, serverInfo: response.result.serverInfo ?? response.result._meta?.[SERVER_KEY] }, cwd);
           }
           if (msg.method === 'tools/call' && msg.id !== undefined) {
             const ok = !response?.error;
-            const { payload, truncated } = capPayload(ok ? response?.result : response?.error);
+            const { payload, truncated } = capPayload(ok ? (modern ? applicationResult(response).result : response?.result) : response?.error);
             appendTrace(
               { kind: 'call-trace', server: name, tool: msg.params?.name, args: canaryArgs, ok, [ok ? 'result' : 'error']: payload, truncated, ms: t0 ? Date.now() - t0 : 0 },
               cwd
@@ -428,7 +477,9 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           }
         }
 
-        clientRes.writeHead(200, { 'content-type': 'application/json' });
+        const status = modern && response.error?.code === -32601 ? 404 :
+          (modern && [-32022, -32020, -32600, -32602].includes(response.error?.code) ? 400 : 200);
+        clientRes.writeHead(status, { 'content-type': 'application/json', ...(modern ? { 'cache-control': 'no-store' } : {}) });
         clientRes.end(JSON.stringify(response));
       } catch (err) {
         process.stderr.write(`[rugsnare] proxy error: ${String(err).slice(0, 200)}\n`);
