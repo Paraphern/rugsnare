@@ -1,0 +1,65 @@
+name: Publish npm with provenance
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact new version already committed in product/package.json
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'Paraphern/rugsnare' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: product
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - name: Check release version
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            if (pkg.name !== "rugsnare" || !/^\\d+\\.\\d+\\.\\d+$/.test(pkg.version) || pkg.version !== process.env.EXPECTED_VERSION) {
+              throw new Error("Expected an exact stable release version matching package.json");
+            }
+          '
+      - name: Check trusted-publishing CLI
+        run: |
+          node --version
+          npm --version
+          node -e 'const [major,minor,patch]=require("node:child_process").execFileSync("npm",["--version"],{encoding:"utf8"}).trim().split(".").map(Number); if(major<11 || (major===11 && (minor<5 || (minor===5 && patch<1)))) throw Error("npm >=11.5.1 required")'
+      - name: Test and pack release
+        run: |
+          npm test
+          npm pack --json > "${RUNNER_TEMP}/rugsnare-pack.json"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import crypto from "node:crypto";
+            const [{filename}] = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/rugsnare-pack.json", "utf8"));
+            const digest = crypto.createHash("sha256").update(fs.readFileSync(filename)).digest("hex");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "Release tarball: " + filename + "\\n\\nSHA-256: " + digest + "\\n");
+          '
+      - name: Publish with OIDC and provenance
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+        run: npm publish "./rugsnare-${EXPECTED_VERSION}.tgz" --access public --provenance
