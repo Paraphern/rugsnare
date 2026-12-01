@@ -10,6 +10,10 @@ RugSnare shows what changed in an MCP server after you approved it. Save the too
 
 ![RugSnare showing a tool description change](docs/demo-drift.gif)
 
+Chrome DevTools MCP 1.13.0 and 1.14.0 both listed 33 tools. Three input schemas changed, including `take_screenshot`. [Read the upgrade report](https://github.com/book000/chrome-mcp-router/pull/245#issuecomment-7269674909).
+
+Reviewing an upgrade? Share the public repository or npm package and the two versions to get a short report for your PR. [Request a diff](https://github.com/Paraphern/rugsnare/discussions/38).
+
 ## Install with Homebrew
 
 On macOS or Linux with Homebrew installed:
