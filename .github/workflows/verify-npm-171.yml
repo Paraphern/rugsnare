@@ -64,3 +64,37 @@ jobs:
           assert any(dep.get("uri","").lower().startswith("git+https://github.com/paraphern/rugsnare@") and dep.get("digest",{}).get("gitCommit")==expected_sha for dep in definition["resolvedDependencies"]), "Source repository or commit mismatch"
           print("PROVENANCE SUBJECT AND SOURCE COMMIT VERIFIED:",expected_sha)
           PY
+      - name: Confirm immutable release pin on Base mainnet
+        run: |
+          python3 - <<'PY'
+          import json,urllib.request,datetime
+          endpoints=["https://base-rpc.publicnode.com","https://mainnet.base.org","https://base.drpc.org"]
+          addr="0x78406c32F2054C7DF91aD0A2C258Ad0936838B1e"
+          key="31a7fbae8cd9be657055192eac3963c4f9e6c68aa2cc67ca44d28b9479dbfe5e"
+          expected="2950ab1c1c44b1a382b308c4a12641abced9efffbabc8a2ab54b42319ef87bdb"
+          import subprocess
+          def keccak(s):
+              return subprocess.check_output(["openssl","dgst","-keccak-256"],input=s.encode()).decode().strip().split()[-1]
+          assert keccak("1.7.1")==key
+          def rpc(url,method,params):
+              req=urllib.request.Request(url,data=json.dumps({"jsonrpc":"2.0","id":1,"method":method,"params":params}).encode(),headers={"Content-Type":"application/json","User-Agent":"RugSnare release verification"})
+              obj=json.load(urllib.request.urlopen(req,timeout=12))
+              if "error" in obj: raise RuntimeError(obj["error"])
+              return obj["result"]
+          for url in endpoints:
+              try:
+                  assert int(rpc(url,"eth_chainId",[]),16)==8453
+                  data="0x"+keccak("getRelease(bytes32)")[:8]+key
+                  result=rpc(url,"eth_call",[{"to":addr,"data":data},"latest"])
+                  assert len(result)==130, result
+                  artifact=result[2:66].lower()
+                  timestamp=int(result[66:],16)
+                  print("Base mainnet contract:",addr,"artifact:",artifact,"timestamp:",timestamp)
+                  assert artifact==expected and timestamp>0, "Pinned hash mismatch or absent"
+                  print("BASE PIN VERIFIED:", datetime.datetime.fromtimestamp(timestamp,datetime.timezone.utc).isoformat())
+                  break
+              except Exception as e:
+                  print(url,repr(e))
+          else:
+              raise SystemExit("Unable to confirm Base pin")
+          PY
