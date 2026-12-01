@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Read-only MCP server: implement 2026-07-28 stateless discovery/list/call alongside legacy 2025-06-18 initialization; modern list/discovery results prohibit cache reuse (`ttlMs: 0`, `cacheScope: private`), carry result type and server metadata, and the hosted HTTP endpoint validates routing headers and rejects modern batches. Tool definitions and existing pin hashes are unchanged. The scanner and canary replay support explicitly pinned modern upstreams (`RUGSNARE_MCP_PROTOCOL=2026-07-28`, no silent downgrade). Modern enforcing proxies re-read the full upstream tool listing before each call, reject unknown/changed/duplicate contracts, and disable client list caching. Existing legacy behavior remains the default. Added raw-wire regression tests and an isolated official TypeScript SDK v2 interop job; support is scoped to ordinary complete RPCs (MRTR/subscriptions are not implemented). See #41.
+
 ## [1.7.0] - 2026-11-29
 
 - Scan records the upstream server and tool identity advertised by 1MCP. Diff includes this provenance in text and JSON reports, and identifies public invocation-name changes. Older pins continue to match by public name.

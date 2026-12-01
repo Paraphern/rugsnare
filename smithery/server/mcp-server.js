@@ -52,6 +52,72 @@ function assertSafeUrl(url) {
   return true;
 }
 
+// Modern wire protocol. Keep this block identical across the three server builds.
+// The legacy lifecycle and the tool contract definitions remain unchanged.
+const MODERN = '2026-07-28';
+const LEGACY = '2025-06-18';
+const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
+const META_CAPABILITIES = 'io.modelcontextprotocol/clientCapabilities';
+const META_SERVER = 'io.modelcontextprotocol/serverInfo';
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const isModern = msg => msg?.method === 'server/discover' ||
+  (isObject(msg?.params?._meta) && Object.hasOwn(msg.params._meta, META_VERSION));
+
+function protocolError(msg, code, message, data) {
+  return { jsonrpc: '2.0', id: msg?.id ?? null, error: {
+    code, message, ...(data === undefined ? {} : { data }),
+  } };
+}
+
+async function modernResponse(msg, version) {
+  if (!isObject(msg) || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string' ||
+      (typeof msg.id !== 'string' && !Number.isSafeInteger(msg.id))) {
+    return protocolError(msg, -32600, 'Invalid request');
+  }
+  const meta = msg.params?._meta;
+  if (!isObject(meta) || typeof meta[META_VERSION] !== 'string') {
+    return protocolError(msg, -32602, 'Missing protocol version in request metadata');
+  }
+  if (meta[META_VERSION] !== MODERN) {
+    return protocolError(msg, -32022, 'Unsupported protocol version', {
+      supported: [MODERN, LEGACY], requested: meta[META_VERSION],
+    });
+  }
+  if (!isObject(meta[META_CAPABILITIES])) {
+    return protocolError(msg, -32602, 'Missing or invalid client capabilities');
+  }
+  const result = payload => ({
+    jsonrpc: '2.0', id: msg.id, result: {
+      ...payload, resultType: 'complete',
+      _meta: { [META_SERVER]: { name: 'rugsnare', version } },
+    },
+  });
+  const noCache = { ttlMs: 0, cacheScope: 'private' };
+  switch (msg.method) {
+    case 'server/discover':
+      return result({ supportedVersions: [MODERN, LEGACY], capabilities: { tools: {} }, ...noCache });
+    case 'ping':
+      return result({});
+    case 'tools/list':
+      if (msg.params.cursor !== undefined) return protocolError(msg, -32602, 'Invalid cursor');
+      return result({ tools: TOOLS, ...noCache });
+    case 'tools/call': {
+      const { name, arguments: args = {} } = msg.params;
+      if (!isObject(args)) return protocolError(msg, -32602, 'Invalid tool arguments');
+      if (name === 'pins_report') return result(pinsReport());
+      if (name !== 'drift_feed_status') return protocolError(msg, -32602, 'Unknown tool');
+      if (args.server !== undefined && typeof args.server !== 'string') {
+        return protocolError(msg, -32602, 'server must be a string');
+      }
+      try { return result(await driftFeedStatus(args)); }
+      catch { return protocolError(msg, -32603, 'Drift feed request failed'); }
+    }
+    default:
+      return protocolError(msg, -32601, 'Method not found');
+  }
+}
+// End modern wire protocol.
+
 const TOOLS = [
   {
     name: 'drift_feed_status',
@@ -136,7 +202,13 @@ export function runMcpServer({ stdin = process.stdin, stdout = process.stdout } 
   rl.on('line', (line) => {
     let msg;
     try { msg = JSON.parse(line); } catch { return; }
-    if (msg.id === undefined) return; // notification - nothing to answer
+    if (!isObject(msg) || msg.id === undefined) return; // notification - nothing to answer
+    if (isModern(msg)) {
+      modernResponse(msg, PKG_VERSION)
+        .then(out => stdout.write(JSON.stringify(out) + '\n'))
+        .catch(() => stdout.write(JSON.stringify(protocolError(msg, -32603, 'Internal error')) + '\n'));
+      return;
+    }
     const reply = (result) => stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\n');
     const replyErr = (message) => stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { code: -32000, message } }) + '\n');
 

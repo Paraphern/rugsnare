@@ -1,3 +1,4 @@
+import { modernMessage, validModernRequest, freshToolApproval, completeModern, applicationResult, SERVER_KEY } from './mcp-modern.js';
 import readline from 'node:readline';
 import crypto from 'node:crypto';
 import {toolHash, schemaHash as computeSchemaHash, outputHash as computeOutputHash, short, canonicalJson} from './hash.js';
@@ -76,8 +77,30 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   };
 
   // ---- client -> server: log tool calls + evaluate policies + fail-open ----
+  const preflights = new Map();
+  const modernRequests = new Map();
+  const INTERNAL_ID = 'rugsnare-internal:';
+  let modernSeen = false;
+  function requestFreshPage(params) {
+    return new Promise((resolve, reject) => {
+      if (preflights.size >= 128) return reject(new Error('Too many integrity checks'));
+      const id = INTERNAL_ID + crypto.randomUUID();
+      const timer = setTimeout(() => {
+        preflights.delete(id);
+        reject(new Error('Fresh tool listing timed out'));
+      }, 10000);
+      preflights.set(id, { resolve, reject, timer });
+      try {
+        streams.server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/list', params }) + '\n');
+      } catch (err) {
+        clearTimeout(timer);
+        preflights.delete(id);
+        reject(err);
+      }
+    });
+  }
   const clientIn = readline.createInterface({ input: streams.clientIn });
-  clientIn.on('line', (line) => {
+  clientIn.on('line', async (line) => {
     let shouldForward = true;
     let msg;
     try {
@@ -92,6 +115,34 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         logEvent({ kind: 'proxy-write-fail', server: name, reason: String(writeErr).slice(0, 200) }, cwd);
       }
       return;
+    }
+    const modern = modernMessage(msg);
+    if (modern) modernSeen = true;
+    const blockModern = message => {
+      writeOut(JSON.stringify({ jsonrpc: '2.0', id: msg?.id ?? null, error: { code: -32603, message } }));
+    };
+    if (typeof msg?.id === 'string' && msg.id.startsWith(INTERNAL_ID)) {
+      blockModern('[RUGSNARE] Reserved request id.');
+      return;
+    }
+    if (modern && !validModernRequest(msg)) {
+      blockModern('[RUGSNARE] Invalid or unsupported modern MCP request.');
+      return;
+    }
+    if (mode === 'enforce' && modernSeen && !modern && msg?.method === 'tools/call') {
+      blockModern('[RUGSNARE] Refusing protocol downgrade for tool call.');
+      return;
+    }
+    let freshApproved = false;
+    if (modern && mode === 'enforce' && msg.method === 'tools/call') {
+      try {
+        freshApproved = await freshToolApproval({ call: msg, serverPin, requestPage: requestFreshPage });
+      } catch { /* a partial, malformed or timed out listing never authorizes a call */ }
+      if (!freshApproved) {
+        logEvent({ kind: 'quarantine-call-block', server: name, tool: msg.params?.name, note: 'modern fresh contract verification failed' }, cwd);
+        blockModern('[RUGSNARE] Tool is quarantined or fresh contract verification failed.');
+        return;
+      }
     }
     try {
       // JSON-RPC batch (array of messages) is an enforcement blind spot
@@ -114,7 +165,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // quarantine/undeclared logic takes over.
         // T-039 F-2: own-property lookups only - 'constructor'/'toString'/
         // '__proto__' must not resolve through Object.prototype.
-        if (mode === 'enforce' && (
+        if (mode === 'enforce' && !freshApproved && (
           quarantinedTools.has(msg.params.name)
           || (Object.hasOwn(serverPin.tools, msg.params.name) && serverPin.tools[msg.params.name].approved === false)
           || (!hasSeenToolsList && !Object.hasOwn(serverPin.tools, msg.params.name))
@@ -136,7 +187,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // Undeclared tool detection: the tool was never in tools/list but the
         // agent is calling it (progressive discovery, hidden surface). Only
         // enforced after we've seen at least one tools/list response.
-        if (hasSeenToolsList && !declaredTools.has(msg.params.name)) {
+        if (!freshApproved && hasSeenToolsList && !declaredTools.has(msg.params.name)) {
           if (mode === 'enforce') {
             shouldForward = false;
             writeErr(`[rugsnare] UNDECLARED TOOL: ${name}/${msg.params.name} - never appeared in tools/list; the agent discovered it outside your approval. Blocked (enforce).`);
@@ -256,7 +307,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         }
       }
     } catch (proxyErr) {
-      if (config?.failMode === 'closed') {
+      if ((modern && mode === 'enforce') || config?.failMode === 'closed') {
         // Fail-closed: proxy internal error → BLOCK the message (integrity over availability)
         shouldForward = false;
         logEvent({ kind: 'proxy-fail-closed', server: name, reason: String(proxyErr).slice(0, 200) }, cwd);
@@ -286,6 +337,14 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         }
       }
       const out = lineToSend ?? line;
+      if (modern) {
+        if (modernRequests.size >= 1024 || modernRequests.has(msg.id)) {
+          lineToSend = null;
+          blockModern('[RUGSNARE] Duplicate or too many outstanding requests.');
+          return;
+        }
+        modernRequests.set(msg.id, msg.method);
+      }
       try {
         streams.server.stdin.write(out + '\n');
       } catch (writeErr) {
@@ -306,6 +365,32 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     } catch {
       writeOut(line);
       return;
+    }
+
+    if (typeof msg?.id === 'string' && msg.id.startsWith(INTERNAL_ID)) {
+      const pending = preflights.get(msg.id);
+      if (pending) {
+        clearTimeout(pending.timer);
+        preflights.delete(msg.id);
+        pending.resolve(msg);
+      }
+      // Never let an internal response reach the client, even if it is late.
+      return;
+    }
+    const modernMethod = modernRequests.get(msg?.id);
+    if (modernMethod && (msg.result !== undefined || msg.error !== undefined)) {
+      modernRequests.delete(msg.id);
+      try {
+        completeModern(msg);
+      } catch {
+        msg = { jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: '[RUGSNARE] Incomplete or unsupported modern response.' } };
+        line = JSON.stringify(msg);
+      }
+      if (msg.result && (modernMethod === 'tools/list' || modernMethod === 'server/discover')) {
+        msg.result.ttlMs = 0;
+        msg.result.cacheScope = 'private';
+        line = JSON.stringify(msg);
+      }
     }
 
     // Vault redaction runs BEFORE canary capture and result inspection: the
@@ -345,15 +430,15 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
 
     // Canary capture: sniff server identity, then close any pending call by id.
     if (canary) {
-      if (!serverInfoSeen && msg?.result?.serverInfo) {
+      if (!serverInfoSeen && (msg?.result?.serverInfo || msg?.result?._meta?.[SERVER_KEY])) {
         serverInfoSeen = true;
-        appendTrace({ kind: 'server-info', server: name, serverInfo: msg.result.serverInfo }, cwd);
+        appendTrace({ kind: 'server-info', server: name, serverInfo: msg.result.serverInfo ?? msg.result._meta?.[SERVER_KEY] }, cwd);
       }
       if (msg?.id !== undefined && pendingCalls.has(msg.id)) {
         const { tool, args, t0 } = pendingCalls.get(msg.id);
         pendingCalls.delete(msg.id);
         const ok = !msg.error;
-        const { payload, truncated } = capPayload(ok ? msg.result : msg.error);
+        const { payload, truncated } = capPayload(ok ? (modernMethod ? applicationResult(msg).result : msg.result) : msg.error);
         appendTrace(
           { kind: 'call-trace', server: name, tool, args, ok, [ok ? 'result' : 'error']: payload, truncated, ms: Date.now() - t0 },
           cwd
