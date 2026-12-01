@@ -58,3 +58,56 @@ export function applicationResult(response) {
   } else if (_meta !== undefined) result._meta = _meta;
   return { ...response, result };
 }
+
+export function modernMessage(message) {
+  return message?.method === 'server/discover' ||
+    Object.hasOwn(message?.params?._meta ?? {}, VERSION_KEY);
+}
+
+export function validModernRequest(message) {
+  const meta = message?.params?._meta;
+  return message?.jsonrpc === '2.0' && typeof message.method === 'string' &&
+    (typeof message.id === 'string' || Number.isSafeInteger(message.id)) &&
+    meta?.[VERSION_KEY] === MODERN_VERSION &&
+    meta[CAP_KEY] !== null && typeof meta[CAP_KEY] === 'object' && !Array.isArray(meta[CAP_KEY]);
+}
+
+export function matchingModernHeaders(message, headers) {
+  const expected = modernHeaders(message);
+  if (!expected || headers['mcp-protocol-version'] !== expected['mcp-protocol-version'] ||
+      headers['mcp-method'] !== expected['mcp-method']) return false;
+  if (!Object.hasOwn(expected, 'mcp-name')) return true;
+  const raw = headers['mcp-name'];
+  if (typeof raw !== 'string') return false;
+  if (raw === expected['mcp-name']) return true;
+  if (!raw.startsWith('=?base64?') || !raw.endsWith('?=')) return false;
+  const encoded = raw.slice(9, -2);
+  const bytes = Buffer.from(encoded, 'base64');
+  if (bytes.toString('base64') !== encoded) return false;
+  try {
+    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return decoded === (message.method === 'resources/read' ? message.params.uri : message.params.name);
+  } catch { return false; }
+}
+
+export async function freshToolApproval({ call, serverPin, requestPage }) {
+  // A modern client can use a cached tools/list. Never use that cache to
+  // authorize execution: obtain a complete listing on the actual upstream.
+  const name = call?.params?.name;
+  if (typeof name !== 'string' || !Object.hasOwn(serverPin.tools ?? {}, name)) return false;
+  const pin = serverPin.tools[name];
+  if (pin?.approved !== true) return false;
+  const { collectToolPages } = await import('./tool-pages.js');
+  const { toolHash, outputHash } = await import('./hash.js');
+  const { annotationsEqual } = await import('./pins.js');
+  const tools = await collectToolPages(async params => {
+    const response = completeModern(await requestPage({
+      ...params, _meta: call.params._meta,
+    }));
+    return response;
+  });
+  const matches = tools.filter(tool => tool?.name === name);
+  return matches.length === 1 && toolHash(matches[0]) === pin.hash &&
+    outputHash(matches[0]) === (pin.outputHash ?? null) &&
+    (pin.annotations === undefined || annotationsEqual(pin.annotations, matches[0].annotations));
+}
