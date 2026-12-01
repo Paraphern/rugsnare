@@ -20,7 +20,7 @@ verification (2026-10-04) — see P1/P2 findings on tags and gitHead.
    saying `0.5.0` (verified byte-level — the tarball matched the tree except
    the version line, so no integrity risk, but "release = commit" was only
    recoverable through the on-chain pin).
-2. `npm publish` from `product/` — `prepack` re-runs the whole battery.
+2. Publish from the committed `main` branch using the manual **Publish npm with provenance** workflow (`.github/workflows/npm-provenance.yml`). Enter the exact new version in `product/package.json`. The workflow runs the test battery, packs the tested source, records the tarball SHA-256, and publishes with npm OIDC provenance. Before the first run, configure npm Trusted Publishing (see below). Do not republish an existing version or move existing tags.
 3. On-chain pin: sha256 of the published tarball → `ReleaseLog.pin` on **Base
    mainnet** (decision 2026-10-04; the Sepolia contract stays live for the
    0.1.0–0.5.1 history). The FIRST mainnet release additionally deploys the
@@ -40,6 +40,18 @@ verification (2026-10-04) — see P1/P2 findings on tags and gitHead.
    never lags again.
 7. GitHub Release: notes + npm link + pin tx + pin page (`site/pin*.html`).
 8. `node src/cli.js verify <tarball.tgz> --version X.Y.Z` — must print VERIFIED.
+
+## npm Trusted Publishing (one-time setup)
+
+In https://www.npmjs.com/package/rugsnare/access configure a GitHub Actions trusted publisher:
+
+- GitHub user: `Paraphern`
+- Repository: `rugsnare`
+- Workflow filename: `npm-provenance.yml`
+- Environment: none (workflow does not declare one).
+- Allow direct `npm publish`; dist-tag management is not required.
+
+Use the npm package owner's authenticated session. Do not add a long-lived npm token to GitHub. See https://docs.npmjs.com/trusted-publishers/ for current setup requirements. After a successful new release, verify the registry provenance attestation, npm gitHead and the published tarball SHA-256 before completing the existing on-chain pin, tag, registry, and release-note steps. The GitHub workflow does not perform those subsequent steps or change prior releases.
 
 ## The rule: release tags are immutable
 
