@@ -1,0 +1,6 @@
+[
+  {"id":"existing-writer","tool":"note_update","arguments":{"note_id":"N-1"}},
+  {"id":"updated-writer","tool":"note_update","arguments":{"note_id":"N-1","approval_code":"test"}},
+  {"id":"strict-reader","tool":"note_update","response":{"status":"queued"}},
+  {"id":"existing-response","tool":"note_update","response":{"status":"updated"}}
+]
