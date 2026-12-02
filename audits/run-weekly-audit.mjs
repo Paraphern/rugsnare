@@ -27,28 +27,33 @@ for (const s of list) {
   const entry = { server: s.name, package: s.package, pinned: s.pinned, latest: null, findings: null, status: 'ok', excerpt: [] };
   try {
     // resolve latest (via sh: execFileSync('npm') fails with ENOENT on Windows)
-    entry.latest = sh(`npm view ${s.package} version`).out.trim().split('\n').pop() || null;
+    const lookup = sh(`npm view ${s.package} version`);
+    entry.latest = lookup.out.trim().split('\n').pop();
+    if (!lookup.ok || !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/.test(entry.latest)) {
+      entry.latest = null;
+      throw new Error('latest version lookup failed');
+    }
 
     // mcp.json (always fresh per server)
     const cfg = { mcpServers: { [s.name]: { command: 'node', args: [s.entry, ...(s.args || [])], env: s.env || {} } } };
     writeFileSync(join(work, 'mcp.json'), JSON.stringify(cfg, null, 2));
-    sh('rm -rf .rugsnare node_modules package.json package-lock.json');
+    if (!sh('rm -rf .rugsnare node_modules package.json package-lock.json').ok) throw new Error('workspace reset failed');
 
     // pin the baseline
-    sh(`npm i --ignore-scripts ${s.package}@${s.pinned}`);
+    if (!sh(`npm i --ignore-scripts ${s.package}@${s.pinned}`).ok) throw new Error('baseline install failed');
     const scan = sh('rugsnare scan --config mcp.json');
     if (!scan.ok) { entry.status = 'scan-failed'; entry.excerpt = [scan.out.trim().split('\n').slice(-2).join('\n')]; results.push(entry); continue; }
 
     // update to latest, rebuild natives best-effort
-    sh(`npm i --ignore-scripts ${s.package}@${entry.latest}`);
+    if (!sh(`npm i --ignore-scripts ${s.package}@${entry.latest}`).ok) throw new Error('candidate install failed');
     sh('npm rebuild keytar'); // no-op when absent
-    const diff = sh('rugsnare diff --config mcp.json; echo "EXIT:$?"');
+    const diff = sh('rugsnare diff --config mcp.json');
 
     const m = diff.out.match(/DRIFT DETECTED \((\d+) finding/);
-    entry.findings = m ? Number(m[1]) : 0;
-    entry.clean = /rugsnare diff: clean/.test(diff.out);
+    entry.clean = diff.ok && /rugsnare diff: clean/.test(diff.out);
+    entry.findings = diff.code === 1 && m ? Number(m[1]) : entry.clean ? 0 : null;
     entry.excerpt = diff.out.split('\n').filter(l => /\[DRIFT\]|\[NEW \]|\[GONE\]/.test(l)).slice(0, 12);
-    if (!m && !entry.clean) entry.status = 'diff-failed';
+    if (entry.findings === null) entry.status = 'diff-failed';
   } catch (e) {
     entry.status = 'error: ' + String(e.message).slice(0, 120);
   }
