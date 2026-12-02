@@ -768,3 +768,19 @@ test('impact CLI reports example IDs, keeps payloads private, and sets distinct 
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('list_pages accepts the same empty call across archived Chrome DevTools releases', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { compareExamples } = await import('../src/impact.js');
+  const snapshot = version => {
+    const file = new URL(`../../audits/drift-watch/pins/chrome-devtools@${version}.json`, import.meta.url);
+    const pin = Object.values(JSON.parse(readFileSync(file, 'utf8')).servers)[0].tools.list_pages;
+    return { tools: [{ name: 'list_pages', inputSchema: pin.inputSchema }] };
+  };
+  const reviewed = snapshot('1.12.0');
+  const candidate = snapshot('1.14.0');
+  const examples = [{ id: 'list-tabs', tool: 'list_pages', arguments: {} }];
+  assert.equal(compareExamples(reviewed, candidate, examples)[0].status, 'compatible');
+  candidate.tools[0].inputSchema.$schema = 'urn:unknown:dialect';
+  assert.equal(compareExamples(reviewed, candidate, examples)[0].status, 'unknown');
+});

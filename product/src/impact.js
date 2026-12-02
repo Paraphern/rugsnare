@@ -7,7 +7,8 @@ const types = new Map(Object.entries({
   string: value => typeof value === 'string', boolean: value => typeof value === 'boolean',
   null: value => value === null,
 }));
-const keywords = new Set(['type', 'properties', 'required', 'additionalProperties', 'items',
+const draft202012 = 'https://json-schema.org/draft/2020-12/schema';
+const keywords = new Set(['$schema', 'type', 'properties', 'required', 'additionalProperties', 'items',
   'enum', 'const', 'title', 'description', 'default', 'examples']);
 
 // Evaluate a deliberately small, dialect-independent subset. An unsupported
@@ -15,6 +16,7 @@ const keywords = new Set(['type', 'properties', 'required', 'additionalPropertie
 function accepts(schema, value) {
   if (typeof schema === 'boolean') return schema;
   if (!record(schema) || Object.keys(schema).some(key => !keywords.has(key))) return null;
+  if (Object.hasOwn(schema, '$schema') && schema.$schema !== draft202012) return null;
   if ('type' in schema) {
     if (!types.has(schema.type)) return null;
     if (!types.get(schema.type)(value)) return false;
