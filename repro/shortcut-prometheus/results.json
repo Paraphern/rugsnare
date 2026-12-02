@@ -1,0 +1,186 @@
+{
+  "new-rug": [
+    {
+      "server": "story",
+      "verdicts": [
+        {
+          "tool": "get_story",
+          "status": "NEW",
+          "hash": "e096a700377bbc8f0897f08dfc03e1ec27719e8f3df237b82ed8df81ab14b25c",
+          "description": "Get a Shortcut story by public ID."
+        },
+        {
+          "tool": "stories-get-by-id",
+          "status": "REMOVED"
+        }
+      ]
+    }
+  ],
+  "rug-migrations": {
+    "removed": [
+      {
+        "from": "stories-get-by-id",
+        "candidates": [
+          {
+            "to": "get_story",
+            "reasons": [
+              "same description"
+            ],
+            "fieldMoves": []
+          }
+        ]
+      }
+    ],
+    "added": [
+      "get_story"
+    ],
+    "changedFields": []
+  },
+  "contracts": {
+    "meta": {
+      "before": {
+        "serverName": "story-fixture",
+        "serverVersion": "1",
+        "contentHash": "sha256:2a198c5395fcdfad063fbb373e8e6869be3b81d1743c37b24176b084a89dd201",
+        "capturedAt": "2026-12-02T02:45:38.612Z"
+      },
+      "after": {
+        "serverName": "story-fixture",
+        "serverVersion": "1",
+        "contentHash": "sha256:31c4ed5ae92a6c6b864b1d47bf642392595dc8b574c91a8a99e5b5051686d331",
+        "capturedAt": "2026-12-02T02:45:39.754Z"
+      },
+      "generatedAt": "2026-12-02T02:45:40.042Z",
+      "tool": "mcpdiff"
+    },
+    "summary": {
+      "breaking": 1,
+      "warning": 0,
+      "safe": 1,
+      "total": 2
+    },
+    "changes": [
+      {
+        "id": "tool.stories-get-by-id.removed",
+        "category": "tool",
+        "name": "stories-get-by-id",
+        "severity": "breaking",
+        "type": "removed",
+        "message": "Tool \"stories-get-by-id\" was removed"
+      },
+      {
+        "id": "tool.get_story.added",
+        "category": "tool",
+        "name": "get_story",
+        "severity": "safe",
+        "type": "added",
+        "message": "Tool \"get_story\" was added"
+      }
+    ]
+  },
+  "paulo": {
+    "schemaVersion": 1,
+    "generator": {
+      "name": "mcp-diff",
+      "version": "0.1.0"
+    },
+    "before": {
+      "name": "story-fixture",
+      "version": "1",
+      "protocolVersion": "2025-11-25"
+    },
+    "after": {
+      "name": "story-fixture",
+      "version": "1",
+      "protocolVersion": "2025-11-25"
+    },
+    "summary": {
+      "breaking": 1,
+      "risky": 0,
+      "unknown": 0,
+      "nonBreaking": 0,
+      "total": 1
+    },
+    "changes": [
+      {
+        "code": "TOOL_RENAMED",
+        "severity": "breaking",
+        "kind": "tool",
+        "path": "tools.stories-get-by-id",
+        "message": "Tool \"stories-get-by-id\" was removed; \"get_story\" has a near-identical schema (possible rename). Agents and prompts that call \"stories-get-by-id\" will break",
+        "item": "stories-get-by-id",
+        "before": "stories-get-by-id",
+        "after": "get_story"
+      }
+    ],
+    "tokens": {
+      "before": 43,
+      "after": 41,
+      "delta": -2,
+      "tools": [
+        {
+          "name": "stories-get-by-id",
+          "before": 43,
+          "after": null,
+          "delta": -43
+        },
+        {
+          "name": "get_story",
+          "before": null,
+          "after": 41,
+          "delta": 41
+        }
+      ]
+    }
+  },
+  "canary-stable": {
+    "server": "story",
+    "recorded": {
+      "calls": 1,
+      "serverInfo": null
+    },
+    "live": {
+      "serverInfo": {
+        "name": "story-fixture",
+        "version": "1"
+      },
+      "tools": 1
+    },
+    "replayed": 1,
+    "sameShape": 1,
+    "findings": [],
+    "expectations": [
+      {
+        "id": "fixture-story-42",
+        "tool": "get_story",
+        "status": "passed"
+      }
+    ],
+    "verdict": "SAFE"
+  },
+  "canary-wrong-state": {
+    "server": "story",
+    "recorded": {
+      "calls": 1,
+      "serverInfo": null
+    },
+    "live": {
+      "serverInfo": {
+        "name": "story-fixture",
+        "version": "1"
+      },
+      "tools": 1
+    },
+    "replayed": 1,
+    "sameShape": 1,
+    "findings": [],
+    "expectations": [
+      {
+        "id": "fixture-story-42",
+        "tool": "get_story",
+        "status": "breaking"
+      }
+    ],
+    "verdict": "DO NOT UPGRADE"
+  }
+}
