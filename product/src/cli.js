@@ -37,6 +37,7 @@ repo: https://github.com/Paraphern/rugsnare (stars welcome)
 Usage:
   rugsnare impact generate <reviewed.tools.json>         generate offline input examples (JSON)
   rugsnare impact generate-responses <candidate.tools.json>   generate offline response examples (JSON)
+  rugsnare impact coverage <snapshot.json> <examples.json>   report sampled schema paths and gaps
   rugsnare impact migrations <reviewed.tools.json> <candidate.tools.json> [pairs.json [examples.json]]
   rugsnare impact <reviewed.tools.json> <candidate.tools.json> <examples.json>  offline client compatibility report (JSON)
   rugsnare init

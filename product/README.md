@@ -30,7 +30,7 @@ Our backtest over 66 consecutive version pairs of official `modelcontextprotocol
 
 Zero dependencies. Node >= 18. Nothing leaves your machine.
 
-> **This README documents `main`.** The latest npm release is **1.5.1** (JCS-true canonicalization, signed-store honesty fixes, CI badge verdict states). For the release changelog For the release changelog see [CHANGELOG.md](CHANGELOG.md).
+> This README follows main. Check the installed version with `rugsnare version`. See [CHANGELOG.md](CHANGELOG.md) for upgrade notes.
 
 ```bash
 npx rugsnare init                    # scaffold .rugsnare/, show discovered MCP configs
