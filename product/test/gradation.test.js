@@ -796,3 +796,64 @@ test('draft-07 calls retain their compatibility result for the supported keyword
   const complex = { tools: [{ name: 'echo', inputSchema: { ...inputSchema, dependencies: {} } }] };
   assert.equal(compareExamples(reviewed, complex, examples)[0].status, 'unknown');
 });
+
+test('offline witnesses cover unfamiliar keys, numeric bounds, nulls and conditional requirements', async () => {
+  const { compareExamples, generateExamples, migrations } = await import('../src/impact.js');
+  const field = 'x_vendor_period';
+  const review = { tools: [{ name: 'readPeriod', inputSchema: { type: 'object', properties: {
+    [field]: { type: ['integer', 'null'], minimum: 1, maximum: 3 }, mode: { enum: ['a','b'] }
+  } } }] };
+  const generated = generateExamples(review);
+  assert.deepEqual(generated.uncovered, []);
+  const next = structuredClone(review);
+  next.tools[0].inputSchema.properties[field].maximum = 2;
+  next.tools[0].inputSchema.if = { properties: { mode: { const: 'b' } }, required: ['mode'] };
+  next.tools[0].inputSchema.then = { required: [field] };
+  const findings = compareExamples(review, next, generated.examples);
+  for (const args of [{ [field]: 3 }, { mode: 'b' }, { [field]: null }]) {
+    const i = generated.examples.findIndex(example => JSON.stringify(example.arguments) === JSON.stringify(args));
+    assert.ok(i >= 0);
+    assert.equal(findings[i].status, args[field] === null ? 'compatible' : 'breaking');
+  }
+  next.tools[0].name = 'read-period';
+  assert.equal(migrations(review,next).removed[0].candidates[0].to,'read-period');
+  next.tools[0]._meta = { 'app.1mcp/route': { kind:'tools',server:'other',upstreamIdentity:'r' } };
+  assert.deepEqual(migrations(review,next).removed[0].candidates,[]);
+});
+
+test('value checks require a successful baseline and detect equal-shape regressions without exposing values', async () => {
+  const { validateExpectations, checkExpectations } = await import('../src/expectations.js');
+  const rule = { id: 'value', tool: 'read', arguments: {}, path: '/structuredContent/x', equals: 1.25, tolerance: 0.001 };
+  const result = x => ({ structuredContent: { x } });
+  const call = { entry: { tool: 'read', args: {}, ok: true, result: result(1.25) }, live: { result: result(125) } };
+  validateExpectations([rule]);
+  const check = () => checkExpectations([rule], [call])[0];
+  assert.deepEqual(check(), { id: 'value', tool: 'read', status: 'breaking' });
+  call.live.result = result(1.2501);
+  assert.equal(check().status, 'passed');
+  call.entry.result = result(2);
+  assert.equal(check().status, 'unknown');
+  assert.equal(checkExpectations([rule], [])[0].status, 'unknown');
+  assert.throws(() => validateExpectations([{ ...rule, equalsPath:'/other' }]));
+});
+
+test('migration hints preserve ambiguity and check the client example on each candidate', async () => {
+  const { migrations } = await import('../src/impact.js');
+  const tool = name => ({ name, inputSchema: { type:'object', properties:{ x_id:{type:'string'}, y_id:{type:'string'} } } });
+  const a = tool('new-a'), b = tool('new-b');
+  b.inputSchema.required = ['y_id'];
+  const report = migrations({ tools:[tool('old')] }, { tools:[a,b] }, [], [{ id:'uses-x',tool:'old',arguments:{x_id:'fixture'} }]);
+  assert.deepEqual(report.removed[0].candidates.map(c => [c.to,c.examples[0].status]), [['new-a','compatible'],['new-b','breaking']]);
+});
+
+test('URL and field relationships distinguish missing data, changed origins and truncated traces', async () => {
+  const { validateExpectations, checkExpectations } = await import('../src/expectations.js');
+  const shared = {tool:'lookup',arguments:{},path:'/a~1b'};
+  const rules = validateExpectations([{...shared,id:'url',origin:'https://example.org'},
+    {...shared,id:'fields',equalsPath:'/other'}]);
+  const result = {'a/b':'https://example.org/info',other:'https://example.org/info'};
+  const entry = {tool:'lookup',args:{},ok:true,result};
+  const live = { result:{...result,'a/b':'https://new.example.org/info'} };
+  assert.deepEqual(checkExpectations(rules,[{entry,live}]).map(r=>r.status),['breaking','breaking']);
+  assert.deepEqual(checkExpectations(rules,[{entry:{...entry,truncated:true},live}]).map(r=>r.status),['unknown','unknown']);
+});

@@ -169,3 +169,23 @@ test('classifyReplay reports skipped writes without failing the verdict', () => 
   assert.equal(r.verdict, 'SAFE');
   assert.ok(r.findings.some((f) => f.severity === 'SKIPPED' && f.tool === 'update_thing'));
 });
+
+test('canary CLI blocks an equal-shape value change and marks unmatched expectations incomplete', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { spawnSync } = await import('node:child_process');
+  const dir = mkdtempSync(path.join(tmpdir(), 'rugsnare-expect-'));
+  try {
+    mkdirSync(path.join(dir, '.rugsnare/canary'), { recursive: true });
+    writeFileSync(path.join(dir, '.rugsnare/canary/calls.jsonl'), JSON.stringify(CORPUS[0]));
+    const drift = path.join(dir,'next.cjs');
+    writeFileSync(drift, readFileSync(V1,'utf8').replace('count: 2','count: 200'));
+    const rule = { id:'count', tool:'search_events', arguments: { q:'ev' }, path:'/count', equals:2 };
+    for (const [server, args, expected] of [[V1,rule.arguments,0],[drift,rule.arguments,1],[V1,{q:'other'},2]]) {
+      writeFileSync(path.join(dir,'checks.json'), JSON.stringify([{ ...rule, arguments:args }]));
+      const run = spawnSync(process.execPath,[path.join(__dirname,'../src/cli.js'),'canary','replay','--name','t','--expectations','checks.json','--json','--',process.execPath,server],{cwd:dir,encoding:'utf8'});
+      assert.equal(run.status,expected,run.stderr);
+      assert.equal(JSON.parse(run.stdout).expectations[0].status,['passed','breaking','unknown'][expected]);
+    }
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
