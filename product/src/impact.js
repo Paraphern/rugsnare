@@ -109,32 +109,73 @@ function fieldValues(schema) {
   return values;
 }
 
+// Bound work before constructing nested variants. Each child is sampled once.
+function nestedValues(schema, budget, depth = 0) {
+  if (depth > 8 || budget.left-- <= 0) return [];
+  const values = fieldValues(schema);
+  if (!record(schema) || 'enum' in schema || 'const' in schema) return values;
+  if (schema.items !== undefined) {
+    const items = nestedValues(schema.items, budget, depth + 1).filter(v => accepts(schema.items, v) === true);
+    for (const size of new Set([1, schema.minItems, schema.maxItems])) {
+      if (!Number.isInteger(size) || size < 1 || size > 16) continue;
+      for (const item of items.slice(0, 16)) {
+        if ((JSON.stringify(item).length + 1) * size <= 4096) values.push(Array(size).fill(item));
+      }
+    }
+  }
+  if (record(schema.properties)) {
+    const base = Object.create(null);
+    const fields = [];
+    for (const [key, prop] of Object.entries(schema.properties)) {
+      if (budget.left <= 0) break;
+      const samples = nestedValues(prop, budget, depth + 1).filter(v => accepts(prop, v) === true);
+      fields.push([key, samples]);
+      if ((Array.isArray(schema.required) && schema.required.includes(key)) && samples.length) base[key] = samples[0];
+    }
+    if (JSON.stringify(base).length > 4096) return values;
+    values.push(base);
+    if (record(schema.if?.properties)) {
+      for (const side of ['then','else']) {
+        const branch = schema[side];
+        if (!record(branch)) continue;
+        const variant = { ...base };
+        for (const [key, samples] of fields) {
+          const condition = schema.if.properties;
+          if (Object.hasOwn(condition, key)) {
+            const options = [...fieldValues(condition[key]), ...samples];
+            const value = options.find(v => accepts(schema.properties[key], v) === true &&
+              accepts(condition[key], v) === (side === 'then'));
+            if (value !== undefined) variant[key] = value;
+          } else if (Array.isArray(branch.required) && branch.required.includes(key) && samples.length) {
+            variant[key] = samples[0];
+          }
+        }
+        if (JSON.stringify(variant).length <= 4096) values.push(variant);
+      }
+    }
+    for (const [key, samples] of fields) {
+      for (const value of samples.slice(0, 128)) {
+        if (values.length >= 512) break;
+        const variant = { ...base, [key]: value };
+        if (JSON.stringify(variant).length <= 4096) values.push(variant);
+      }
+    }
+  }
+  return values;
+}
+
 export function generateExamples(snapshot, output = false) {
   const examples = [], uncovered = [];
   for (const [tool, descriptor] of byName(snapshot)) {
     const schema = output ? descriptor.outputSchema : descriptor.inputSchema;
-    const props = Object.entries(schema?.properties ?? {});
-    const base = Object.create(null);
-    for (const [key, prop] of props) {
-      if (Array.isArray(schema.required) && schema.required.includes(key)) {
-        const sample = fieldValues(prop).find(value => accepts(prop, value) === true);
-        if (sample !== undefined) base[key] = sample;
-      }
-    }
     const seen = new Set();
-    function add(args) {
-      const serial = JSON.stringify(args);
-      if (seen.has(serial) || accepts(schema, args) !== true) return;
+    for (const value of nestedValues(schema, { left: 512 })) {
+      if (!output && !record(value)) continue;
+      const serial = JSON.stringify(value);
+      if (seen.has(serial) || accepts(schema, value) !== true) continue;
       seen.add(serial);
-      examples.push({ id: tool + (output ? '/out/' : '/in/') + seen.size, tool, [output ? 'response' : 'arguments']: args });
-    }
-    add(base);
-    for (const [key, prop] of props) {
+      examples.push({ id: tool + (output ? '/out/' : '/in/') + seen.size, tool, [output ? 'response' : 'arguments']: value });
       if (seen.size >= 128) break;
-      for (const value of fieldValues(prop)) {
-        if (seen.size >= 128) break;
-        add({ ...base, [key]: value });
-      }
     }
     if (!seen.size) uncovered.push(tool);
   }
@@ -173,6 +214,93 @@ export function compareExamples(reviewed, candidate, examples) {
 }
 
 const words = name => name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+
+const pointerToken = key => key.replaceAll('~', '~0').replaceAll('/', '~1');
+
+// Paths refer to schema nodes so array items remain distinct from properties.
+function visitFields(schema, visit, path = '', names = [], values = []) {
+  visit({ schema, path, names, values });
+  if (!record(schema)) return;
+  for (const [key, prop] of Object.entries(schema.properties ?? {})) {
+    const present = values.filter(v => record(v) && Object.hasOwn(v, key)).map(v => v[key]);
+    visitFields(prop, visit, path + '/properties/' + pointerToken(key), [...names, key], present);
+  }
+  if (schema.items !== undefined && !Array.isArray(schema.items)) {
+    visitFields(schema.items, visit, path + '/items', names, values.filter(Array.isArray).flat());
+  }
+}
+
+export function coverage(snapshot, examples) {
+  if (!Array.isArray(examples)) throw new Error('Expected examples array');
+  const tools = byName(snapshot);
+  const checks = examples.length ? compareExamples(snapshot, snapshot, examples) : [];
+  const fields = [];
+  const excluded = checks.filter(check => check.current !== 'accepted').map(check => ({ id: check.id, status: check.current }));
+  for (const [tool, descriptor] of tools) {
+    for (const [kind, schema] of [['input', descriptor.inputSchema], ['output', descriptor.outputSchema]]) {
+      const values = examples.flatMap((e, i) => e.tool === tool && checks[i].kind === kind && checks[i].current === 'accepted'
+        ? [kind === 'input' ? e.arguments : e.response] : []);
+      visitFields(schema, field => {
+        const node = field.schema;
+        const gaps = [];
+        if (node == null) gaps.push('schema unavailable');
+        if (!field.values.length) gaps.push('no accepted example at path');
+        if (record(node)) {
+          for (const key of Object.keys(node)) if (!keywords.has(key)) gaps.push('unsupported: ' + key);
+          if (Array.isArray(node.enum)) {
+            const missing = node.enum.filter(item => !field.values.some(value => isDeepStrictEqual(item, value))).length;
+            if (missing) gaps.push('untested enum values: ' + missing);
+          }
+          if ('if' in node) {
+            for (const side of [true, false]) {
+              if (!field.values.some(value => accepts(node.if, value) === side)) gaps.push('untested if outcome: ' + side);
+            }
+          }
+          for (const key of ['minimum','maximum','minLength','maxLength','minItems','maxItems']) {
+            if (!(key in node)) continue;
+            const reached = field.values.some(value => {
+              if (key.endsWith('Length')) return typeof value === 'string' && [...value].length === node[key];
+              if (key.endsWith('Items')) return Array.isArray(value) && value.length === node[key];
+              return typeof value === 'number' && value === node[key];
+            });
+            if (!reached) gaps.push('untested boundary: ' + key);
+          }
+        }
+        fields.push({ tool, kind, path: field.path, observations: field.values.length, gaps });
+      }, '', [], values);
+    }
+  }
+  return { fields, excluded, runtimeBehavior: 'unmeasured' };
+}
+
+function fieldMoves(oldTool, newTool) {
+  const moves = [];
+  for (const [kind, key] of [['input','inputSchema'],['output','outputSchema']]) {
+    const index = schema => {
+      const fields = new Map();
+      visitFields(schema, f => { if (f.path.includes('/properties/') && !f.path.endsWith('/items')) fields.set(f.path, f); });
+      return fields;
+    };
+    const before = index(oldTool[key]), after = index(newTool[key]);
+    const added = [...after.values()].filter(f => !before.has(f.path));
+    for (const old of before.values()) {
+      if (after.has(old.path)) continue;
+      const normalize = names => names.flatMap(words).join('');
+      const candidates = [];
+      for (const next of added) {
+        const reasons = [];
+        const oldPath = normalize(old.names);
+        if (oldPath && oldPath === normalize(next.names)) reasons.push('same normalized field path');
+        else if (old.names.at(-1) === next.names.at(-1)) reasons.push('same field name');
+        if (typeof old.schema?.description === 'string' && old.schema.description.trim()
+          && old.schema.description === next.schema?.description) reasons.push('same description');
+        if (reasons.length) candidates.push({ path: next.path, reasons });
+      }
+      if (candidates.length) moves.push({ kind, from: old.path, candidates });
+    }
+  }
+  return moves;
+}
 
 export function migrations(reviewed, candidate, pairs = [], examples = []) {
   const before = byName(reviewed), after = byName(candidate);
@@ -219,14 +347,25 @@ export function migrations(reviewed, candidate, pairs = [], examples = []) {
       if (!reasons.length) continue;
       const selected = examples.filter(example => example.tool === from);
       const evidence = selected.length ? compareExamples({ tools: [old] }, { tools: [{ ...current, name: from }] }, selected) : [];
-      candidates.push({ to, reasons, ...(evidence.length > 0 && { examples: evidence }) });
+      candidates.push({ to, reasons, fieldMoves: fieldMoves(old, current), ...(evidence.length > 0 && { examples: evidence }) });
     }
     removed.push({ from, candidates });
   }
-  return { removed, added };
+  const changedFields = [];
+  for (const [tool, old] of before) {
+    const current = after.get(tool);
+    if (!current || !isDeepStrictEqual(sourceRoute(old), sourceRoute(current))) continue;
+    const moves = fieldMoves(old, current);
+    if (moves.length) changedFields.push({ tool, moves });
+  }
+  return { removed, added, changedFields };
 }
 
 export function runImpact(paths) {
+  if (paths.length === 3 && paths[0] === 'coverage') {
+    console.log(JSON.stringify(coverage(readJsonFile(paths[1]), readJsonFile(paths[2])), null, 2));
+    return;
+  }
   if (paths.length >= 3 && paths.length <= 5 && paths[0] === 'migrations') {
     console.log(JSON.stringify(migrations(...paths.slice(1).map(readJsonFile)), null, 2));
     return;

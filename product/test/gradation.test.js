@@ -857,3 +857,33 @@ test('URL and field relationships distinguish missing data, changed origins and 
   assert.deepEqual(checkExpectations(rules,[{entry,live}]).map(r=>r.status),['breaking','breaking']);
   assert.deepEqual(checkExpectations(rules,[{entry:{...entry,truncated:true},live}]).map(r=>r.status),['unknown','unknown']);
 });
+
+test('nested requests, array items and conditional combinations have verifiable coverage', async () => {
+  const { generateExamples, coverage } = await import('../src/impact.js');
+  const inputSchema = {type:'object',properties:{
+    mode:{enum:['local','remote']}, region:{type:'string'},
+    rows:{type:'array',minItems:1,items:{type:'object',required:['code'],properties:{code:{enum:['a','b']}}}}
+  },required:['rows'],if:{required:['mode'],properties:{mode:{const:'remote'}}},then:{required:['region']}};
+  const snapshot = {tools:[{name:'read_entries',inputSchema}]};
+  const { examples } = generateExamples(snapshot);
+  assert.ok(examples.some(e=>e.arguments.mode==='remote' && typeof e.arguments.region==='string'));
+  const detail = coverage(snapshot, examples);
+  const codes = detail.fields.find(f=>f.path==='/properties/rows/items/properties/code');
+  assert.ok(codes.observations);
+  assert.deepEqual(codes.gaps,[]);
+  assert.equal(detail.runtimeBehavior,'unmeasured');
+  assert.deepEqual(coverage(snapshot,[]).fields.find(f=>f.path===codes.path).gaps,['no accepted example at path','untested enum values: 2']);
+});
+
+test('field moves retain direction, ambiguity, escaped pointers and route boundaries', async () => {
+  const { migrations } = await import('../src/impact.js');
+  const snap = properties => ({tools:[{name:'lookup',inputSchema:{type:'object',properties}}]});
+  const old = snap({userId:{type:'string'},'z/y':{description:'vendor label'}});
+  const next = snap({user:{properties:{id:{type:'string'}}},a:{description:'vendor label'},b:{description:'vendor label'}});
+  const moves = migrations(old,next).changedFields[0].moves;
+  assert.equal(moves[0].candidates[0].path,'/properties/user/properties/id');
+  assert.equal(moves[1].from,'/properties/z~1y');
+  assert.equal(moves[1].candidates.length,2);
+  next.tools[0]._meta={'app.1mcp/route':{kind:'tools',server:'other',upstreamIdentity:'lookup'}};
+  assert.deepEqual(migrations(old,next).changedFields,[]);
+});

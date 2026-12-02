@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.7.2] — release preparation
+
+- Review all concurrent descriptor changes, including output paths for newly stored schemas. Mixed description drift is visible to the prose-only filter.
+- Compare client examples offline, generate bounded nested samples, inspect coverage and review possible tool and field migrations. Canary replay can check selected values and field relationships against recorded baselines.
+- The verifier stamps pins with its package version. When upgrading from 1.7.1, diff first reports POLICY and exits 1. Before refreshing pins, use the prior verifier to compare the approved server build, review any server changes, then scan the trusted build with 1.7.2 and commit the reviewed pin update. A subsequent diff against that same build should be clean.
+
 ## [1.7.1] - 2026-12-02
 
 - Stable distribution-only patch: prepare npm release through GitHub Actions Trusted Publishing (OIDC) with build provenance. No runtime, tool-definition, canonicalization, or protocol changes. Existing 1.7.0 contract pins remain unchanged. The new release's published archive is verified separately before recording its immutable on-chain digest.
