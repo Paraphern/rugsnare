@@ -2,11 +2,11 @@
 
 **Run:** 2026-12-01 · pinned baselines from `audits/watch-list.json` (advance a pin deliberately, via PR, when you accept a new contract). Method: pin -> install latest -> `rugsnare diff`.
 
-**Total findings since baselines: 301**
+**Total findings since baselines: 334 (Chrome DevTools row corrected on 2026-12-02)**
 
 | server | package | pinned -> latest | findings | status |
 |---|---|---|---|---|
-| chrome-devtools | chrome-devtools-mcp | 1.8.0 -> 1.14.0 | 0 | clean |
+| chrome-devtools | chrome-devtools-mcp | 1.8.0 -> 1.14.0 | 33 | [archived snapshot recount](drift-watch/2026-11-29-diffs.json) |
 | azure-devops | @azure-devops/mcp | 2.5.0 -> 2.11.1 | 119 | ok |
 | currents | @currents/mcp | 2.3.3 -> 2.8.0 | 52 | ok |
 | hostinger | hostinger-api-mcp | 2.4.0 -> 6.6.0 | 77 | ok |
@@ -15,6 +15,8 @@
 | context7 | @upstash/context7-mcp | 4.0.4 -> 4.9.1 | 3 | ok |
 | sentry | @sentry/mcp-server | 0.42.0 -> 0.51.0 | 0 | clean |
 | launchdarkly | @launchdarkly/mcp-server | 0.7.0 -> 0.7.2 | 16 | ok |
+
+Chrome DevTools was rechecked offline using the saved [1.8.0](drift-watch/pins/chrome-devtools@1.8.0.json) and [1.14.0](drift-watch/pins/chrome-devtools@1.14.0.json) tool pins. The separate 1.12.0 → 1.14.0 comparison has eight changes. The precise failure in the original weekly collection is unconfirmed. Other rows retain their original results.
 
 Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-10.md). Tool: [rugsnare](https://www.npmjs.com/package/rugsnare).
 
