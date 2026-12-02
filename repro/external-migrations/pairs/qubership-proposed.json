@@ -1,0 +1,104 @@
+{
+  "before": [
+    {
+      "name": "get_api_operation_diff",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiType": {
+            "type": "string",
+            "enum": [
+              "rest",
+              "asyncapi"
+            ]
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "packageId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "previousVersion": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "breaking",
+                "semi-breaking",
+                "deprecated",
+                "non-breaking",
+                "annotation",
+                "unclassified"
+              ]
+            }
+          }
+        },
+        "required": [
+          "apiType",
+          "operationId",
+          "packageId",
+          "version",
+          "previousVersion"
+        ]
+      }
+    }
+  ],
+  "after": [
+    {
+      "name": "get_api_operation_diff",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiType": {
+            "type": "string",
+            "enum": [
+              "rest",
+              "asyncapi"
+            ]
+          },
+          "operationId": {
+            "type": "string"
+          },
+          "packageId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "previousVersion": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "breaking",
+                "semi-breaking",
+                "deprecated",
+                "non-breaking",
+                "annotation",
+                "unclassified",
+                "risky",
+                "requires attention"
+              ]
+            }
+          }
+        },
+        "required": [
+          "apiType",
+          "operationId",
+          "packageId",
+          "version",
+          "previousVersion"
+        ]
+      }
+    }
+  ]
+}

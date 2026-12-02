@@ -1,0 +1,135 @@
+{
+  "before": [
+    {
+      "name": "engineer_merge",
+      "description": "Push an agent worktree branch, create or reuse a GitHub PR, and request a squash merge into the base branch. Non-interactive; on conflicts, run engineer_rebase then retry. Pass force_direct=true only for the explicit local direct-merge fallback; group engineer_merge_mode may reject force_direct=true or force the direct path. Direct merges still honor the normal safety gates unless force/force_stale_base are also supplied. Targets must be owned when ownership restriction is on.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Agent ID/name with worktree."
+          },
+          "message": {
+            "type": "string",
+            "description": "Custom merge commit message. If omitted, auto-generated from completed tasks."
+          },
+          "pr_title": {
+            "type": "string",
+            "description": "GitHub PR title for the default PR/squash path. Author a short imperative title that describes what landed, not a generic branch/task-id-only label. Also used as the squash commit subject. If omitted, Torque derives a title from the merge message/task history."
+          },
+          "pr_body": {
+            "type": "string",
+            "description": "GitHub PR body for the default PR/squash path; Markdown is allowed. Summarize what changed, why it addresses the linked task(s), and what was tested. Reference Torque task IDs such as TORQUE:123 where applicable. Also used as the squash commit body, with the PR URL appended during merge. If omitted, Torque derives a body from the merge message/task history."
+          },
+          "close_agent_on_merge": {
+            "type": "boolean",
+            "description": "Close the agent after a successful merge."
+          },
+          "remove_worktree_on_merge": {
+            "type": "boolean",
+            "description": "Remove the worktree after a successful merge."
+          },
+          "auto_move_to_done": {
+            "type": "boolean",
+            "description": "When merge cleanup closes or removes the worker context, also move the sole linked active board task to Done. Defaults to true."
+          },
+          "force_direct": {
+            "type": "boolean",
+            "description": "Bypass the default GitHub PR/squash-merge flow and use the direct local worktree merge path. This may be rejected when the group locks engineer_merge_mode='pr'. It does not bypass stale-base or sibling-divergence safety gates; combine with force or force_stale_base only when intentionally accepting those risks."
+          },
+          "force_stale_base": {
+            "type": "boolean",
+            "description": "Bypass the stale-base merge safety gate. Use only after intentionally accepting that the branch forked before the current base and re-running review is not desired. `force=true` is the preferred override and also bypasses this gate."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Bypass the stale-base and sibling-branch divergence safety gates. Use only after rebasing or otherwise intentionally accepting stale-base risk, and after diffing sibling review/implement branches and accepting any commits not present on the merge target."
+          }
+        },
+        "required": [
+          "agent"
+        ]
+      }
+    }
+  ],
+  "after": [
+    {
+      "name": "engineer_merge",
+      "description": "Push an agent worktree branch, create or reuse a GitHub PR, and request a squash merge into the base branch. If configured nested ee/submodule changes are present, Torque first pushes the nested branch, opens/reuses a nested PR, merge-commit-merges that PR, and bumps the parent gitlink to the merged nested main SHA; zero-delta nested submodules create no nested PR. Non-interactive; on conflicts, run engineer_rebase then retry. Pass force_direct=true only for the explicit local direct-merge fallback; group engineer_merge_mode may reject force_direct=true or force the direct path. force_direct does not bypass the nested PR-first sequence for real ee deltas. Direct merges still honor the normal safety gates unless their explicit audited override flags are also supplied. Targets must be owned when ownership restriction is on.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string",
+            "description": "Agent ID/name with worktree. Omit when using worktree_path+branch driverless mode."
+          },
+          "task": {
+            "type": "string",
+            "description": "Optional task ID for this merge. When a worker has multiple tasks on one branch, use this to attribute the durable merge evidence to the task that landed."
+          },
+          "worktree_path": {
+            "type": "string",
+            "description": "Existing git worktree path for driverless mode (requires branch)."
+          },
+          "branch": {
+            "type": "string",
+            "description": "Existing local branch for driverless mode (requires worktree_path)."
+          },
+          "repo_root": {
+            "type": "string",
+            "description": "Optional main repository root for driverless mode."
+          },
+          "base_branch": {
+            "type": "string",
+            "description": "Optional base branch for driverless merge/PR/remove."
+          },
+          "message": {
+            "type": "string",
+            "description": "Custom merge commit message. If omitted, auto-generated from completed tasks."
+          },
+          "pr_title": {
+            "type": "string",
+            "description": "GitHub PR title for the default PR/squash path. Author a short imperative title that describes what landed, not a generic branch/task-id-only label. Also used as the squash commit subject. If omitted, Torque derives a title from the merge message/task history."
+          },
+          "pr_body": {
+            "type": "string",
+            "description": "GitHub PR body for the default PR/squash path; Markdown is allowed. Summarize what changed, why it addresses the linked task(s), and what was tested. Reference Torque task IDs such as TORQUE:123 where applicable. Also used as the squash commit body, with the PR URL appended during merge. If omitted, Torque derives a body from the merge message/task history."
+          },
+          "close_agent_on_merge": {
+            "type": "boolean",
+            "description": "Close the agent after a successful merge."
+          },
+          "remove_worktree_on_merge": {
+            "type": "boolean",
+            "description": "Remove the worktree after a successful merge."
+          },
+          "auto_move_to_done": {
+            "type": "boolean",
+            "description": "When merge cleanup closes or removes the worker context, also move the sole linked active board task to Done. Defaults to true."
+          },
+          "force_direct": {
+            "type": "boolean",
+            "description": "Bypass the default GitHub PR/squash-merge flow and use the direct local worktree merge path. This may be rejected when the group locks engineer_merge_mode='pr'. It does not bypass the nested ee/submodule PR-first flow for real submodule deltas, and it never direct-pushes nested main as an emergency override. It does not bypass stale-base, reviewed-boundary, or sibling-divergence safety gates; combine with force or force_stale_base only when intentionally accepting those risks."
+          },
+          "force_stale_base": {
+            "type": "boolean",
+            "description": "Bypass the stale-base merge safety gate. Use only after intentionally accepting that the branch forked before the current base and re-running review is not desired. `force=true` is the preferred override and also bypasses this gate."
+          },
+          "force_boundary_mismatch": {
+            "type": "boolean",
+            "description": "Bypass only the reviewed-boundary tip mismatch gate. Use only after an Engineer verifies the branch tip against the last reviewed boundary; Torque records a workflow-breach audit with actor, reason, boundary SHA, and tip SHA. This is separate from force_stale_base/force and does not bypass stale-base or sibling-divergence gates."
+          },
+          "boundary_mismatch_reason": {
+            "type": "string",
+            "description": "Audit reason to record when force_boundary_mismatch=true."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Bypass the stale-base and sibling-branch divergence safety gates. Use only after rebasing or otherwise intentionally accepting stale-base risk, and after diffing sibling review/implement branches and accepting any commits not present on the merge target."
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "before": [
+    {
+      "name": "healthy",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "other",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "array"
+          }
+        }
+      }
+    }
+  ],
+  "after": [
+    {
+      "name": "healthy",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "other",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "records": {
+            "type": "array",
+            "items": {}
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "before": [
+    {
+      "name": "market_countries",
+      "description": "[Shop] Deprecated \u2014 use market_discover. Lists 26 countries with store counts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "market_stores",
+      "description": "[Shop] Deprecated \u2014 use market_discover. Lists verified retailers. 405 verified retailers across 26 countries.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  ],
+  "after": [
+    {
+      "name": "market_discover",
+      "description": "[Shop] Retail coverage in one call: business lines, retailers, and countries. Replaces market_lines + market_stores + market_countries. 405 verified retailers across 26 countries.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "description": "Optional country filter for stores"
+          },
+          "line": {
+            "type": "string",
+            "description": "Optional business line filter for stores"
+          }
+        },
+        "required": []
+      }
+    }
+  ]
+}

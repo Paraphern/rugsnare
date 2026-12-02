@@ -1,0 +1,42 @@
+{
+  "before": [
+    {
+      "name": "search_executions",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "get_execution",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "get_sdk_reference",
+      "inputSchema": {
+        "type": "object"
+      }
+    }
+  ],
+  "after": [
+    {
+      "name": "search_workflow_executions",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "get_workflow_execution",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "get_workflow_sdk_reference",
+      "inputSchema": {
+        "type": "object"
+      }
+    }
+  ]
+}
