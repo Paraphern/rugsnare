@@ -80,8 +80,8 @@ For a client that supports stdio MCP servers, add this entry.
 }
 ```
 
-- `pins_report` reads the project's local pin store.
-- `drift_feed_status` fetches the public RugSnare drift feed when invoked.
+- `pins_report` reads the project's local pin store. Call it with `{}` from the directory containing the pins.
+- `drift_feed_status` fetches the public RugSnare drift feed when invoked. Pass `{}` for all entries, or filter by name with `{"server":"server-filesystem"}`.
 
 [Official MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Paraphern%2Frugsnare/versions/latest) · [Registry manifest](server.json)
 
