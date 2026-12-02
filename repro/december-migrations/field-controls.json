@@ -1,0 +1,63 @@
+[
+  {
+    "name": "read_probe",
+    "title": "Synthetic lookup",
+    "description": "Returns a fixed synthetic value",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "read_probe",
+    "title": "Other",
+    "description": "Returns a fixed synthetic value",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "read_probe",
+    "title": "Synthetic lookup",
+    "description": "Returns a fixed synthetic value",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "value"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false
+    }
+  },
+  {
+    "name": "read_probe",
+    "description": "Returns a fixed synthetic value"
+  }
+]

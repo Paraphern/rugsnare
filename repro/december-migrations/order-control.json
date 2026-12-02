@@ -1,0 +1,502 @@
+[
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "refresh": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "refresh": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "refresh": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "refresh": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "includeDisabled": {
+          "type": "boolean"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "refresh": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "catalog_probe",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "refresh": {
+          "type": "string"
+        },
+        "includeEngines": {
+          "type": "boolean"
+        },
+        "includeDisabled": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+]
