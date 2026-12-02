@@ -18,6 +18,10 @@ Chrome DevTools MCP 1.13.0 and 1.14.0 both listed 33 tools. Three input schemas 
 
 Reviewing an upgrade? Share the public repository or npm package and the two versions to get a short report for your PR. [Request a diff](https://github.com/Paraphern/rugsnare/discussions/38).
 
+## Review client impact before upgrading
+
+From a checkout, run `node product/src/cli.js impact reviewed.json candidate.json examples.json`. Compare two saved tools/list results with your own example requests and responses, offline. The JSON report identifies which request the candidate rejects and which response an existing strict reader would reject. [Run the four-example pilot](repro/client-impact).
+
 ## Install with Homebrew
 
 On macOS or Linux with Homebrew installed:

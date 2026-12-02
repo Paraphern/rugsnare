@@ -35,6 +35,7 @@ const HELP = `rugsnare - 218 silent contract changes found in the npm MCP top; p
 repo: https://github.com/Paraphern/rugsnare (stars welcome)
 
 Usage:
+  rugsnare impact <reviewed.tools.json> <candidate.tools.json> <examples.json>  offline client compatibility report (JSON)
   rugsnare init
   rugsnare scan [--config <mcp.json>] [--server <name>] [--chameleon] [--json]
                                                          --chameleon: re-list tools as claude-desktop/cursor/openai-mcp;
@@ -102,7 +103,7 @@ Files (all local, gitignore .rugsnare/ or commit pins.json deliberately):
   .rugsnare/events.jsonl  append-only event log
 
 Exit codes: 0 = clean, 1 = drift detected, 2 = config error, 3 = infrastructure error (no drift, but couldn't reach a server).
-Modes: --schema-only = only BREAKING/EXPANDED drift (schema changes) fails the build; --prose-only = only COSMETIC drift (description changes) fails. Default: both.`;
+Modes: --schema-only = only BREAKING/EXPANDED drift (schema changes) fails the build; --prose-only = description changes (including mixed drift) fail. Default: both.`;
 
 function parseArgs(argv) {
   const flags = { _: [] };
@@ -253,6 +254,9 @@ function printVerdict(server, verdicts, json) {
     if (v.driftType === 'NOTATION' && v.notationChanges) {
       for (const nc of v.notationChanges) console.log(`      ~ ${nc} (parameters unchanged)`);
     }
+    for (const change of v.outputDelta ?? []) {
+      console.log(`      outputSchema${change.path}: ${JSON.stringify(change.before) ?? '(absent)'} -> ${JSON.stringify(change.after) ?? '(absent)'}`);
+    }
     // R31: paywall introduction - schema-silent, operationally a break
     if (v.paywallWarning) {
       console.log(`      [PAYWALL] ${v.paywallWarning}`);
@@ -272,7 +276,7 @@ function printVerdict(server, verdicts, json) {
       console.log(`      NOW: ${oneLine(v.newDescription)}`);
     }
     // annotation flips render as key=value pairs (destructiveHint=false -> true)
-    if (v.status === 'DRIFT' && v.driftType === 'ANNOTATION') {
+    if (v.status === 'DRIFT' && v.annotationsChanged) {
       const fmt = (a) => (a && typeof a === 'object' && Object.keys(a).length)
         ? Object.entries(a).map(([k, val]) => `${k}=${val}`).join(' ')
         : '(none)';
@@ -295,7 +299,7 @@ function badVerdicts(verdicts, flags) {
   // stopped being BREAKING and must not slip past --schema-only either.
   if (flags?.schemaOnly) bad = bad.filter((v) => v.status !== 'DRIFT' || v.driftType === 'BREAKING' || v.driftType === 'EXPANDED');
   // Prose-only: only COSMETIC drift (description changes) blocks
-  if (flags?.proseOnly) bad = bad.filter((v) => v.status !== 'DRIFT' || v.driftType === 'COSMETIC');
+  if (flags?.proseOnly) bad = bad.filter((v) => v.status !== 'DRIFT' || v.proseChanged || v.driftType === 'COSMETIC');
   return bad;
 }
 
@@ -622,7 +626,7 @@ async function cmdDiff(flags) {
         try {
           await crosscheck.load();
           for (const v of allVerdicts) {
-            if (v.status === 'DRIFT' && Array.isArray(v.schemaChanges) && v.schemaChanges.length > 0) {
+            if (v.status === 'DRIFT' && !v.outputSchemaChanged && !v.previousPublicName && Array.isArray(v.schemaChanges) && v.schemaChanges.length > 0) {
               v.schemaChanges = applyMirrored(v.schemaChanges, crosscheck, v.tool);
               // regrade if all tightens became mirrored (guard: empty array
               // .every() is vacuously true and would regrade prose-only COSMETIC
@@ -655,7 +659,7 @@ async function cmdDiff(flags) {
       const verdicts = flags.schemaOnly
         ? allVerdicts.filter((v) => v.status !== 'DRIFT' || v.driftType === 'BREAKING' || v.driftType === 'EXPANDED')
         : flags.proseOnly
-          ? allVerdicts.filter((v) => v.status !== 'DRIFT' || v.driftType === 'COSMETIC')
+          ? allVerdicts.filter((v) => v.status !== 'DRIFT' || v.proseChanged || v.driftType === 'COSMETIC')
           : allVerdicts;
       const { promptHash, resourceHash, comparePinned } = await import('./prompts.js');
       if (sp.prompts) verdicts.push(...comparePinned('prompt', sp.prompts, livePrompts, promptHash));
@@ -1897,6 +1901,10 @@ async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const flags = parseArgs(rest);
   switch (cmd) {
+    case 'impact': {
+      const { runImpact } = await import('./impact.js');
+      return runImpact(flags._);
+    }
     case 'init': return cmdInit();
     case 'scan': return cmdScan(flags);
     case 'diff': return cmdDiff(flags);

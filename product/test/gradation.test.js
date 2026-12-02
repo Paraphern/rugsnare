@@ -706,3 +706,65 @@ test('R35: all-mirrored tightens grade MIRRORED, not BREAKING', async () => {
   ];
   assert.equal(gradeSchemaDrift(mixed, []), 'BREAKING', 'mixed mirrored+real = BREAKING');
 });
+
+test('mixed drift preserves all four findings and works with hash-only output pins', async () => {
+  const { pinTool } = await import('../src/pins.js');
+  const pin = { tools: {} };
+  const old = { name: 'review', description: 'v1', inputSchema: { type: 'object' },
+    outputSchema: { properties: { result: { enum: ['done'] } } }, annotations: { readOnlyHint: true } };
+  const live = { ...old, description: 'v2', inputSchema: { type: 'object', required: ['id'] },
+    outputSchema: { properties: { result: { enum: ['done', 'queued'] } } }, annotations: { readOnlyHint: false } };
+  pinTool(pin, old, toolHash(old));
+  const compare = () => compareTools(pin, [live], toolHash)[0];
+  const v = compare();
+  assert.ok(v.schemaChanged && v.proseChanged && v.outputSchemaChanged && v.annotationsChanged);
+  assert.deepEqual(v.outputDelta, [{ path: '/properties/result/enum', before: ['done'], after: ['done', 'queued'] }]);
+  delete pin.tools.review.outputSchema;
+  assert.equal(pinTool(pin, old, toolHash(old)).outputSchema, undefined);
+  assert.ok(compare().outputSchemaChanged);
+  assert.deepEqual(compare().outputDelta, []);
+});
+
+test('offline impact distinguishes broken, accepted and unverified client inputs', async () => {
+  const { compareExamples } = await import('../src/impact.js');
+  const snapshot = schema => ({ tools: [{ name: 'review', inputSchema: schema }] });
+  const run = (before, after) => compareExamples(before, after, [{ id: 'legacy', tool: 'review', arguments: {} }])[0].status;
+  const base = snapshot({ type: 'object' });
+  assert.equal(run(base, snapshot({ required: ['id'] })), 'breaking');
+  assert.equal(run(base, { tools: [] }), 'breaking');
+  assert.equal(run(base, base), 'compatible');
+  assert.equal(run(base, snapshot({ $ref: '#/$defs/request' })), 'unknown');
+  assert.equal(run({ tools: [] }, base), 'unknown');
+  assert.throws(() => run(base, { tools: [], nextCursor: 'more' }), /complete/);
+});
+
+test('a newly permitted response is a witness against a strict old consumer', async () => {
+  const { compareExamples } = await import('../src/impact.js');
+  const snapshot = values => ({ tools: [{ name: 'review', outputSchema: { enum: values } }] });
+  const result = compareExamples(snapshot(['done']), snapshot(['done', 'queued']),
+    [{ id: 'strict-reader', tool: 'review', response: 'queued' }]);
+  assert.deepEqual(result[0], { id: 'strict-reader', tool: 'review', kind: 'output',
+    previous: 'rejected', current: 'accepted', status: 'breaking' });
+});
+
+test('impact CLI reports example IDs, keeps payloads private, and sets distinct exit codes', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const dir = mkdtempSync(join(tmpdir(), 'impact-'));
+  const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url));
+  try {
+    const snapshot = inputSchema => JSON.stringify({ tools: [{ name: 'review', inputSchema }] });
+    writeFileSync(join(dir, 'old'), snapshot({ type: 'object' }));
+    writeFileSync(join(dir, 'examples'), JSON.stringify([{ id: 'legacy', tool: 'review', arguments: { note: 'private-value' } }]));
+    for (const [schema, expected] of [[{}, 0], [{ required: ['new'] }, 1], [{ allOf: [] }, 2]]) {
+      writeFileSync(join(dir, 'new'), snapshot(schema));
+      const run = spawnSync(process.execPath, [cli, 'impact', 'old', 'new', 'examples'], { cwd: dir, encoding: 'utf8' });
+      assert.equal(run.status, expected);
+      assert.equal(JSON.parse(run.stdout).examples[0].id, 'legacy');
+      assert.ok(!(run.stdout + run.stderr).includes('private-value'));
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
