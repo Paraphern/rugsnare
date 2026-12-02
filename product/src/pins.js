@@ -259,7 +259,7 @@ export function detectShadows(pins) {
     .map(([tool, servers]) => ({ tool, servers }));
 }
 
-function sourceRoute(tool) {
+export function sourceRoute(tool) {
   const route = tool._meta?.['app.1mcp/route'];
   if (route?.kind === 'tools' && typeof route.server === 'string' && route.server
     && typeof route.upstreamIdentity === 'string' && route.upstreamIdentity) {

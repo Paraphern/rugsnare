@@ -28,3 +28,38 @@ An input breaks when the old contract accepts it and the new one rejects it or r
 The evaluator handles simple types, properties, required keys, additionalProperties, homogeneous array items, enum and const. Unsupported constraints encountered during evaluation (including references and combinators) yield unknown. Exit 0 means every supplied example is compatible, 1 means at least one breaks, and 2 means invalid input or unresolved examples without a demonstrated break. Inspect every result even on exit 1.
 
 Synthetic scenario derived from the [Denkeeper #583 pilot](https://github.com/Temikus/denkeeper/issues/583).
+
+## Generate offline checks for an unfamiliar server
+
+```sh
+node product/src/cli.js impact generate repro/client-impact/reviewed.json > requests.json
+node product/src/cli.js impact repro/client-impact/reviewed.json repro/client-impact/candidate.json requests.json
+node product/src/cli.js impact generate-responses repro/client-impact/candidate.json > responses.json
+node product/src/cli.js impact repro/client-impact/reviewed.json repro/client-impact/candidate.json responses.json
+```
+
+Generate requests from the reviewed build and potential structured responses from the candidate. A strict old reader may reject a newly permitted response. Generated files contain synthetic data and may include constants declared in the schema. Generation samples top-level properties one at a time (up to 32 enum values and 128 accepted examples per tool). It tries null, omission, type representatives, numeric boundaries and short string-length boundaries. A tool without an accepted witness is listed on stderr and generation exits 2. Add representative nested objects, combinations and business-specific examples yourself. Neither a generated example nor a passing sample set proves universal compatibility.
+
+Impact checks numeric bounds, Unicode string lengths, array lengths, nullable type unions and if/then/else within its supported schema subset. A default is an annotation; its runtime application requires an observed result.
+
+## Find possible renamed tools
+
+```sh
+node product/src/cli.js impact migrations reviewed.json candidate.json
+```
+
+Compare complete snapshots of the same upstream service. For each disappeared public name, the report lists possible new names and the evidence (route identity, normalized name, description or named parameters). An empty list means no candidate. Ambiguous lists are retained for review. A local third file such as `[{"from":"find_user","to":"search_users"}]` supplies operator mappings for that version pair. Mappings cannot cross known source-server boundaries. Pass a fourth file of client examples after the mapping file (use an empty array of pairs for automatic matching only) to check those examples against each proposed replacement. Matching describes the contract and never transfers an approval.
+
+## Check values on an existing canary replay
+
+Save a local expectations file, for example:
+
+```json
+[
+  {"id":"page-count","tool":"get_page","arguments":{"id":"fixture"},"path":"/structuredContent/count","equals":3},
+  {"id":"same-owner","tool":"get_page","arguments":{"id":"fixture"},"path":"/structuredContent/owner","equalsPath":"/structuredContent/createdBy"},
+  {"id":"link-origin","tool":"get_page","arguments":{"id":"fixture"},"path":"/structuredContent/url","origin":"https://docs.example.org"}
+]
+```
+
+Run `rugsnare canary replay --name staging --expectations expectations.json --json` against your configured test server and recorded fixture. Paths are JSON Pointers relative to the MCP result. Exact equality supports JSON values including arrays in order. A numeric equals rule may specify a nonnegative absolute tolerance. Rules select already recorded calls by tool and exact arguments. They never add calls or broaden replay permissions. The old successful response must satisfy the expectation. A violated expectation on a candidate yields exit 1. An unmatched rule, skipped call, or unusable baseline yields incomplete and exit 2 unless another check has already failed. The expectation report includes IDs and status without result values. The test owner supplies stable fixture state for both versions.

@@ -35,6 +35,9 @@ const HELP = `rugsnare - 218 silent contract changes found in the npm MCP top; p
 repo: https://github.com/Paraphern/rugsnare (stars welcome)
 
 Usage:
+  rugsnare impact generate <reviewed.tools.json>         generate offline input examples (JSON)
+  rugsnare impact generate-responses <candidate.tools.json>   generate offline response examples (JSON)
+  rugsnare impact migrations <reviewed.tools.json> <candidate.tools.json> [pairs.json [examples.json]]
   rugsnare impact <reviewed.tools.json> <candidate.tools.json> <examples.json>  offline client compatibility report (JSON)
   rugsnare init
   rugsnare scan [--config <mcp.json>] [--server <name>] [--chameleon] [--json]
@@ -84,7 +87,7 @@ Usage:
                                                          auth from the server config entry (headers/auth) or MCP_AUTH_TOKEN;
                                                          point your MCP client at the printed URL; --port for wrap mode
   rugsnare canary record --name <server> [--url <https://...>] -- <command>   record tool-call traces (opt-in, local file)
-  rugsnare canary replay --name <server> [--strict] [--include <tool>]... [--all-calls] [--url <https://...>] -- <command>
+  rugsnare canary replay --name <server> [--strict] [--expectations <file>] [--include <tool>]... [--all-calls] [--url <https://...>] -- <command>
                                                          replay corpus vs new version (stdio or HTTP); read-only calls by default;
                                                          --include/--all-calls replay write-class (sandbox only); exit 1 = breaking
   run/canary: --allow-unsigned-pins                        allow an unsigned store once; tampered signatures always fail
@@ -1066,6 +1069,8 @@ async function cmdCanaryReplay(flags) {
     process.exit(2);
   }
 
+  const { validateExpectations, checkExpectations } = await import('./expectations.js');
+  const expectations = flags.expectations ? validateExpectations(readJsonFile(flags.expectations)) : [];
   const traces = (await import('./canary.js')).readTraces();
   const corpus = traces.filter((t) => t.kind === 'call-trace' && t.server === name);
   if (corpus.length === 0) {
@@ -1087,6 +1092,10 @@ async function cmdCanaryReplay(flags) {
     replayCalls: result.calls,
     maxMs: flags.maxMs ?? 0,
   });
+  const checks = checkExpectations(expectations, result.calls);
+  const violated = checks.some(check => check.status === 'breaking');
+  const incomplete = checks.some(check => check.status === 'unknown');
+  const verdict = violated || report.breaking ? 'DO NOT UPGRADE' : incomplete ? 'INCOMPLETE' : report.verdict;
   const summary = {
     server: name,
     recorded: { calls: corpus.length, serverInfo: recordedInfo?.serverInfo ?? null },
@@ -1094,7 +1103,8 @@ async function cmdCanaryReplay(flags) {
     replayed: result.calls.length,
     sameShape: report.ok,
     findings: report.findings,
-    verdict: report.verdict,
+    ...(checks.length && { expectations: checks }),
+    verdict,
   };
 
   if (flags.json) {
@@ -1113,10 +1123,12 @@ async function cmdCanaryReplay(flags) {
     if (report.skipped > 0) {
       console.log(`  ⚠ replay is read-only by default: ${report.skipped} call(s) NOT replayed (${report.skippedWrites} write-class, ${report.skippedDestructive} destructive-looking) - see the SKIPPED lines above`);
     }
-    console.log(`verdict: ${report.verdict} (breaking: ${report.breaking}, cosmetic: ${report.cosmetic})`);
+    for (const check of checks) console.log(`  expectation ${JSON.stringify(check.id)}: ${check.status}`);
+    console.log(`verdict: ${verdict} (breaking: ${report.breaking}, cosmetic: ${report.cosmetic})`);
   }
 
-  if (report.breaking > 0 || (flags.strict && report.cosmetic > 0) || (flags.maxMs > 0 && report.slow > 0)) process.exit(1);
+  if (violated || report.breaking > 0 || (flags.strict && report.cosmetic > 0) || (flags.maxMs > 0 && report.slow > 0)) process.exit(1);
+  if (incomplete) process.exit(2);
 }
 
 /**
@@ -1899,7 +1911,18 @@ async function cmdHook(flags) {
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
+  let expectations;
+  if (cmd === 'canary' && rest[0] === 'replay') {
+    const index = rest.indexOf('--expectations');
+    const end = rest.indexOf('--');
+    if (index >= 0 && (end < 0 || index < end)) {
+      expectations = rest[index + 1];
+      if (!expectations || expectations.startsWith('--')) throw new Error('--expectations requires a JSON file');
+      rest.splice(index, 2);
+    }
+  }
   const flags = parseArgs(rest);
+  flags.expectations = expectations;
   switch (cmd) {
     case 'impact': {
       const { runImpact } = await import('./impact.js');
