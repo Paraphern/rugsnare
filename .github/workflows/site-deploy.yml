@@ -2,7 +2,7 @@ name: Deploy RugSnare website
 on:
   push:
     branches: [main]
-    paths: ['.github/release-requests/site-1.7.1']
+    paths: ['.github/release-requests/site-1.7.2']
   workflow_dispatch:
 
 permissions:
@@ -51,8 +51,8 @@ jobs:
         if: steps.authorization.outputs.ready == 'true'
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 4 https://rugsnare.com/pin171 -o /tmp/pin171.html
-          grep -F '2950ab1c1c44b1a382b308c4a12641abced9efffbabc8a2ab54b42319ef87bdb' /tmp/pin171.html
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 4 https://rugsnare.com/pin172 -o /tmp/pin172.html
+          grep -F '7fdfa33d8652e1fcb95e909e67e0440d3c006643de37b721bf50589102ccb84a' /tmp/pin172.html
           curl --fail --silent --show-error --retry 3 https://rugsnare.com/ -o /tmp/home.html
-          grep -F 'v1.7.1' /tmp/home.html
+          grep -F 'v1.7.2' /tmp/home.html
           echo "PRODUCTION SITE VERIFIED"

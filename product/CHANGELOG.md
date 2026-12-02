@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.7.2] — release preparation
+## [1.7.2] - 2026-12-02
 
 - Review all concurrent descriptor changes, including output paths for newly stored schemas. Mixed description drift is visible to the prose-only filter.
 - Compare client examples offline, generate bounded nested samples, inspect coverage and review possible tool and field migrations. Canary replay can check selected values and field relationships against recorded baselines.
