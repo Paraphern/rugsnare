@@ -7,7 +7,10 @@ const types = new Map(Object.entries({
   string: value => typeof value === 'string', boolean: value => typeof value === 'boolean',
   null: value => value === null,
 }));
-const draft202012 = 'https://json-schema.org/draft/2020-12/schema';
+const dialects = new Set([
+  'https://json-schema.org/draft/2020-12/schema',
+  'http://json-schema.org/draft-07/schema#',
+]);
 const keywords = new Set(['$schema', 'type', 'properties', 'required', 'additionalProperties', 'items',
   'enum', 'const', 'title', 'description', 'default', 'examples']);
 
@@ -16,7 +19,7 @@ const keywords = new Set(['$schema', 'type', 'properties', 'required', 'addition
 function accepts(schema, value) {
   if (typeof schema === 'boolean') return schema;
   if (!record(schema) || Object.keys(schema).some(key => !keywords.has(key))) return null;
-  if (Object.hasOwn(schema, '$schema') && schema.$schema !== draft202012) return null;
+  if (Object.hasOwn(schema, '$schema') && !dialects.has(schema.$schema)) return null;
   if ('type' in schema) {
     if (!types.has(schema.type)) return null;
     if (!types.get(schema.type)(value)) return false;

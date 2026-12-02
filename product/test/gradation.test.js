@@ -784,3 +784,15 @@ test('list_pages accepts the same empty call across archived Chrome DevTools rel
   candidate.tools[0].inputSchema.$schema = 'urn:unknown:dialect';
   assert.equal(compareExamples(reviewed, candidate, examples)[0].status, 'unknown');
 });
+
+test('draft-07 calls retain their compatibility result for the supported keyword subset', async () => {
+  const { compareExamples } = await import('../src/impact.js');
+  const inputSchema = { $schema: 'http://json-schema.org/draft-07/schema#', type: 'object',
+    properties: { message: { type: 'string' } }, required: ['message'], additionalProperties: false };
+  const reviewed = { tools: [{ name: 'echo', inputSchema }] };
+  const examples = [{ id: 'existing-client', tool: 'echo', arguments: { message: 'pilot' } }];
+  assert.equal(compareExamples(reviewed, reviewed, examples)[0].status, 'compatible');
+  assert.equal(compareExamples(reviewed, { tools: [] }, examples)[0].status, 'breaking');
+  const complex = { tools: [{ name: 'echo', inputSchema: { ...inputSchema, dependencies: {} } }] };
+  assert.equal(compareExamples(reviewed, complex, examples)[0].status, 'unknown');
+});
