@@ -45,7 +45,7 @@ Auto-discovers configs for Claude Code (`~/.claude.json`, `.mcp.json`), Cursor, 
 **CI (the point):** commit `.rugsnare/pins.json` to the repo, then:
 
 ```yaml
-- run: npx --yes rugsnare@1.6.0 diff --config .mcp.json
+- run: npx --yes rugsnare@1.7.2 diff --config .mcp.json
 ```
 
 Pin the version in CI. An unpinned `npx rugsnare` floats to the latest release on every launch - the exact rug-pull vector rugsnare's own floating-version check flags in your MCP configs. `rugsnare version` prints what you run; `rugsnare doctor --check-update` compares it against npm and links the changelog (one GET, only when you ask).
@@ -189,7 +189,7 @@ Tool **and prompt** descriptions are scored against 18 signals (A01–A18): inst
 - **Zero npm dependencies** - a supply-chain security tool must not be its own attack surface.
 - **No telemetry.** Local pin store, local JSONL event log, gitignored by default (or commit `pins.json` deliberately).
 - Apache-2.0. Fork it if we go rogue - that's the license working as intended.
-- 535 tests, `node --test` only.
+- 548 tests, `node --test` only.
 
 ## Exit codes
 

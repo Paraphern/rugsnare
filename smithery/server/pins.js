@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -258,7 +259,7 @@ export function detectShadows(pins) {
     .map(([tool, servers]) => ({ tool, servers }));
 }
 
-function sourceRoute(tool) {
+export function sourceRoute(tool) {
   const route = tool._meta?.['app.1mcp/route'];
   if (route?.kind === 'tools' && typeof route.server === 'string' && route.server
     && typeof route.upstreamIdentity === 'string' && route.upstreamIdentity) {
@@ -312,6 +313,7 @@ export function pinTool(serverPin, tool, hash, { approved = true, reason = 'scan
     // R14: pin the output side too - null when the tool declares no
     // outputSchema (absence is the pin; appearing later = outputSchema added)
     outputHash: computeOutputHash(tool),
+    ...(tool.outputSchema != null && { outputSchema: tool.outputSchema }),
     firstSeen: existing?.firstSeen ?? now,
     pinnedAt: now,
     approved,
@@ -790,6 +792,22 @@ export function detectPaywallIntroduction(oldDescription, newDescription) {
   return null;
 }
 
+// JSON Pointer paths address the actual response contract. Arrays (including
+// enum and tuple constraints) stay intact so a reviewer sees both definitions.
+function diffOutput(before, after, path, changes) {
+  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (record(before) && record(after)) {
+    for (const key of [...new Set([...Object.keys(before), ...Object.keys(after)])].sort()) {
+      const child = path + '/' + key.replaceAll('~', '~0').replaceAll('/', '~1');
+      if (!Object.hasOwn(before, key)) changes.push({ path: child, after: after[key] });
+      else if (!Object.hasOwn(after, key)) changes.push({ path: child, before: before[key] });
+      else diffOutput(before[key], after[key], child, changes);
+    }
+  } else if (!isDeepStrictEqual(before, after)) {
+    changes.push({ path, before, after });
+  }
+}
+
 export function compareTools(serverPin, liveTools, toolHashFn) {
   const result = [];
   for (const tool of liveTools) {
@@ -798,87 +816,45 @@ export function compareTools(serverPin, liveTools, toolHashFn) {
     const pin = Object.hasOwn(serverPin.tools, tool.name) ? serverPin.tools[tool.name] : undefined;
     const hash = toolHashFn(tool);
     if (!pin) result.push({ tool: tool.name, status: 'NEW', hash, description: tool.description ?? '' });
-    else if (pin.hash !== hash) {
-      const liveSchemaHash = computeSchemaHash(tool);
-      const liveProseHash = computeProseHash(tool);
-      const schemaChanged = pin.schemaHash !== liveSchemaHash;
-      const proseChanged = pin.proseHash !== liveProseHash;
-      const paramChanges = schemaChanged && pin.inputSchema ? schemaDiff(pin.inputSchema, tool.inputSchema) : [];
-
-      // additionalProperties direction check (moved from notation to grading)
-      const apChange = detectAdditionalPropertiesDirection(pin.inputSchema, tool.inputSchema);
-      if (apChange) paramChanges.push(apChange);
-
-      const notationChanges = schemaChanged && pin.inputSchema && paramChanges.length === 0
-        ? schemaNotationDiff(pin.inputSchema, tool.inputSchema) : [];
-      const driftType = schemaChanged
-        ? gradeSchemaDrift(paramChanges, notationChanges)
-        : 'COSMETIC';
-      // R31: prose-level paywall introduction rides on ANY drift - a pure
-      // prose rewrite grades COSMETIC, and "now requires a paid plan" must
-      // never read as a cosmetic edit. Additive flag, grade untouched.
-      const paywall = detectPaywallIntroduction(pin.description, tool.description);
-      result.push({
-        tool: tool.name,
-        status: 'DRIFT',
-        driftType,
-        oldHash: pin.hash,
-        hash,
-        schemaChanged,
-        proseChanged,
-        schemaChanges: paramChanges,
-        ...(notationChanges.length ? { notationChanges } : {}),
-        ...(paywall ? { paywallWarning: paywall.text } : {}),
-        oldDescription: pin.description ?? '',
-        newDescription: tool.description ?? '',
-      });
-    } else if (pin.annotations !== undefined && !annotationsEqual(pin.annotations, tool.annotations)) {
-      // Byte-identical text+schema, but the behavioral hints flipped -
-      // e.g. approved as readOnlyHint:true, now declares itself destructive.
-      result.push({
-        tool: tool.name,
-        status: 'DRIFT',
-        driftType: 'ANNOTATION',
-        oldHash: pin.hash,
-        hash,
-        annotationsChanged: true,
-        oldAnnotations: pin.annotations ?? null,
-        newAnnotations: tool.annotations ?? null,
-        oldDescription: pin.description ?? '',
-        newDescription: tool.description ?? '',
-      });
-    }
-    // R14: outputSchema-only drift - toolHash does NOT include outputSchema,
-    // so a change on the response side alone lands here (after annotations,
-    // before UNCHANGED). GitHub: 123/131 tool changes were outputSchema-only.
     else {
+      const schemaChanged = pin.hash !== hash && pin.schemaHash !== computeSchemaHash(tool);
+      const proseChanged = pin.hash !== hash && pin.proseHash !== computeProseHash(tool);
+      const annotationsChanged = pin.annotations !== undefined && !annotationsEqual(pin.annotations, tool.annotations);
       const liveOutput = computeOutputHash(tool);
-      const pinOutput = pin.outputHash ?? null;
-      if (pinOutput !== liveOutput) {
-        const outputChanges = [];
-        if (liveOutput === null) {
-          outputChanges.push({ text: 'outputSchema removed (response shape no longer declared)', direction: 'loosen' });
-        } else if (pinOutput === null) {
-          outputChanges.push({ text: 'outputSchema added (response shape now declared)', direction: 'notationOnly', notationOnly: true });
-        } else {
-          outputChanges.push({ text: 'outputSchema changed (response shape differs)', direction: 'tighten' });
-        }
-        result.push({
-          tool: tool.name,
-          status: 'DRIFT',
-          driftType: gradeSchemaDrift(outputChanges, []),
-          schemaChanged: false,
-          proseChanged: false,
-          outputSchemaChanged: true,
-          schemaChanges: outputChanges,
-          oldHash: pin.hash,
-          hash,
-          oldDescription: pin.description ?? '',
-          newDescription: tool.description ?? '',
-        });
-      } else {
+      const outputSchemaChanged = (pin.outputHash ?? null) !== liveOutput;
+      if (pin.hash === hash && !annotationsChanged && !outputSchemaChanged) {
         result.push({ tool: tool.name, status: 'UNCHANGED', hash });
+        continue;
       }
+
+      const schemaChanges = schemaChanged && pin.inputSchema ? schemaDiff(pin.inputSchema, tool.inputSchema) : [];
+      const apChange = schemaChanged && detectAdditionalPropertiesDirection(pin.inputSchema, tool.inputSchema);
+      if (apChange) schemaChanges.push(apChange);
+      const notationChanges = schemaChanged && pin.inputSchema && !schemaChanges.length
+        ? schemaNotationDiff(pin.inputSchema, tool.inputSchema) : [];
+      const outputDelta = [];
+      if (outputSchemaChanged) {
+        if (liveOutput === null) {
+          schemaChanges.push({ text: 'outputSchema removed (response shape no longer declared)', direction: 'loosen' });
+        } else if (pin.outputHash == null) {
+          schemaChanges.push({ text: 'outputSchema added (response shape now declared)', direction: 'notationOnly', notationOnly: true });
+        } else {
+          schemaChanges.push({ text: 'outputSchema changed (response shape differs)', direction: 'tighten' });
+          if (pin.outputSchema != null) diffOutput(pin.outputSchema, tool.outputSchema, '', outputDelta);
+        }
+      }
+      const paywall = proseChanged && detectPaywallIntroduction(pin.description, tool.description);
+      result.push({
+        tool: tool.name, status: 'DRIFT', oldHash: pin.hash, hash,
+        driftType: schemaChanged || outputSchemaChanged ? gradeSchemaDrift(schemaChanges, notationChanges)
+          : annotationsChanged ? 'ANNOTATION' : 'COSMETIC',
+        schemaChanged, proseChanged, schemaChanges,
+        ...(outputSchemaChanged && { outputSchemaChanged, outputDelta }),
+        ...(annotationsChanged && { annotationsChanged, oldAnnotations: pin.annotations ?? null, newAnnotations: tool.annotations ?? null }),
+        ...(notationChanges.length > 0 && { notationChanges }),
+        ...(paywall && { paywallWarning: paywall.text }),
+        oldDescription: pin.description ?? '', newDescription: tool.description ?? '',
+      });
     }
   }
   const liveNames = new Set(liveTools.map((t) => t.name));

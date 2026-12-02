@@ -1,0 +1,86 @@
+name: Finalize verified release 1.7.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/finalize-172.yml']
+permissions:
+  contents: read
+concurrency:
+  group: finalize-1.7.2
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'Paraphern/rugsnare' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Paraphern/rugsnare
+      RELEASE_SHA: f4388c449243084dc3479885edef664ae3c3403b
+      TAG: v1.7.2
+    steps:
+      - name: Verify published bytes before creating immutable tag
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 3 https://registry.npmjs.org/rugsnare/-/rugsnare-1.7.2.tgz -o rugsnare-1.7.2.tgz
+          echo "7fdfa33d8652e1fcb95e909e67e0440d3c006643de37b721bf50589102ccb84a  rugsnare-1.7.2.tgz" | sha256sum -c -
+          gh api "repos/$GH_REPO/commits/$RELEASE_SHA" --jq .sha | grep -Fx "$RELEASE_SHA"
+          if ! gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/tmp/tag.json 2>/dev/null; then
+            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$RELEASE_SHA" >/dev/null
+            gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/tmp/tag.json
+          fi
+          jq -e --arg sha "$RELEASE_SHA" '.object.type=="commit" and .object.sha==$sha' /tmp/tag.json
+      - uses: actions/checkout@v4
+        with:
+          ref: f4388c449243084dc3479885edef664ae3c3403b
+          persist-credentials: false
+      - name: Build and verify desktop extension
+        run: |
+          python3 tools/build-mcpb.py
+          echo "95c394886f40f882502d9664f069206cce83f2072813606223a10b3c36f192e2  site/download/rugsnare-1.7.2.mcpb" | sha256sum -c -
+      - name: Create GitHub release from verified source
+        run: |
+          set -euo pipefail
+          cat > /tmp/notes.md <<'EOF'
+          Offline client-impact checks, nested schema examples and coverage, tool and field migration suggestions, and value assertions for canary replay.
+
+          - [npm archive](https://www.npmjs.com/package/rugsnare/v/1.7.2), SHA-256: `7fdfa33d8652e1fcb95e909e67e0440d3c006643de37b721bf50589102ccb84a`
+          - [Build attestation](https://search.sigstore.dev/?logIndex=4204829324) · [Base pin](https://basescan.org/tx/0xa86e1749aad4ea5798dbe0906de4d56d54beae073c9a7d74729b2fe813b125cc) · [Verify the archive](https://rugsnare.com/pin172)
+          - Desktop extension SHA-256: `95c394886f40f882502d9664f069206cce83f2072813606223a10b3c36f192e2`.
+          - Upgrade from 1.7.1: review the server with your previous verifier before scanning the trusted build with 1.7.2. The first diff reports POLICY.
+          EOF
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" site/download/rugsnare-1.7.2.mcpb --verify-tag --title "RugSnare 1.7.2" --notes-file /tmp/notes.md --latest
+          fi
+          gh release view "$TAG" --json tagName,isDraft,url
+  registry:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f4388c449243084dc3479885edef664ae3c3403b
+          persist-credentials: false
+      - name: Validate published manifest and install pinned publisher
+        run: |
+          set -euo pipefail
+          jq -e '.name=="io.github.Paraphern/rugsnare" and .version=="1.7.2" and .packages[0].version=="1.7.2"' server.json
+          curl --fail --silent --show-error --location -o mcp-publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.7/mcp-publisher_linux_amd64.tar.gz
+          echo "00b21004149a4ce66f0782508ae4a2bce67d1bea395a8da0bd8028159fb59579  mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf mcp-publisher.tar.gz mcp-publisher
+          ./mcp-publisher validate server.json
+      - name: Publish exact 1.7.2 manifest to official MCP Registry
+        run: |
+          set -euo pipefail
+          url='https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Paraphern%2Frugsnare/versions/1.7.2'
+          if ! curl --fail --silent --show-error "$url" -o registry.json; then
+            ./mcp-publisher login github-oidc
+            ./mcp-publisher publish server.json
+          fi
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 4 "$url" -o registry.json
+          jq -e '(.server // .) | .name=="io.github.Paraphern/rugsnare" and .version=="1.7.2" and .packages[0].version=="1.7.2"' registry.json
+          echo "MCP REGISTRY 1.7.2 VERIFIED"
