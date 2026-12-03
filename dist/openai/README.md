@@ -5,7 +5,7 @@ The plugin compares two complete MCP tools/list snapshots and optionally checks 
 For Codex, run:
 
 ```sh
-codex plugin marketplace add Paraphern/rugsnare --ref feat/openai-snapshot-plugin
+codex plugin marketplace add Paraphern/rugsnare --ref main
 codex plugin add rugsnare@rugsnare-tools
 ```
 
