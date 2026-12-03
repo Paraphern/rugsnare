@@ -1,0 +1,28 @@
+name: Reproduce external MCP contracts
+on:
+  workflow_dispatch:
+  push:
+    branches: [pilot/public-contract-checks]
+    paths:
+      - 'repro/external-contracts/**'
+      - '.github/workflows/external-contracts.yml'
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    name: ${{ matrix.case }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [amadeus, codemode, servicex, lightdash]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Compare pinned public sources with RugSnare
+        run: node repro/external-contracts/contracts.mjs "${{ matrix.case }}"
