@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "rugsnare",
+  "version": "0.1.0",
+  "description": "Compare two MCP tool catalogs and check example calls against their old and new schemas.",
+  "author": {"name": "RugSnare", "url": "https://rugsnare.com"},
+  "homepage": "https://rugsnare.com",
+  "repository": "https://github.com/Paraphern/rugsnare",
+  "license": "Apache-2.0",
+  "extensions": {"com.openai": {"interface": {
+    "displayName": "RugSnare",
+    "shortDescription": "Review MCP tool changes before an upgrade",
+    "defaultPrompt": ["Compare these two MCP tools/list snapshots and check whether my example calls still match."]
+  }}}
+}

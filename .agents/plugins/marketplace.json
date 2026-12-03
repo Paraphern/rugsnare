@@ -1,0 +1,9 @@
+{
+  "name": "rugsnare-tools",
+  "plugins": [{
+    "name": "rugsnare",
+    "source": {"source": "local", "path": "./plugins/openai-rugsnare"},
+    "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+    "category": "Developer Tools"
+  }]
+}
