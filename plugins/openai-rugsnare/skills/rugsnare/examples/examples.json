@@ -1,0 +1,16 @@
+[
+  {
+    "id": "boundary",
+    "tool": "list_rows",
+    "arguments": {
+      "limit": 100
+    }
+  },
+  {
+    "id": "control",
+    "tool": "list_rows",
+    "arguments": {
+      "limit": 50
+    }
+  }
+]
