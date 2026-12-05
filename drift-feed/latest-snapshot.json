@@ -2,7 +2,7 @@
   "server-filesystem": {
     "server": "server-filesystem",
     "package": "@modelcontextprotocol/server-filesystem",
-    "version": "2.4.1",
+    "version": "2.4.2",
     "tools": [
       {
         "name": "read_file",
@@ -42,7 +42,7 @@
       },
       {
         "name": "edit_file",
-        "hash": "8d9a02b4826d5cac70d42dd55777f7550aa4e483efbcaac2735897db2ea11b51",
+        "hash": "3af68344522895865faa4144c54a321881d8935843173a6459207ece62dd4e2a",
         "description": "Make line-based edits to a text file. Edits apply in order, each to the result of the ones before it, and each replaces the first match of its oldText with newText. oldText must match the file's text exactly, except that line endings (LF or CRLF) never matter and, when there is no exact match, a run of whole lines matches if each line is equal once leading and trailing whitespace is ignored (newText then takes the file's indentation). Whitespace inside a line must match. If any edit has no match, nothing is written and the error shows the closest lines of the file, numbered, to copy oldText from. Returns a git-style diff showing the changes made. Only works within allowed directories.",
         "advisory": false
       },
@@ -107,7 +107,7 @@
   "server-memory": {
     "server": "server-memory",
     "package": "@modelcontextprotocol/server-memory",
-    "version": "2.2.2",
+    "version": "2.2.3",
     "tools": [
       {
         "name": "create_entities",
@@ -117,8 +117,8 @@
       },
       {
         "name": "create_relations",
-        "hash": "d9798eabb67432f091c4198de597f2ed15bbc7d883f7e4d758c8b7c09e92ea67",
-        "description": "Create multiple new relations between entities in the knowledge graph. Relations should be in active voice",
+        "hash": "6dc4d6aea50833e3b5821d0185dacbab8e329e69364ef507536f7d3563923e1c",
+        "description": "Create multiple new relations between entities in the knowledge graph. Relations should be in active voice. A relation already in the graph, or that repeats an earlier relation in the same call, is skipped; the result lists the skipped relations in `skipped`.",
         "advisory": false
       },
       {
@@ -175,7 +175,7 @@
   "server-everything": {
     "server": "server-everything",
     "package": "@modelcontextprotocol/server-everything",
-    "version": "2.4.0",
+    "version": "2.4.1",
     "tools": [
       {
         "name": "echo",
@@ -330,7 +330,7 @@
   "server-sequential-thinking": {
     "server": "server-sequential-thinking",
     "package": "@modelcontextprotocol/server-sequential-thinking",
-    "version": "2.2.0",
+    "version": "2.2.1",
     "tools": [
       {
         "name": "sequentialthinking",
