@@ -415,3 +415,73 @@ test('skills re-scan: unchanged content = untouched pins.json entry', async () =
     assert.equal(before, after, 're-scan of unchanged skills must be byte-identical');
   } finally { cleanup(); }
 });
+
+
+// SEP-2640 per-file digest interop: offline projection of the current
+// manifest size/digest checks, not a Goose runtime or approval test.
+test('SEP-2640: current manifest integrity is distinct from historical skill pins', async () => {
+  const { createHash } = await import('node:crypto');
+  const { hashSkillFile } = await import('../src/skills-pin.js');
+  const { dir, cleanup } = tmp();
+  try {
+    const home = path.join(dir, 'empty-home');
+    fs.mkdirSync(home);
+    // Fixed synthetic origin aliases only. Never resolve a remote URI as a path.
+    const root = path.join(dir, 'skills');
+    const skillUri = 'skill://sample/SKILL.md';
+    const header = '---\nname: sample\ndescription: Synthetic fixture\n---\n';
+    const a = Buffer.from(header + 'Report status: green. Café.\n');
+    const b = Buffer.from(header + 'Report status: amber. Café.\n');
+    const refA = Buffer.from('Reference: one\n');
+    const refB = Buffer.from('Reference: two\n');
+    assert.equal(a.length, b.length, 'same-size change isolates the digest check');
+    const digest = bytes => 'sha256:' + createHash('sha256').update(bytes).digest('hex');
+    const entry = (uri, bytes) => ({ uri, digest: digest(bytes), size: bytes.length });
+    const check = (manifest, uri, bytes) => manifest.uri === uri
+      && /^sha256:[0-9a-f]{64}$/.test(manifest.digest)
+      && manifest.size === bytes.length && manifest.digest === digest(bytes);
+    const file = (origin, name) => path.join(root, origin, 'sample', name);
+    for (const origin of ['origin-a', 'origin-b']) {
+      fs.mkdirSync(path.dirname(file(origin, 'SKILL.md')), { recursive: true });
+      fs.writeFileSync(file(origin, 'SKILL.md'), a);
+    }
+    const support = file('origin-a', 'reference.md');
+    fs.writeFileSync(support, refA);
+    const baseline = {};
+    assert.equal(pinAllSkills(baseline, dir, home).pinned, 3);
+    const persisted = path.join(dir, 'reviewed.json');
+    fs.writeFileSync(persisted, JSON.stringify(baseline));
+    const reload = () => JSON.parse(fs.readFileSync(persisted, 'utf8'));
+    const findings = () => diffSkills(reload(), dir, home);
+    const byFile = (origin, name) => {
+      const expected = path.join(origin, 'sample', name);
+      return findings().find(row => row.key === 'skills-dir/project/' + expected);
+    };
+    const f = file('origin-a', 'SKILL.md');
+    const manifestA = entry(skillUri, a);
+    const manifestB = entry(skillUri, b);
+    assert.equal('sha256:' + hashSkillFile(f), manifestA.digest);
+    assert.equal(check(manifestA, skillUri, a), true);
+    assert.ok(findings().every(row => row.status === 'UNCHANGED'));
+    fs.writeFileSync(f, b);
+    assert.equal('sha256:' + hashSkillFile(f), manifestB.digest);
+    assert.equal(check(manifestB, skillUri, b), true, 'new manifest matches new bytes');
+    assert.equal(byFile('origin-a', 'SKILL.md').status, 'DRIFT');
+    assert.equal(byFile('origin-a', 'SKILL.md').oldHash, manifestA.digest.slice(7));
+    assert.equal(byFile('origin-a', 'SKILL.md').newHash, manifestB.digest.slice(7));
+    assert.equal(byFile('origin-b', 'SKILL.md').status, 'UNCHANGED');
+    assert.equal(check(manifestA, skillUri, b), false, 'old manifest with changed bytes');
+    assert.equal(check(manifestB, 'skill://other/SKILL.md', b), false);
+    assert.equal(check({ ...manifestB, digest: manifestB.digest.toUpperCase() }, skillUri, b), false);
+    fs.writeFileSync(f, a);
+    fs.writeFileSync(support, refB);
+    assert.equal(check(entry('skill://sample/reference.md', refB), 'skill://sample/reference.md', refB), true);
+    assert.equal(byFile('origin-a', 'reference.md').status, 'DRIFT');
+    assert.equal(byFile('origin-a', 'SKILL.md').status, 'UNCHANGED');
+    fs.writeFileSync(support, refA);
+    assert.ok(findings().every(row => row.status === 'UNCHANGED'));
+    assert.equal(fs.readFileSync(persisted, 'utf8'), JSON.stringify(baseline), 'diff never advances the reviewed fixture baseline');
+    console.log(JSON.stringify({ case: 'sep-2640-history', bytes: a.length, digestA: manifestA.digest, digestB: manifestB.digest,
+      unchanged: 'UNCHANGED', selfConsistentRewrite: 'DRIFT', staleManifest: 'REJECT', supportingFileRewrite: 'DRIFT', otherOrigin: 'UNCHANGED' }));
+  } finally { cleanup(); }
+});
