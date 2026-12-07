@@ -158,3 +158,5 @@
 {"ts":"2026-12-05T14:45:50.815Z","server":"server-memory","type":"DRIFT","tool":"create_relations","oldHash":"d9798eabb67432f0","newHash":"6dc4d6aea50833e3"}
 {"ts":"2026-12-05T14:45:53.744Z","server":"server-everything","type":"VERSION","detail":"2.4.0 → 2.4.1"}
 {"ts":"2026-12-05T14:45:55.519Z","server":"server-sequential-thinking","type":"VERSION","detail":"2.2.0 → 2.2.1"}
+{"ts":"2026-12-07T17:38:27.538Z","server":"context7-hosted","transport":"http","type":"DRIFT","tool":"resolve-library-id","oldHash":"0eb8beaf2eaa94d3","newHash":"c7147a626192c5ee"}
+{"ts":"2026-12-07T17:38:27.538Z","server":"context7-hosted","transport":"http","type":"DRIFT","tool":"query-docs","oldHash":"826f4583902e91c2","newHash":"2eeee2164fd8ca96"}
