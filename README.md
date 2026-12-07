@@ -99,6 +99,7 @@ A diff identifies a change in the contract exposed to the client. For example, a
 | How are tool definitions hashed and changes classified? | [Pin format and comparison rules](docs/PIN-SPEC.md) |
 | Can I quarantine a changed tool during a session or replay calls before an upgrade? | [CLI guide, proxy modes, canaries and signed receipts](product/README.md) |
 | How do the checks map to OWASP and Agent Threat Rules? | [OWASP mapping](docs/OWASP-ASI-MAPPING.md) · [ATR mapping](docs/ATR-MAPPING.md) |
+| What have upstream developers confirmed, and what remains unverified? | [External MCP findings — December 7, 2026](docs/external-findings-2026-12-07.md) |
 
 ## Verify the npm archive
 
