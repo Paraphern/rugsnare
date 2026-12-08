@@ -1,22 +1,20 @@
 # MCP Drift Watch - weekly report
 
-**Run:** 2026-12-01 · pinned baselines from `audits/watch-list.json` (advance a pin deliberately, via PR, when you accept a new contract). Method: pin -> install latest -> `rugsnare diff`.
+**Run:** 2026-12-08 · pinned baselines from `audits/watch-list.json` (advance a pin deliberately, via PR, when you accept a new contract). Method: pin -> install latest -> `rugsnare diff`.
 
-**Total findings since baselines: 334 (Chrome DevTools row corrected on 2026-12-02)**
+**Total findings since baselines: 302**
 
 | server | package | pinned -> latest | findings | status |
 |---|---|---|---|---|
-| chrome-devtools | chrome-devtools-mcp | 1.8.0 -> 1.14.0 | 33 | [archived snapshot recount](drift-watch/2026-11-29-diffs.json) |
+| chrome-devtools | chrome-devtools-mcp | 1.8.0 -> 1.15.0 | - | diff-failed |
 | azure-devops | @azure-devops/mcp | 2.5.0 -> 2.11.1 | 119 | ok |
 | currents | @currents/mcp | 2.3.3 -> 2.8.0 | 52 | ok |
-| hostinger | hostinger-api-mcp | 2.4.0 -> 6.6.0 | 77 | ok |
+| hostinger | hostinger-api-mcp | 2.4.0 -> 7.3.0 | 78 | ok |
 | notion | @notionhq/notion-mcp-server | 2.4.1 -> 2.6.1 | 1 | ok |
 | heroku | @heroku/mcp-server | 1.2.5 -> 1.2.15 | 33 | ok |
-| context7 | @upstash/context7-mcp | 4.0.4 -> 4.9.1 | 3 | ok |
-| sentry | @sentry/mcp-server | 0.42.0 -> 0.51.0 | 0 | clean |
+| context7 | @upstash/context7-mcp | 4.0.4 -> 4.9.7 | 3 | ok |
+| sentry | @sentry/mcp-server | 0.42.0 -> 4.7.0 | - | diff-failed |
 | launchdarkly | @launchdarkly/mcp-server | 0.7.0 -> 0.7.2 | 16 | ok |
-
-Chrome DevTools was rechecked offline using the saved [1.8.0](drift-watch/pins/chrome-devtools@1.8.0.json) and [1.14.0](drift-watch/pins/chrome-devtools@1.14.0.json) tool pins. The separate 1.12.0 → 1.14.0 comparison has eight changes. The precise failure in the original weekly collection is unconfirmed. Other rows retain their original results.
 
 Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-10.md). Tool: [rugsnare](https://www.npmjs.com/package/rugsnare).
 
@@ -61,6 +59,7 @@ Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-
   [NEW ] audit-hosting/SKILL.md (resource) 721bd0a5b0db0549
   [NEW ] audit-vps/SKILL.md (resource) e0a00f1412fb7982
   [NEW ] connect-domain/SKILL.md (resource) fb06ea81ec871578
+  [NEW ] hostinger-connect/SKILL.md (resource) 3d92f0ab61ca2556
   [NEW ] deploy-to-hosting/SKILL.md (resource) 5f0ed3a42707c09d
   [NEW ] deploy-to-vps/SKILL.md (resource) bc5c21a5ff1357cb
   [DRIFT] hostinger-headless/SKILL.md (resource) a58a5d028a799a8a -> a58a5d028a799a8a
@@ -68,7 +67,6 @@ Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-
   [NEW ] hostinger-headless/connect/SKILL.md (resource) e9083a01dbddfbb8
   [NEW ] hostinger-headless/connect/bootstrap.mjs (resource) b44166da80115afd
   [NEW ] hostinger-headless/connect/launch.mjs (resource) 9bf2122178fc711a
-  [NEW ] hostinger-headless/connect/launch.sh (resource) 4301d2ca698549b5
 ```
 
 ## notion - drift excerpt
@@ -97,8 +95,8 @@ Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-
 ## context7 - drift excerpt
 
 ```
-  [DRIFT] resolve-library-id (COSMETIC) ed9fc7c1ab0004f2 -> 0eb8beaf2eaa94d3
-  [DRIFT] query-docs (EXPANDED) 219df2124ef8c1a3 -> 826f4583902e91c2
+  [DRIFT] resolve-library-id (COSMETIC) ed9fc7c1ab0004f2 -> c7147a626192c5ee
+  [DRIFT] query-docs (EXPANDED) 219df2124ef8c1a3 -> 2eeee2164fd8ca96
   [NEW ] context7-mcp (resource) 38bc53925d6aa621
 ```
 
