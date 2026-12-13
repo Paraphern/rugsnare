@@ -1,0 +1,124 @@
+{
+  "mcp_registry": true,
+  "source": "current.json",
+  "server_count": 1,
+  "risk_score": 0,
+  "max_risk_score": 0,
+  "findings": [
+    {
+      "id": "MCP-PACKAGE-SHA256",
+      "target": "demo",
+      "message": "Package fileSha256 is unavailable",
+      "severity": "info",
+      "evidence": "unavailable",
+      "risk_score": 0
+    },
+    {
+      "id": "MCP-REPOSITORY",
+      "target": "io.github.example/demo",
+      "message": "Repository reference is unavailable",
+      "severity": "info",
+      "evidence": "unavailable",
+      "risk_score": 0
+    },
+    {
+      "id": "MCP-OFFICIAL-STATUS",
+      "target": "io.github.example/demo",
+      "message": "Official status is unavailable",
+      "severity": "info",
+      "evidence": "unavailable",
+      "risk_score": 0
+    }
+  ],
+  "snapshots": [
+    {
+      "source": "current.json",
+      "name": "io.github.example/demo",
+      "title": null,
+      "description": "Example balance tool",
+      "version": "1.0.0",
+      "website_url": null,
+      "repository": null,
+      "packages": [
+        {
+          "registry_type": "npm",
+          "identifier": "demo",
+          "version": "1.0.0",
+          "file_sha256": null,
+          "transport_type": "stdio",
+          "transport_url": null
+        }
+      ],
+      "remotes": [],
+      "status": null,
+      "published_at": null,
+      "updated_at": null,
+      "is_latest": null,
+      "record_hash": "cfdd77384d8e949a4a0260e801b19994c3790f34106df4c3abea9f2c418efc7e",
+      "scanned_at": "2026-12-13T10:34:59.812564+00:00"
+    }
+  ],
+  "servers": [
+    {
+      "snapshot": {
+        "source": "current.json",
+        "name": "io.github.example/demo",
+        "title": null,
+        "description": "Example balance tool",
+        "version": "1.0.0",
+        "website_url": null,
+        "repository": null,
+        "packages": [
+          {
+            "registry_type": "npm",
+            "identifier": "demo",
+            "version": "1.0.0",
+            "file_sha256": null,
+            "transport_type": "stdio",
+            "transport_url": null
+          }
+        ],
+        "remotes": [],
+        "status": null,
+        "published_at": null,
+        "updated_at": null,
+        "is_latest": null,
+        "record_hash": "cfdd77384d8e949a4a0260e801b19994c3790f34106df4c3abea9f2c418efc7e",
+        "scanned_at": "2026-12-13T10:34:59.812564+00:00"
+      },
+      "findings": [
+        {
+          "id": "MCP-PACKAGE-SHA256",
+          "target": "demo",
+          "message": "Package fileSha256 is unavailable",
+          "severity": "info",
+          "evidence": "unavailable",
+          "risk_score": 0
+        },
+        {
+          "id": "MCP-REPOSITORY",
+          "target": "io.github.example/demo",
+          "message": "Repository reference is unavailable",
+          "severity": "info",
+          "evidence": "unavailable",
+          "risk_score": 0
+        },
+        {
+          "id": "MCP-OFFICIAL-STATUS",
+          "target": "io.github.example/demo",
+          "message": "Official status is unavailable",
+          "severity": "info",
+          "evidence": "unavailable",
+          "risk_score": 0
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "added": [],
+    "removed": [],
+    "changed": [],
+    "unmodeled_changes": [],
+    "unchanged_count": 1
+  }
+}
