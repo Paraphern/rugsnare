@@ -1,0 +1,1 @@
+{"servers":[{"server":{"name":"io.github.example/demo","version":"1.0.0","description":"Example balance tool","packages":[{"registryType":"npm","identifier":"demo","version":"1.0.0","transport":{"type":"stdio"}}]}}]}
