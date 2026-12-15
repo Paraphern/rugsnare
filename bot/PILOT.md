@@ -2,7 +2,7 @@
 
 **Public installation with read-only checks.** [Install RugSnare](https://github.com/apps/rugsnare/installations/new) with Only select repositories. Selecting all repositories disables discovery. We enumerate selected repositories and read the default branch snapshot to check consent. Automatic checks require a top-level boolean `"reviewPullRequests": true` in that snapshot. Remove this flag to pause checks. Removing app access stops discovery.
 
-The hourly job checks up to 20 recently updated open PRs targeting the default branch, created since installation. Drafts, forks, archived repositories and modelcontextprotocol are excluded. The private operator log records counts and flagged repository IDs, PR numbers and commit IDs. No PR comments are posted by discovery.
+The hourly job checks up to 20 recently updated open PRs targeting the default branch, created since installation. Drafts, forks, archived repositories and modelcontextprotocol are excluded. The private operator log records counts and flagged repository IDs, PR numbers and commit IDs. Public installations receive no automatic comments. The [maintainer demo](https://github.com/Paraphern/rugsnare-review-example/pull/1#issuecomment-7733512798) is the only exception. It requires publishReviewComment on the default branch and updates one comment in place. Omit this flag when copying the sample.
 
 ## Get the result without contacting us
 
