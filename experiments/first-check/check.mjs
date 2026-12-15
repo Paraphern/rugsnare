@@ -1,4 +1,4 @@
-import {execFileSync} from 'node:child_process'
+import {find,snapshot} from './inventory.mjs'
 import {appendFileSync,readFileSync} from 'node:fs'
 import {generateExamples} from '../../product/src/impact.js'
 import {review} from './review.mjs'
@@ -9,13 +9,6 @@ function parse(bytes){
  if(!Array.isArray(x.tools)||x.tools.length>1000||x.nextCursor!=null)throw Error()
  return x
 }
-function snapshot(sha,path){
- if(!/^[a-f0-9]{40}$/.test(sha))throw Error()
- const git=(...args)=>execFileSync('git',args,{maxBuffer:limit,stdio:['ignore','pipe','pipe']})
- const ref=sha+':'+path
- if(Number(git('cat-file','-s',ref))>limit)throw Error()
- return parse(git('cat-file','blob',ref))
-}
 function run(){
  const args=process.argv.slice(2)
  let base,head
@@ -25,7 +18,7 @@ function run(){
    head.tools[0].inputSchema={type:'object',properties:{username:{type:'string'}},required:['username']}
  }else{
    if(args.length!==2)throw Error()
-   const path='.rugsnare/review.json'
+   const path=process.env.RS_SOURCE||find(args[0])
    base=snapshot(args[0],path)
    head=snapshot(args[1],path)
  }
@@ -53,6 +46,6 @@ function run(){
  return body.startsWith('### RugSnare · Breaking evidence')?1:unknown?2:0
 }
 try{process.exitCode=run()}catch{
- console.error('Snapshot check incomplete. Check commit IDs, fetch depth and both .rugsnare/review.json files (256 KiB maximum).')
+ console.error('Snapshot check incomplete. Check commit IDs, fetch depth and both inventory files (256 KiB maximum).')
  process.exitCode=2
 }
