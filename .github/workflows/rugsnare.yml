@@ -1,0 +1,19 @@
+name: RugSnare MCP compatibility
+on:
+  pull_request:
+    paths:
+      - 'bot/review.json'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: Paraphern/rugsnare/experiments/first-check@b8c7684c04c4808becd0e56e96fd2bd76b0d03a0
+        with:
+          source: 'bot/review.json'
