@@ -1,4 +1,4 @@
-> Experimental branch only. See [response checks](../experiments/response-contracts/README.md) for the opt-in saved response format. Use synthetic values only. Hosted installations still run the previous reviewer.
+> Response pilot. See [response checks](../experiments/response-contracts/README.md) for opt-in saved responses. Use only synthetic fixtures. Public report counts combine base examples and saved calls. The reviewer field identifies the running version.
 
 # RugSnare for pull requests
 

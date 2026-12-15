@@ -19,7 +19,7 @@ export function summary(repo, config, pr, result) {
 }
 export async function deliver(repo,pr,receipt){
   const path='/v1/'+repo.full_name+'/'+pr.number
-  const body=JSON.stringify(receipt)
+  const body=JSON.stringify({...receipt,reviewer:'response-pilot'})
   const signature=createHmac('sha256',process.env.REPORT_KEY).update(path+'\n'+body).digest('hex')
   const res=await fetch('https://rugsnare-results.rugsnare.workers.dev'+path,{
     method:'PUT',redirect:'error',signal:AbortSignal.timeout(10000),body,

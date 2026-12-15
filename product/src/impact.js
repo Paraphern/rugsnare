@@ -12,7 +12,7 @@ const dialects = new Set([
   'https://json-schema.org/draft/2020-12/schema',
   'http://json-schema.org/draft-07/schema#',
 ]);
-const keywords = new Set(['$schema', '$defs', '$ref', 'anyOf', 'type', 'properties', 'required', 'additionalProperties', 'items',
+const keywords = new Set(['pattern', 'propertyNames', '$schema', '$defs', '$ref', 'anyOf', 'type', 'properties', 'required', 'additionalProperties', 'items',
   'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'minLength', 'maxLength', 'minItems', 'maxItems',
   'if', 'then', 'else', 'enum', 'const', 'title', 'description', 'default', 'examples']);
 
@@ -24,6 +24,53 @@ const bounds = {
   minLength: (a, b) => a >= b, maxLength: (a, b) => a <= b,
   minItems: (a, b) => a >= b, maxItems: (a, b) => a <= b,
 };
+
+// Anchored ASCII tokens only. One variable-width range is resolved by length.
+// No evaluation of user-supplied regular expressions.
+function boundedPattern(pattern, value) {
+  if (typeof pattern !== 'string' || pattern.length > 512 ||
+      !pattern.startsWith('^') || !pattern.endsWith('$')) return null;
+  const tokens = [];
+  let fixed = 0, variable = false;
+  const atom = /([a-zA-Z0-9_-]|\[([a-zA-Z0-9_-]+)\])(?:\{(0|[1-9][0-9]{0,3})(?:,(0|[1-9][0-9]{0,3}))?\})?/y;
+  let index = 1;
+  while (index < pattern.length - 1) {
+    atom.lastIndex = index;
+    const match = atom.exec(pattern);
+    if (!match || tokens.length >= 128) return null;
+    index = atom.lastIndex;
+    const [,literal,group,lower,upper] = match;
+    const min = Number(lower ?? 1), max = Number(upper ?? min);
+    if (max < min || max > 4096 || (min !== max && variable)) return null;
+    if (min === max) fixed += min;
+    else variable = true;
+    const chars = new Set();
+    if (!group) chars.add(literal);
+    else for (let i=0; i<group.length; i++) {
+      const first = group[i];
+      if (group[i+1] === '-' && i+2 < group.length) {
+        const last = group[i+2];
+        if (first === '-' || last === '-' || first > last) return null;
+        for (let code=first.charCodeAt(0); code<=last.charCodeAt(0); code++)
+          chars.add(String.fromCharCode(code));
+        i += 2;
+      } else {
+        if (first === '-' && i !== 0 && i !== group.length-1) return null;
+        chars.add(first);
+      }
+    }
+    tokens.push({chars,min,max});
+  }
+  if (typeof value !== 'string') return true;
+  if (value.length > 8192) return null;
+  let pos = 0;
+  for (const {chars,min,max} of tokens) {
+    const count = min === max ? min : value.length - fixed;
+    if (count < min || count > max) return false;
+    for (let i=0; i<count; i++) if (!chars.has(value[pos++])) return false;
+  }
+  return pos === value.length;
+}
 
 function accepts(root, value) {
   // Bound recursive references and branch expansion per witness. No external resolution.
@@ -42,6 +89,9 @@ function evaluate(schema, value, visit, root) {
   if (!record(schema) || Object.keys(schema).some(key => !keywords.has(key))) return null;
   if (Object.hasOwn(schema, '$schema') && !dialects.has(schema.$schema)) return null;
   const checks = [];
+  if ('pattern' in schema) checks.push(boundedPattern(schema.pattern,value));
+  if ('propertyNames' in schema && typeof schema.propertyNames !== 'boolean' &&
+      !record(schema.propertyNames)) return null;
   if (Object.hasOwn(schema, '$defs') && !record(schema.$defs)) return null;
   if (Object.hasOwn(schema, '$ref')) {
     // Draft 7 ignores siblings. Only support the 2020-12 local definition form.
@@ -99,6 +149,7 @@ function evaluate(schema, value, visit, root) {
     const props = schema.properties === undefined ? {} : schema.properties;
     if (!record(props)) return null;
     for (const [key, item] of Object.entries(value)) {
+      if ('propertyNames' in schema) checks.push(visit(schema.propertyNames,key));
       if (Object.hasOwn(props, key)) checks.push(visit(props[key], item));
       else if ('additionalProperties' in schema) checks.push(visit(schema.additionalProperties, item));
     }

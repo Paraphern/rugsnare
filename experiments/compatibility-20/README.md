@@ -2,6 +2,8 @@
 
 RugSnare response monitor pilot [8f9fe2b](https://github.com/Paraphern/rugsnare/tree/8f9fe2bf2153270ff748dacee59f128cb3e5554c). [Machine-readable results](results.json) · [40 source snapshots](../../audits/drift-watch/pins) · [Selected pairs](pairs.json)
 
+[Follow-up: all 23 unknowns revisited](UPDATE.md). The numbers below are the original baseline. Reproduce this baseline at commit 5474327a96a590e25b6edb06edba66b6fac12b49.
+
 ## Archived input compatibility
 
 20 distinct third-party server packages, two selected historical snapshots each. A convenience sample of available inventories. Versions are explicit comparison endpoints, not necessarily consecutive, chronological or current. Inventory differences can reflect configuration or discovery context. The archived records lack output schemas. No archived package code was executed for this comparison.

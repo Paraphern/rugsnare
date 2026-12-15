@@ -18,12 +18,12 @@ export default {
     const k=await crypto.subtle.importKey('raw',encoder.encode(env.REPORT_KEY),{name:'HMAC',hash:'SHA-256'},false,['verify'])
     const bytes=Uint8Array.from(sig.match(/../g),x=>parseInt(x,16))
     if(!await crypto.subtle.verify('HMAC',k,bytes,encoder.encode(path+'\n'+data)))return reply(401)
-    const {head,base,status,at,broken,examples}=JSON.parse(data)
+    const {head,base,status,at,broken,examples,reviewer}=JSON.parse(data)
     if(![head,base].every(x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x))||
       !Number.isSafeInteger(at)||Math.abs(Date.now()-at)>300000||
       !['breaking','changed','unchanged','inconclusive'].includes(status)||
       ![examples,broken].every(x=>x===null||Number.isInteger(x)&&x>=0&&x<=500))return reply(400)
-    const value=JSON.stringify({reviewer:'RugSnare response pilot',scope:'offline snapshots only',repository:m[1]+'/'+m[2],pull_request:Number(m[3]),head,base,status,examples,broken,checked_at:new Date(at).toISOString()},null,2)
+    const value=JSON.stringify({reviewer:reviewer==='response-pilot'?'RugSnare response pilot':'RugSnare 1.7.2',scope:'offline snapshots only',repository:m[1]+'/'+m[2],pull_request:Number(m[3]),head,base,status,examples,broken,checked_at:new Date(at).toISOString()},null,2)
     await env.REPORTS.put(key,value,{expirationTtl:86400})
     return reply(204)
   }

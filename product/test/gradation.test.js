@@ -925,3 +925,18 @@ test('separate missing data from errors and preserve falsy payloads', () => {
   assert.throws(()=>checkCaptured({tools:[]},Array(2).fill({tool:'x',id:'same'})));
   assert.equal(JSON.stringify(observed({type:'integer'},{structuredContent:'sensitive'})).includes('sensitive'),false);
 });
+test('bounded anchored patterns, UUIDs, propertyNames and unsupported expressions',()=>{
+  const uuid={pattern:'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'};
+  const valid='12345678-abcd-4567-8abc-0123456789ab';
+  assert.equal(verdict(uuid,valid),'accepted');
+  for(const s of [valid+'\n',valid.toUpperCase(),valid.replace('-4','-1'),'',valid.slice(1)])
+    assert.equal(verdict(uuid,s),'rejected');
+  const named={propertyNames:{pattern:'^[a-zA-Z0-9-]{1,255}$'}};
+  for(const obj of [{},{'A-1':2},{['x'.repeat(255)]:true}]) assert.equal(verdict(named,obj),'accepted');
+  for(const key of ['','_','x'.repeat(256),'é']) assert.equal(verdict(named,{[key]:0}),'rejected');
+  for(const pattern of ['.*','^(a+)+$','^[a-z]{2,1}$','^[z-a]$','^a{1,2}b{1,2}$','^a{9999}$'])
+    assert.equal(verdict({pattern},'ab'),'unknown');
+  assert.equal(verdict({pattern:'^a$'},42),'accepted');
+  assert.equal(verdict({propertyNames:false},{}),'accepted');
+  assert.equal(verdict({propertyNames:false},{key:0}),'rejected');
+});
