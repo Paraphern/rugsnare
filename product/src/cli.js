@@ -35,6 +35,7 @@ const HELP = `rugsnare - 218 silent contract changes found in the npm MCP top; p
 repo: https://github.com/Paraphern/rugsnare (stars welcome)
 
 Usage:
+  rugsnare check-results <tools.json> <calls.json>   check captured structuredContent offline (JSON)
   rugsnare impact generate <reviewed.tools.json>         generate offline input examples (JSON)
   rugsnare impact generate-responses <candidate.tools.json>   generate offline response examples (JSON)
   rugsnare impact coverage <snapshot.json> <examples.json>   report sampled schema paths and gaps
@@ -1925,6 +1926,7 @@ async function main() {
   const flags = parseArgs(rest);
   flags.expectations = expectations;
   switch (cmd) {
+    case 'check-results': return (await import('./impact.js')).runCheckResults(flags._);
     case 'impact': {
       const { runImpact } = await import('./impact.js');
       return runImpact(flags._);
