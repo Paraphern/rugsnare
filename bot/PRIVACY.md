@@ -15,3 +15,7 @@ GitHub hosts the application integration, repository data, Actions runners and l
 The review worker does not maintain a separate snapshot database. Runner logs may include identifiers and errors and persist under the operator repository's GitHub Actions retention settings. Repository files, Git history, comments and voluntarily submitted reports remain on GitHub until removed under the applicable repository and GitHub policies. Public reports are public. Use the contact address above for sensitive matters.
 
 Remove the reviewPullRequests flag to pause comparisons. Remove the repository from the installation or uninstall to stop new access. Uninstallation does not erase existing GitHub records. Repository owners control their own copies. Contact the operator about removal of operator-controlled records. This notice covers the hosted GitHub App, not independent local CLI use.
+
+## Marketplace events
+
+When connected, the separate Marketplace webhook uses Cloudflare Workers to process GitHub plan events, including account and plan data in the request. The handler verifies signed payloads in memory, logs only the event category or ping, and does not store raw payloads or use them to change repository permissions. Cloudflare processes network metadata and retains operational records under its service settings. This endpoint receives no tool snapshots from the reviewer.
