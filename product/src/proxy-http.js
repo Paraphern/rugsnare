@@ -1,3 +1,4 @@
+import {responseMonitor} from './response-monitor.js';
 import http from 'node:http';
 import https from 'node:https';
 import crypto from 'node:crypto';
@@ -49,6 +50,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   // Canary capture (opt-in): HTTP is one request per POST, so correlation is
   // trivial - no pending-id map like the stdio proxy needs.
   const canary = canaryEnabled(config);
+  const contracts = responseMonitor(config, name, cwd);
 
   // Undeclared tool detection (same as stdio proxy): tools called but never
   // listed in tools/list = progressive-discovery surface outside user approval.
@@ -330,6 +332,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
         }
 
         const t0 = canary && msg.method === 'tools/call' ? Date.now() : 0;
+        const ticket = contracts?.begin(msg);
         const response = await forward(msg);
 
         // Vault redaction BEFORE canary capture and result inspection - and
@@ -351,6 +354,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
             }
           }
         }
+        contracts?.finish(ticket, response);
         const tools = response?.result?.tools;
 
         // Populate declared surface from tools/list responses (same as stdio proxy)

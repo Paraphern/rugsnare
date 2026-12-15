@@ -1,3 +1,4 @@
+import {responseMonitor} from './response-monitor.js';
 import readline from 'node:readline';
 import crypto from 'node:crypto';
 import {toolHash, schemaHash as computeSchemaHash, outputHash as computeOutputHash, short, canonicalJson} from './hash.js';
@@ -33,6 +34,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   // Canary capture (opt-in, see src/canary.js): id-correlated request/response
   // pairs + serverInfo sniffed from the initialize handshake.
   const canary = canaryEnabled(config);
+  const contracts = responseMonitor(config, name, cwd);
   const pendingCalls = canary ? new Map() : null; // id -> { tool, args, t0 }
   let serverInfoSeen = false;
 
@@ -286,6 +288,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         }
       }
       const out = lineToSend ?? line;
+      contracts?.send(msg);
       try {
         streams.server.stdin.write(out + '\n');
       } catch (writeErr) {
@@ -331,6 +334,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       }
     }
 
+    contracts?.receive(msg);
     const tools = msg?.result?.tools;
 
     // Populate the declared surface: every tools/list response tells us which

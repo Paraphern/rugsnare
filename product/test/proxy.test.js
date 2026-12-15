@@ -386,3 +386,26 @@ test('loop detector: same tool with different arguments is not a loop', () => {
     cleanup();
   }
 });
+
+test('response monitor binds out-of-order replies to call-time schema, no payload logging', () => {
+  const {dir,cleanup}=tmpCwd();
+  try {
+    const streams=makeStreams(),out=[];
+    createProxy({name:'test',cwd:dir,streams,config:{checkResults:true},writeErr:()=>{},writeOut:s=>out.push(JSON.parse(s))});
+    const send=(id,method)=>streams.clientIn.write(JSON.stringify({jsonrpc:'2.0',id,method,params:{name:TOOL_V1.name}})+'\n');
+    const reply=(id,result)=>streams.server.stdout.write(JSON.stringify({jsonrpc:'2.0',id,result})+'\n');
+    const list=(id,type)=>{send(id,'tools/list'); reply(id,{tools:[{...TOOL_V1,outputSchema:{type}}]});};
+    list(1,'integer');
+    send(2,'tools/call');
+    list(3,'string');
+    send('2','tools/call');
+    reply('2',{content:[],structuredContent:'ok'});
+    reply(2,{content:[],structuredContent:'sensitive-sample'});
+    send(4,'tools/call');
+    reply(4,{content:[],isError:true});
+    const events=readEvents(dir).filter(e=>e.kind==='response-contract');
+    assert.deepEqual(events.map(e=>e.reason),['schema-mismatch']);
+    assert.ok(!JSON.stringify(events).includes('sensitive-sample'));
+    assert.equal(out.find(m=>m.id===2).result.structuredContent,'sensitive-sample');
+  } finally {cleanup();}
+});

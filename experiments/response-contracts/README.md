@@ -31,3 +31,20 @@ Exit 0 means every sample matched. Exit 1 means a successful call lacked require
     PATH="$tmp:$PATH" python experiments/response-contracts/aws.py
 
 Expected agreement with Draft202012Validator on 8/8 cases (5 accepted and 3 rejected). This tests the `current` field of `impact` with identical snapshots, not version drift.
+
+## Proxy and bot integration pilot
+
+The branch CLI accepts `node product/src/cli.js config set checkResults true` in the proxy working directory. Restart the proxy and request a complete single-page tools/list. To disable, set the same key to false and restart. Default is off. Both transports check successful synchronous tool results after vault redaction. An output mismatch produces a local response-contract event in .rugsnare/events.jsonl with a reason, tool, server, timestamp and verdict. It never blocks or rewrites a reply. This new event contains no arguments or payload. Other existing logging and canary settings are independent.
+
+Checks are relative to the advertised schema at request time, not proof of approved provenance. Use one upstream session per proxy. Only complete single-page inventories up to 1000 tools are eligible. Unknown tools, absent schemas, tool errors and calls before discovery are skipped. A new list request invalidates the catalog while refreshing. Stdio retains up to 256 outstanding tickets, requires unique IDs and invalidates on list_changed. HTTP uses the individual POST. A missing warning is not an approval. Unsupported constraints may yield unknown. No streaming, batch or asynchronous task correlation is claimed.
+
+In the experimental reviewer, set checkResponses to true in the trusted base .rugsnare/review.json. Add a calls array in both snapshots using the check-results format. Use synthetic data exclusively. Never commit production captures. Match by ID and tool. The total base examples and calls must fit within 500 entries and the reviewer file size limit. Only a previously valid response that fails against the candidate listing counts as newly rejected. Missing evidence, a renamed case or an invalid baseline is inconclusive. The bot reviews saved fixtures only. It cannot verify that PR code produced them. Receipt counts aggregate examples and calls. This checkout includes the pilot worker and reviewer together. The hosted app is separately pinned and has not been upgraded by this branch.
+
+From the FastMCP capture directory run:
+
+    node "$root/experiments/response-contracts/review.mjs"
+
+The control uses the working envelope as base, then reintroduces the original outputs as a synthetic regression. Expect breaking 6/7 then unchanged 0/7. This creates no GitHub comment. To run focused tests from the checkout root:
+
+    node --test product/test/{gradation,proxy,proxy-http,config}.test.js
+    (cd bot && npm ci --ignore-scripts && npm test)

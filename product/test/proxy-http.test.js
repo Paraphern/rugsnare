@@ -348,3 +348,23 @@ function readEventsSafe(cwd) {
     return [];
   }
 }
+
+test('HTTP missing structured output stays advisory, opt-in only', async () => {
+  const {readEvents}=await import('../src/events.js');
+  const remote=await mockRemoteServer();
+  remote.state.tools=[{...TOOL_V1,outputSchema:{type:'object'}}];
+  try {
+    for(const enabled of [false,true]){
+      const cwd=freshCwd();
+      const p=createHttpProxy({name:'test',targetUrl:'http://127.0.0.1:'+remote.port,cwd,config:{checkResults:enabled}});
+      const port=await listen(p);
+      try {
+        await rpc(port,'tools/list');
+        const res=await rpc(port,'tools/call',{name:'search'});
+        assert.equal(res.body.result.content[0].text,'ok');
+        assert.deepEqual(readEvents(cwd).filter(e=>e.kind==='response-contract').map(e=>e.reason),
+          enabled?['missing-structured-content']:[]);
+      } finally {await close(p.server);}
+    }
+  } finally {await close(remote.server);}
+});

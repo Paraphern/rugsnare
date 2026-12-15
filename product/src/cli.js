@@ -79,7 +79,7 @@ Usage:
   rugsnare events [count]            event log size (append-only; local)
   rugsnare events trim --keep-last <n>   shrink the log (receipts stay intact)
   rugsnare config [list] | get <k> | set <k> <v>   validated edits to .rugsnare/config.json
-                                                (mode, failMode, alertWebhook, logCallArgs, canaryRecord, loopThreshold, resultThreshold)
+                                                (mode, failMode, alertWebhook, logCallArgs, canaryRecord, checkResults, loopThreshold, resultThreshold)
   rugsnare mcp                        run rugsnare itself as a read-only MCP server (drift_feed_status, pins_report)
   rugsnare hook install               git pre-commit hook: block commits when contracts have drifted
   rugsnare run --name <server> [--mode observe|enforce] [--fail-closed] -- <command> [args...]
@@ -1656,7 +1656,7 @@ async function cmdConfig(flags) {
   const [sub, key, ...rest] = flags._;
   const config = loadConfig();
   const ENUMS = { mode: ['observe', 'enforce'], failMode: ['open', 'closed'] };
-  const BOOLEANS = ['logCallArgs', 'canaryRecord'];
+  const BOOLEANS = ['logCallArgs', 'canaryRecord', 'checkResults'];
   const INTS = ['loopThreshold', 'resultThreshold'];
   const URLS = ['alertWebhook'];
   const KEYS = [...Object.keys(ENUMS), ...BOOLEANS, ...INTS, ...URLS];
