@@ -11,7 +11,7 @@ export function summary(repo, config, pr, result) {
   const head=pr.head.sha,base=pr.base.sha
   if(![head,base].every(x=>/^[a-f0-9]{40}$/.test(x)))return null
   const match=result.match(/^(\d+) base examples · (\d+) breaking · (\d+) inconclusive\./m)
-  const calls=result.match(/^(\d+) saved responses · (\d+) newly rejected · (\d+) unresolved\./m)
+  const calls=result.match(/^(\d+) saved responses? · (\d+) newly rejected · (\d+) unresolved\./m)
   const status=result==='quiet'||result.includes('### RugSnare · No tracked changes')?'unchanged':result.includes('### RugSnare · Breaking evidence')?'breaking':
     !match||Number(match[3])>0||Number(calls?.[3])>0?'inconclusive':'changed'
   return {head,base,status,examples:match?Number(match[1])+Number(calls?.[1]??0):result==='quiet'?(config.examples??[]).length:null,

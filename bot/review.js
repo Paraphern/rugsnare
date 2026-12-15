@@ -24,6 +24,7 @@ export function review(base, head) {
   const breaks = results.filter(x => x.status === 'breaking')
   const unknown = results.filter(x => x.status === 'unknown')
   // The trusted base selects the cases. Only compare synthetic saved responses.
+  const affectedResponses=new Set()
   let checked=0, failed=0, unresolved=0
   if (base.checkResponses===true) {
     if (!Array.isArray(base.calls) || !base.calls.length || base.calls.length+examples.length>500)
@@ -36,7 +37,7 @@ export function review(base, head) {
       const candidate=current.get(prior.id)
       checked++
       if(prior.status!=='accepted'||!candidate||candidate.tool!==prior.tool||candidate.status==='unknown') unresolved++
-      else if(candidate.status==='rejected') failed++
+      else if(candidate.status==='rejected') { failed++; affectedResponses.add(prior.tool) }
     }
   }
   const rows = []
@@ -49,6 +50,7 @@ export function review(base, head) {
     else for (const [label,hash] of [['input',schemaHash],['output',outputHash],['description',proseHash]]) {
       if (hash(a) !== hash(b)) changes.push(label)
     }
+    if(affectedResponses.has(name)) changes.push("saved response rejected")
     const failures = breaks.filter(x => x.tool === name)
     for (const f of failures.slice(0,3))
       changes.push(f.kind === 'input' ? 'previous request rejected or absent' : 'newly allowed response outside old schema')
@@ -59,7 +61,7 @@ export function review(base, head) {
   return ['### RugSnare · '+status,
     old.size+' → '+next.size+' tools. '+rows.length+' affected. '+removed+' removed.',
     examples.length+' base examples · '+breaks.length+' breaking · '+unknown.length+' inconclusive.',
-    checked ? checked+' saved responses · '+failed+' newly rejected · '+unresolved+' unresolved.' : '',
+    checked ? checked+(checked===1?' saved response · ':' saved responses · ')+failed+' newly rejected · '+unresolved+' unresolved.' : '',
     failed ? 'Check candidate structuredContent against the listed output schema.' : '',
     ...rows.slice(0,30), ...(rows.length>30 ? ['… '+(rows.length-30)+' more'] : []),
     breaks.length || removed ? 'Restore the previous contract or document and test the client migration.' :

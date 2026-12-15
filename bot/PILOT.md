@@ -4,7 +4,7 @@
 
 **Public installation with read-only checks.** [Install RugSnare](https://github.com/apps/rugsnare/installations/new) with Only select repositories. Selecting all repositories disables discovery. We enumerate selected repositories and read the default branch snapshot to check consent. Automatic checks require a top-level boolean `"reviewPullRequests": true` in that snapshot. Remove this flag to pause checks. Removing app access stops discovery.
 
-The hourly job checks up to 20 recently updated open PRs targeting the default branch, created since installation. Drafts, forks, archived repositories and modelcontextprotocol are excluded. The private operator log records counts and flagged repository IDs, PR numbers and commit IDs. Public installations receive no automatic comments. The [maintainer demo](https://github.com/Paraphern/rugsnare-review-example/pull/1#issuecomment-7733512798) is the only exception. It requires publishReviewComment on the default branch and updates one comment in place. Omit this flag when copying the sample.
+The hourly job checks up to 20 recently updated open PRs targeting the default branch, created since installation. Drafts, forks, archived repositories and modelcontextprotocol are excluded. The private operator log records counts and flagged repository IDs, PR numbers and commit IDs. Public installations receive no automatic comments. The [maintainer demo](https://github.com/Paraphern/rugsnare-review-example/pull/1#issuecomment-7733512798) is the only exception. It requires publishReviewComment on the default branch and updates one comment in place. Omit both publishReviewComment and commentPilot when copying the sample.
 
 ## Get the result without contacting us
 
@@ -12,6 +12,21 @@ The hourly job checks up to 20 recently updated open PRs targeting the default b
 2. After installation, open a non-draft PR from the same repo. Rename the input field name to username in properties and required only. Leave the saved example unchanged.
 3. After the hourly run, open `https://rugsnare-results.rugsnare.workers.dev/v1/OWNER/REPOSITORY/PR_NUMBER`. Replace the three placeholders. Match both commit IDs. Expect breaking and one broken example. Restore the original input while leaving a whitespace-only diff. Expect unchanged and zero broken examples after refresh. A 404 is not a pass.
 4. Results are public and expire 24 hours after the last refresh. Do not include production data. Private repositories never publish summaries. Use the offline comparison below instead.
+
+## Preview before installation
+
+Run with Node 22 or 24 in a disposable checkout. No GitHub token is needed. The first command inside bot installs the pinned dependency. The preview runs offline.
+
+    git clone --depth 1 --branch pilot/comment-consent https://github.com/Paraphern/rugsnare.git
+    cd rugsnare/bot
+    npm ci --ignore-scripts --no-audit
+    node preview.mjs
+
+The built-in demo shows one rejected response and the clean recovery. For your own files use `node preview.mjs base.json candidate.json`. Exit codes are 0 for no tracked change, 1 for breaking evidence, 2 for incomplete evidence or invalid input, 3 for changes requiring review. The demo exits 0 after printing both examples.
+
+## Request one comment pilot
+
+First get a public JSON result. To signal interest, set `publishReviewComment` to true and add `"commentPilot":{"repository":"OWNER/REPOSITORY","pullRequest":123}` on the default branch with your exact public repository and PR number. Copying another repository's configuration does not opt you in. External signals are counted for preview only. [Send feedback or request a reviewed pilot](https://github.com/Paraphern/rugsnare/issues/new?title=Independent%20review%20pilot%20%E2%80%94%20compatibility%20results&body=Public%20PR%20URL%20(optional)%3A%0AMode%3A%20offline%20preview%20%2F%20installed%20JSON%20%2F%20request%20a%20comment%20pilot%0AExpected%20vs%20observed%20before%20and%20after%20restoring%20the%20sample%3A%0AUnchanged%20control%3A%0AFor%20a%20comment%20pilot%20only%3A%20confirm%20you%20maintain%20the%20selected%20repository%2C%20identify%20one%20public%20PR%20and%20link%20its%20AI%20contribution%20policy.%0ADo%20not%20paste%20arguments%2C%20responses%2C%20private%20URLs%20or%20credentials.). Check existing issues first. The operator checks owner consent and contribution rules separately. No scheduled third-party comments are enabled. Remove the flag to withdraw. The demo checks consent again immediately before writing.
 
 ## Try it before granting access
 

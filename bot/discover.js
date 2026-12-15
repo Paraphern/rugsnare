@@ -1,3 +1,4 @@
+import {consent,freshConsent} from './consent.js'
 import {summary,deliver} from './summary.js'
 import {sign} from 'node:crypto'
 import {readFileSync} from 'node:fs'
@@ -17,7 +18,7 @@ async function run() {
     if (!res.ok) throw Error('GitHub HTTP '+res.status)
     return res.json()
   }
-  const stats={selected:0,configured:0,delivered:0,checked:0,flagged:0,errors:0}
+  const stats={selected:0,configured:0,delivered:0,checked:0,previews:0,flagged:0,errors:0}
   const scan=async(i,r)=>{
     if(r.archived||r.disabled||r.fork||!Number.isSafeInteger(r.id)||
       !/^[\w-]+\/[\w.-]+$/.test(r.full_name)||r.full_name.includes('..')||
@@ -45,22 +46,17 @@ async function run() {
           if(receipt&&receipt.base===pr.base.sha&&receipt.head===pr.head.sha){
             await deliver(current,live,receipt)
             stats.delivered++
-            // Authorize only the designated public demonstration PR.
-            if(current.full_name==='Paraphern/rugsnare-review-example' && live.number===1 &&
-               config.publishReviewComment===true && live.head.ref==='example/rename' &&
-               !live.locked && !live.user?.type?.includes('Bot')){
-              const {token:writer}=await request(jwt,'/app/installations/'+i.id+'/access_tokens','POST',{
-                repository_ids:[r.id],permissions:{pull_requests:'write'}})
+            const choice=consent(current,live,config)
+            if(choice==='preview') stats.previews++
+            if(choice==='demo'){
               const scoped=async(path,method,payload)=>{
                 if(!method)return api(path)
                 if(!(method==='POST' && path==='/issues/1/comments' ||
                      method==='PATCH' && /^\/issues\/comments\/\d+$/.test(path)))throw Error('Unexpected route')
-                const fresh=await api('')
-                const check=await api('/pulls/1')
-                if(fresh.id!==r.id||fresh.private!==false||fresh.visibility!=='public'||
-                   fresh.full_name!==r.full_name||fresh.default_branch!==live.base.ref||
-                   check.base.sha!==live.base.sha||check.head.sha!==live.head.sha||
-                   check.head.repo?.id!==r.id||check.locked||check.draft||check.state!=='open')throw Error('Stale PR')
+                if(!await freshConsent(api,current,live,file.sha))throw Error('Consent changed')
+                const {token:writer}=await request(jwt,'/app/installations/'+i.id+'/access_tokens','POST',{
+                  repository_ids:[r.id],permissions:{pull_requests:'write'}})
+                if(!await freshConsent(api,current,live,file.sha))throw Error('Consent changed')
                 return request(writer,'/repos/'+r.full_name+path,method,payload)
               }
               console.log('Example review',await inspect(scoped,live,APP_SLUG+'[bot]',true))
