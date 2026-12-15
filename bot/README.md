@@ -1,6 +1,6 @@
 # RugSnare PR reviewer
 
-Experimental single-repository GitHub App worker. Reports MCP snapshot changes in a PR conversation. No model, public endpoint or webhook required. [Pilot onboarding](PILOT.md) covers the hosted trial and offline evaluation. Public installation is not enabled.
+Experimental single-repository GitHub App worker. Reports MCP snapshot changes in a PR conversation. No model, public endpoint or webhook required. [Pilot onboarding](PILOT.md) covers the hosted trial and offline evaluation. Public installation is open for read-only discovery. Automatic comments are limited to our sandbox.
 
 ## Try locally
 
