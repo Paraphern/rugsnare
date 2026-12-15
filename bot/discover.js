@@ -34,7 +34,7 @@ async function run() {
     for(const pr of prs){
       if(pr.draft||pr.base.ref!==r.default_branch||pr.head.repo?.id!==r.id||
         !(Date.parse(pr.created_at)>=Date.parse(i.created_at)))continue
-      const result=await inspect(api,pr,APP_SLUG+'[bot]',false)
+      const result=await inspect(path=>path.startsWith('/issues/')?[]:api(path),pr,APP_SLUG+'[bot]',false)
       stats.checked++
       if(result.startsWith('<!--')&&!result.includes('### RugSnare · No tracked changes')){
         stats.flagged++
