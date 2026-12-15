@@ -1,12 +1,28 @@
 {
-  "tools": [{
-    "name": "greet",
-    "description": "Return a greeting",
-    "inputSchema": {
-      "type": "object",
-      "properties": {"name": {"type": "string"}},
-      "required": ["name"]
+  "tools": [
+    {
+      "name": "greet",
+      "description": "Return a greeting",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ]
+      }
     }
-  }],
-  "examples": [{"id":"one","tool":"greet","arguments":{"name":"Ada"}}]
+  ],
+  "examples": [
+    {
+      "id": "one",
+      "tool": "greet",
+      "arguments": {
+        "name": "Ada"
+      }
+    }
+  ]
 }
