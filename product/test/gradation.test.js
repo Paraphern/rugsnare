@@ -887,3 +887,41 @@ test('field moves retain direction, ambiguity, escaped pointers and route bounda
   next.tools[0]._meta={'app.1mcp/route':{kind:'tools',server:'other',upstreamIdentity:'lookup'}};
   assert.deepEqual(migrations(old,next).changedFields,[]);
 });
+
+
+import {checkResults as checkCaptured} from '../src/impact.js';
+const observed = (outputSchema, result) => checkCaptured({tools:[{name:'read',outputSchema}]},
+  [{id:'case',tool:'read',result:{content:[],...result}}])[0];
+const verdict = (schema, structuredContent) => observed(schema,{structuredContent}).status;
+
+test('local definitions, nullable counts and mixed pages without coercion', () => {
+  const page = {type:'array',items:{$ref:'#/$defs/row'},$defs:{
+    row:{type:'object',properties:{count:{anyOf:[{type:'integer'},{type:'null'}]}}}}};
+  for (const data of [[],[{}],[{count:null}],[{count:0}],[{count:4}]])
+    assert.equal(verdict(page,data),'accepted');
+  for (const data of [[{count:'4'}],[{count:4.5}],[{count:0},{count:'4'}]])
+    assert.equal(verdict(page,data),'rejected');
+});
+test('unknowns, limits and local reference siblings', () => {
+  const ref = {$ref:'#/$defs/n',$defs:{n:{type:'integer'}},minimum:2};
+  assert.equal(verdict(ref,1),'rejected');
+  assert.equal(verdict(ref,2),'accepted');
+  const opaque = {format:'date'};
+  for (const s of [{$ref:'https://example.invalid/s'},{$ref:'#/$defs/toString',$defs:{}},
+    {...ref,$schema:'http://json-schema.org/draft-07/schema#'}, {anyOf:[]},
+    {anyOf:[null,true]}, {anyOf:[false,opaque]}, {$ref:'#/$defs/a',$defs:{a:{$ref:'#/$defs/a'}}},
+    {anyOf:Array(10010).fill(false)}]) assert.equal(verdict(s,1),'unknown');
+  assert.equal(verdict({anyOf:[opaque,true]},1),'accepted');
+  assert.equal(verdict({anyOf:[false,false]},1),'rejected');
+});
+test('separate missing data from errors and preserve falsy payloads', () => {
+  for (const x of [0,false,'',null]) assert.equal(verdict({const:x},x),'accepted');
+  assert.equal(observed({},{}).reason,'missing-structured-content');
+  assert.equal(observed({},{isError:true}).status,'unknown');
+  assert.equal(observed({},{content:null}).status,'unknown');
+  assert.equal(observed(undefined,{}).status,'unknown');
+  assert.throws(()=>checkCaptured({tools:[]},[]));
+  assert.throws(()=>checkCaptured({tools:[],nextCursor:'more'},[{tool:'x',id:'1'}]));
+  assert.throws(()=>checkCaptured({tools:[]},Array(2).fill({tool:'x',id:'same'})));
+  assert.equal(JSON.stringify(observed({type:'integer'},{structuredContent:'sensitive'})).includes('sensitive'),false);
+});
