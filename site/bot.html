@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RugSnare for GitHub · MCP compatibility</title>
+<style>body{background:#09151b;color:#effaf8;font:17px/1.6 system-ui;margin:auto;max-width:780px;padding:5vw}a{color:#70edcc}header{display:flex;align-items:center;gap:12px;font-weight:bold}h1{font-size:clamp(34px,6vw,62px);line-height:1.06;letter-spacing:-.04em}article{background:#11252d;padding:24px;border-radius:16px;margin:32px 0}strong{color:#70edcc}b{color:#ffb484}.cta{display:inline-block;background:#70edcc;color:#08171d;padding:12px 20px;border-radius:8px;font-weight:bold;text-decoration:none;margin:8px 18px 8px 0}code{overflow-wrap:anywhere}li{margin:12px 0}</style>
+<header><img src="/assets/logo-128.png" width="38" alt=""><a href="/">RugSnare</a> / GitHub App</header>
+<h1>Will existing MCP calls still work?</h1>
+<p>Check saved requests against the proposed tool schemas in a pull request. RugSnare reads snapshots without running PR code or contacting your MCP server.</p>
+<a class="cta" href="https://github.com/apps/rugsnare/installations/new">Install on GitHub ↗</a><a href="https://github.com/Paraphern/rugsnare/blob/pilot/rugsnare-review-bot/bot/PILOT.md">Read setup guide</a>
+<article>PUBLIC DEMO · SYNTHETIC INPUT · v1.7.2
+<h2>One renamed field, one broken call</h2>
+<p><b>1 of 1 failed</b> · <code>greet</code> required <code>username</code> instead of <code>name</code>.</p>
+<p><strong>0 of 1 failed</strong> · Restoring <code>name</code> fixed the saved request.</p>
+<a href="https://github.com/Paraphern/rugsnare-review-example/pull/1#issuecomment-7733512798">See the demo comment</a> · <a href="https://rugsnare-results.rugsnare.workers.dev/v1/Paraphern/rugsnare-review-example/1">Latest JSON</a></article>
+<h2>Try a public test repository</h2>
+<ol><li>Install with <strong>Only select repositories</strong>. Choose a public non-fork test repository.</li>
+<li>Copy the <a href="https://github.com/Paraphern/rugsnare-review-example/blob/main/.rugsnare/review.json">sample</a> to <code>.rugsnare/review.json</code> on the default branch. Keep reviewPullRequests and publishReviewSummary true for public JSON. Omit publishReviewComment, which is restricted to our demo.</li>
+<li>Open a non-draft PR from the same repository. Rename the field in properties and required. Keep the saved request unchanged.</li>
+<li>After the hourly check, open <code>https://rugsnare-results.rugsnare.workers.dev/v1/OWNER/REPOSITORY/PR_NUMBER</code> with your details. Verify both commit IDs. Restore the field and compare again.</li></ol>
+<p>Only the 20 most recently updated open PRs targeting the default branch are considered. PRs must be created after installation. Reports expire 24 hours after refresh. A missing report is not a pass. Use synthetic data only.</p>
+<a href="https://github.com/Paraphern/rugsnare/blob/pilot/rugsnare-review-bot/bot/PRIVACY.md">Data practices</a></html>
