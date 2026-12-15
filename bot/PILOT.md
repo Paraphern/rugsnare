@@ -1,8 +1,15 @@
 # RugSnare for pull requests
 
-**Public installation, read-only pilot.** [Install RugSnare](https://github.com/apps/rugsnare/installations/new) with Only select repositories. Selecting all repositories disables discovery. We enumerate selected repositories and read the default branch snapshot to check consent. Automatic checks require a top-level boolean `"reviewPullRequests": true` in that snapshot. Remove this flag to pause checks. Removing app access stops discovery.
+**Public installation with read-only checks.** [Install RugSnare](https://github.com/apps/rugsnare/installations/new) with Only select repositories. Selecting all repositories disables discovery. We enumerate selected repositories and read the default branch snapshot to check consent. Automatic checks require a top-level boolean `"reviewPullRequests": true` in that snapshot. Remove this flag to pause checks. Removing app access stops discovery.
 
-The hourly preview checks up to 20 recently updated open PRs targeting the default branch, created since installation. Drafts, forks, archived repositories and modelcontextprotocol are excluded. The private operator log records counts and flagged repository IDs, PR numbers and commit IDs. No public comment or status is sent by discovery. For a visible review, contact Paraphern to arrange a pilot. The sandbox alone has automated comments.
+The hourly job checks up to 20 recently updated open PRs targeting the default branch, created since installation. Drafts, forks, archived repositories and modelcontextprotocol are excluded. The private operator log records counts and flagged repository IDs, PR numbers and commit IDs. No PR comments are posted by discovery.
+
+## Get the result without contacting us
+
+1. Use a public non-fork test repository. Copy [this synthetic snapshot](https://github.com/Paraphern/rugsnare-review-example/blob/main/.rugsnare/review.json) to `.rugsnare/review.json` on your default branch. The two top-level booleans reviewPullRequests and publishReviewSummary must both be true to share a public result. See [data practices](PRIVACY.md).
+2. After installation, open a non-draft PR from the same repo. Rename the input field name to username in properties and required only. Leave the saved example unchanged.
+3. After the hourly run, open `https://rugsnare-results.rugsnare.workers.dev/v1/OWNER/REPOSITORY/PR_NUMBER`. Replace the three placeholders. Match both commit IDs. Expect breaking and one broken example. Restore the original input while leaving a whitespace-only diff. Expect unchanged and zero broken examples after refresh. A 404 is not a pass.
+4. Results are public and expire 24 hours after the last refresh. Do not include production data. Private repositories never publish summaries. Use the offline comparison below instead.
 
 ## Try it before granting access
 
