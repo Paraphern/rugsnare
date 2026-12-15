@@ -1,0 +1,10 @@
+name: RugSnare snapshot check
+description: Compare committed MCP tool snapshots without running server code
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        RS_BASE: ${{ github.event.pull_request.base.sha }}
+        RS_HEAD: ${{ github.event.pull_request.head.sha }}
+      run: node --max-old-space-size=256 "$GITHUB_ACTION_PATH/check.mjs" "$RS_BASE" "$RS_HEAD"
