@@ -1,3 +1,4 @@
+import {summary,deliver} from './summary.js'
 import {sign} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {inspect} from './review.js'
@@ -16,7 +17,7 @@ async function run() {
     if (!res.ok) throw Error('GitHub HTTP '+res.status)
     return res.json()
   }
-  const stats={selected:0,configured:0,checked:0,flagged:0,errors:0}
+  const stats={selected:0,configured:0,delivered:0,checked:0,flagged:0,errors:0}
   const scan=async(i,r)=>{
     if(r.archived||r.disabled||r.fork||!Number.isSafeInteger(r.id)||
       !/^[\w-]+\/[\w.-]+$/.test(r.full_name)||r.full_name.includes('..')||
@@ -36,6 +37,17 @@ async function run() {
         !(Date.parse(pr.created_at)>=Date.parse(i.created_at)))continue
       const result=await inspect(path=>path.startsWith('/issues/')?[]:api(path),pr,APP_SLUG+'[bot]',false)
       stats.checked++
+      if(config.publishReviewSummary===true&&r.private===false&&r.visibility==='public'){
+        const current=await api('')
+        if(current.id===r.id&&current.full_name===r.full_name&&current.default_branch===r.default_branch){
+          const live=await api('/pulls/'+pr.number)
+          const receipt=summary(current,config,live,result)
+          if(receipt&&receipt.base===pr.base.sha&&receipt.head===pr.head.sha){
+            await deliver(current,live,receipt)
+            stats.delivered++
+          }
+        }
+      }
       if(result.startsWith('<!--')&&!result.includes('### RugSnare · No tracked changes')){
         stats.flagged++
         console.log('Review needed',r.id,pr.number,pr.head.sha)
