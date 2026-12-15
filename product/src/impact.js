@@ -12,7 +12,7 @@ const dialects = new Set([
   'https://json-schema.org/draft/2020-12/schema',
   'http://json-schema.org/draft-07/schema#',
 ]);
-const keywords = new Set(['$schema', 'type', 'properties', 'required', 'additionalProperties', 'items',
+const keywords = new Set(['$schema', '$defs', '$ref', 'anyOf', 'type', 'properties', 'required', 'additionalProperties', 'items',
   'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'minLength', 'maxLength', 'minItems', 'maxItems',
   'if', 'then', 'else', 'enum', 'const', 'title', 'description', 'default', 'examples']);
 
@@ -25,10 +25,43 @@ const bounds = {
   minItems: (a, b) => a >= b, maxItems: (a, b) => a <= b,
 };
 
-function accepts(schema, value) {
+function accepts(root, value) {
+  // Bound recursive references and branch expansion per witness. No external resolution.
+  let budget = 10000;
+  const limit = Symbol();
+  function visit(schema, item, depth = 0) {
+    if (--budget < 0 || depth > 64) throw limit;
+    return evaluate(schema, item, (child, data) => visit(child, data, depth + 1), root);
+  }
+  try { return visit(root, value); }
+  catch (error) { if (error === limit) return null; throw error; }
+}
+
+function evaluate(schema, value, visit, root) {
   if (typeof schema === 'boolean') return schema;
   if (!record(schema) || Object.keys(schema).some(key => !keywords.has(key))) return null;
   if (Object.hasOwn(schema, '$schema') && !dialects.has(schema.$schema)) return null;
+  const checks = [];
+  if (Object.hasOwn(schema, '$defs') && !record(schema.$defs)) return null;
+  if (Object.hasOwn(schema, '$ref')) {
+    // Draft 7 ignores siblings. Only support the 2020-12 local definition form.
+    if (root.$schema === 'http://json-schema.org/draft-07/schema#' || (schema !== root && schema.$schema) ||
+        typeof schema.$ref !== 'string' || !/^#\/\$defs\/[A-Za-z0-9._-]+$/.test(schema.$ref)) return null;
+    const name = schema.$ref.slice(8);
+    if (!record(root.$defs) || !Object.hasOwn(root.$defs, name)) return null;
+    checks.push(visit(root.$defs[name], value));
+  }
+  if ('anyOf' in schema) {
+    if (!Array.isArray(schema.anyOf) || !schema.anyOf.length ||
+        schema.anyOf.some(x => typeof x !== 'boolean' && !record(x))) return null;
+    let result = false;
+    for (const option of schema.anyOf) {
+      const match = visit(option, value);
+      if (match === true) { result = true; break; }
+      if (match === null) result = null;
+    }
+    checks.push(result);
+  }
   if ('type' in schema) {
     const allowed = Array.isArray(schema.type) ? schema.type : [schema.type];
     if (!allowed.length || allowed.some(type => !types.has(type))) return null;
@@ -39,13 +72,12 @@ function accepts(schema, value) {
     if (!schema.enum.some(item => isDeepStrictEqual(item, value))) return false;
   }
   if ('const' in schema && !isDeepStrictEqual(schema.const, value)) return false;
-  const checks = [];
   if ('if' in schema && ('then' in schema || 'else' in schema)) {
-    const condition = accepts(schema.if, value);
+    const condition = visit(schema.if, value);
     if (condition === null) checks.push(null);
     else {
       const branch = condition ? 'then' : 'else';
-      if (branch in schema) checks.push(accepts(schema[branch], value));
+      if (branch in schema) checks.push(visit(schema[branch], value));
     }
   }
   for (const [key, valid] of Object.entries(bounds)) {
@@ -67,12 +99,12 @@ function accepts(schema, value) {
     const props = schema.properties === undefined ? {} : schema.properties;
     if (!record(props)) return null;
     for (const [key, item] of Object.entries(value)) {
-      if (Object.hasOwn(props, key)) checks.push(accepts(props[key], item));
-      else if ('additionalProperties' in schema) checks.push(accepts(schema.additionalProperties, item));
+      if (Object.hasOwn(props, key)) checks.push(visit(props[key], item));
+      else if ('additionalProperties' in schema) checks.push(visit(schema.additionalProperties, item));
     }
   }
   if (Array.isArray(value) && 'items' in schema) {
-    for (const item of value) checks.push(accepts(schema.items, item));
+    for (const item of value) checks.push(visit(schema.items, item));
   }
   return checks.includes(false) ? false : checks.includes(null) ? null : true;
 }
@@ -385,4 +417,40 @@ export function runImpact(paths) {
   const results = compareExamples(...inputs);
   console.log(JSON.stringify({ examples: results }, null, 2));
   process.exitCode = results.some(r => r.status === 'breaking') ? 1 : results.some(r => r.status === 'unknown') ? 2 : 0;
+}
+// Captured CallToolResult envelopes only. Never invoke tools or echo payloads.
+export function checkResults(snapshot, calls) {
+  const tools = byName(snapshot);
+  if (!Array.isArray(calls) || !calls.length || calls.length > 500)
+    throw Error('Expected 1–500 captured calls');
+  const ids = new Set();
+  return calls.map(call => {
+    if (!record(call) || typeof call.id !== 'string' || !call.id || ids.has(call.id) ||
+        typeof call.tool !== 'string' || !call.tool) throw Error('Expected unique ids and tool names');
+    const {id, tool, result} = call;
+    ids.add(id);
+    const row = (status, reason) => ({id, tool, status, reason});
+    const descriptor = tools.get(tool);
+    if (!descriptor) return row('unknown', 'unlisted-tool');
+    if (!record(result) || !Array.isArray(result.content) ||
+        ('isError' in result && typeof result.isError !== 'boolean'))
+      return row('unknown', 'invalid-envelope');
+    if (result.isError) return row('unknown', 'tool-error');
+    if (!record(descriptor.outputSchema)) return row('unknown', 'no-output-schema');
+    if (!Object.hasOwn(result, 'structuredContent')) return row('rejected', 'missing-structured-content');
+    const ok = accepts(descriptor.outputSchema, result.structuredContent);
+    return ok === null ? row('unknown', 'unresolved-schema') :
+      ok ? row('accepted', 'schema-match') : row('rejected', 'schema-mismatch');
+  });
+}
+
+export function runCheckResults(paths) {
+  if (paths.length !== 2) throw Error('Usage: rugsnare check-results <tools.json> <calls.json>');
+  let inputs;
+  try { inputs = paths.map(file => readJsonFile(file)); }
+  catch { throw Error('Cannot read captures or snapshot as JSON'); }
+  const results = checkResults(...inputs);
+  console.log(JSON.stringify({results}, null, 2));
+  process.exitCode = results.some(x => x.status === 'rejected') ? 1 :
+    results.some(x => x.status === 'unknown') ? 2 : 0;
 }
