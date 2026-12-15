@@ -19,3 +19,7 @@ Remove the reviewPullRequests flag to pause comparisons. Remove the repository f
 ## Marketplace events
 
 When connected, the separate Marketplace webhook uses Cloudflare Workers to process GitHub plan events, including account and plan data in the request. The handler verifies signed payloads in memory, logs only the event category or ping, and does not store raw payloads or use them to change repository permissions. Cloudflare processes network metadata and retains operational records under its service settings. This endpoint receives no tool snapshots from the reviewer.
+
+## Optional public summaries
+
+Only public repositories with both reviewPullRequests and publishReviewSummary set to true in their default-branch snapshot opt in. Anyone can read the resulting public JSON via Cloudflare Workers. Cloudflare KV stores the public repository name, PR number, base and head commit IDs, check time, verdict and example counts for 24 hours after the last successful refresh. Tool names, schemas, examples and caller data are not included. Cloudflare processes request metadata. Remove publishReviewSummary to stop refreshing. Existing public reports can remain visible for 24 hours, including after uninstall or a visibility change. Do not opt in if that is unsuitable. Email releases@rugsnare.com for removal requests.
