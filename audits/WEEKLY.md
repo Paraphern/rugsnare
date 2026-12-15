@@ -1,19 +1,19 @@
 # MCP Drift Watch - weekly report
 
-**Run:** 2026-12-08 · pinned baselines from `audits/watch-list.json` (advance a pin deliberately, via PR, when you accept a new contract). Method: pin -> install latest -> `rugsnare diff`.
+**Run:** 2026-12-15 · pinned baselines from `audits/watch-list.json` (advance a pin deliberately, via PR, when you accept a new contract). Method: pin -> install latest -> `rugsnare diff`.
 
-**Total findings since baselines: 302**
+**Total findings since baselines: 304**
 
 | server | package | pinned -> latest | findings | status |
 |---|---|---|---|---|
-| chrome-devtools | chrome-devtools-mcp | 1.8.0 -> 1.15.0 | - | diff-failed |
+| chrome-devtools | chrome-devtools-mcp | 1.8.0 -> 1.16.0 | - | diff-failed |
 | azure-devops | @azure-devops/mcp | 2.5.0 -> 2.11.1 | 119 | ok |
 | currents | @currents/mcp | 2.3.3 -> 2.8.0 | 52 | ok |
 | hostinger | hostinger-api-mcp | 2.4.0 -> 7.3.0 | 78 | ok |
-| notion | @notionhq/notion-mcp-server | 2.4.1 -> 2.6.1 | 1 | ok |
-| heroku | @heroku/mcp-server | 1.2.5 -> 1.2.15 | 33 | ok |
-| context7 | @upstash/context7-mcp | 4.0.4 -> 4.9.7 | 3 | ok |
-| sentry | @sentry/mcp-server | 0.42.0 -> 4.7.0 | - | diff-failed |
+| notion | @notionhq/notion-mcp-server | 2.4.1 -> 2.6.2 | 1 | ok |
+| heroku | @heroku/mcp-server | 1.2.5 -> 1.3.0 | 35 | ok |
+| context7 | @upstash/context7-mcp | 4.0.4 -> 4.9.9 | 3 | ok |
+| sentry | @sentry/mcp-server | 0.42.0 -> 4.8.0 | - | diff-failed |
 | launchdarkly | @launchdarkly/mcp-server | 0.7.0 -> 0.7.2 | 16 | ok |
 
 Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-10.md). Tool: [rugsnare](https://www.npmjs.com/package/rugsnare).
@@ -78,18 +78,18 @@ Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-
 ## heroku - drift excerpt
 
 ```
-  [DRIFT] list_apps (LOOSENED) ece815b5aa8564e1 -> b79f04decf65996c
-  [DRIFT] get_app_info (LOOSENED) 35dab0520d88276d -> eaf6e2824a792635
+  [DRIFT] list_apps (LOOSENED) ece815b5aa8564e1 -> e6cc9669051a2f53
+  [DRIFT] get_app_info (LOOSENED) 35dab0520d88276d -> 6f1033e1da311abb
   [DRIFT] create_app (LOOSENED) d3562895736705cd -> f8d8a7033c52e4f4
-  [DRIFT] rename_app (LOOSENED) a62b015cff2c4548 -> d8a1f3089e2c38d4
-  [DRIFT] maintenance_on (LOOSENED) 0769ff6fae6a743e -> b5e6fd9687b83925
-  [DRIFT] maintenance_off (LOOSENED) d0c1d0f6cc7ccd2d -> 0b3a2d6dd9ceca0d
-  [DRIFT] get_app_logs (LOOSENED) 213d2848b1d5b3a5 -> ae834d7e3a619c36
-  [DRIFT] list_private_spaces (LOOSENED) 36e63fce5ccbf8af -> 04e76cfe86561d0e
-  [DRIFT] list_teams (LOOSENED) dca82d220f77c0c7 -> 411a6d3a4717f519
-  [DRIFT] list_addons (LOOSENED) f1881fb4d6acccad -> 8028b561960b72c6
-  [DRIFT] get_addon_info (LOOSENED) d2b27b0c58eb0d28 -> 0d6b9ab1f5edd583
-  [DRIFT] create_addon (LOOSENED) 905b74fcbd1a31e6 -> 19da0d9d8c6e3e9a
+  [DRIFT] rename_app (LOOSENED) a62b015cff2c4548 -> 7772a96c13b18520
+  [DRIFT] maintenance_on (LOOSENED) 0769ff6fae6a743e -> dcd3b646c812a547
+  [DRIFT] maintenance_off (LOOSENED) d0c1d0f6cc7ccd2d -> c40793799a86f0a3
+  [DRIFT] get_app_logs (LOOSENED) 213d2848b1d5b3a5 -> 6bf957751ceec492
+  [DRIFT] list_private_spaces (LOOSENED) 36e63fce5ccbf8af -> 8b7979cde48db013
+  [DRIFT] list_teams (LOOSENED) dca82d220f77c0c7 -> ddc7490878ddfe02
+  [DRIFT] list_addons (LOOSENED) f1881fb4d6acccad -> 7f7e99021986b453
+  [DRIFT] get_addon_info (LOOSENED) d2b27b0c58eb0d28 -> ed9ef5e7ce014032
+  [DRIFT] create_addon (BREAKING) 905b74fcbd1a31e6 -> 0717d74c4348beac
 ```
 
 ## context7 - drift excerpt
