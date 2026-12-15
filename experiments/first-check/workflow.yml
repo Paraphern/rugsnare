@@ -14,4 +14,4 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: Paraphern/rugsnare/experiments/first-check@3372c668d29bb0467c952b6a21ee4b8968b311eb
+      - uses: Paraphern/rugsnare/experiments/first-check@b8c7684c04c4808becd0e56e96fd2bd76b0d03a0
