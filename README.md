@@ -1,5 +1,7 @@
 # RugSnare
 
+[![Install RugSnare](https://img.shields.io/badge/GitHub_App-Install-147561)](https://github.com/apps/rugsnare/installations/new) · [Setup](https://github.com/Paraphern/rugsnare/blob/pilot/rugsnare-review-bot/bot/PILOT.md) · [Live demo PR](https://github.com/Paraphern/rugsnare-review-example/pull/1#issuecomment-7733512798)
+
 [![npm version](https://img.shields.io/npm/v/rugsnare.svg)](https://www.npmjs.com/package/rugsnare)
 [![CI](https://github.com/Paraphern/rugsnare/actions/workflows/ci.yml/badge.svg)](https://github.com/Paraphern/rugsnare/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
