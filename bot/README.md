@@ -1,6 +1,6 @@
 # RugSnare PR reviewer
 
-Experimental single-repository GitHub App worker. Reports MCP snapshot changes in a PR conversation. No model, public endpoint or webhook required. This branch contains code only. No installation, Marketplace listing or background job is active.
+Experimental single-repository GitHub App worker. Reports MCP snapshot changes in a PR conversation. No model, public endpoint or webhook required. [Pilot onboarding](PILOT.md) covers the hosted trial and offline evaluation. Public installation is not enabled.
 
 ## Try locally
 
@@ -11,7 +11,7 @@ From the bot directory with Node 22 or 24:
     npm run demo
     node demo.js review.json review.json
 
-[Example output](DEMO.md) shows a required argument changing from name to username and then reverting. The eight tests include mocked GitHub calls. No live installation was tested.
+[Example output](DEMO.md) shows a required argument changing from name to username and then reverting. The eight tests include mocked GitHub calls. A separate private GitHub Actions trial verified the installed app on a real PR with synthetic data. Changing the required argument produced one breaking example. Restoring it cleared the warning in the same comment. Repeating each review produced no duplicate.
 
 ## Opt in
 
