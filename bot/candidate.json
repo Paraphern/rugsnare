@@ -1,0 +1,19 @@
+{
+  "tools": [
+    {
+      "name": "greet",
+      "description": "Return a greeting",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ]
+      }
+    }
+  ]
+}
