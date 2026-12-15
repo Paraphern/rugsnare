@@ -35,3 +35,17 @@ To stop access, remove the repository or uninstall RugSnare in GitHub's installe
 ## Operator checklist
 
 Keep the signing key in a private operator-controlled runner. Never distribute it to installations. Rotate any shared key, verify the replacement in the sandbox, then revoke the old key before opening installation. Use a reviewed allowlist of exact repository names. Start in preview. Verify owner consent, project policies and the proposed report before enabling writes. Serialize external writes globally at least 13 minutes apart. Keep unapproved targets disabled. The sandbox event workflow handles only the sandbox. External writes require a separately approved operator dispatch.
+
+## Capture from a trusted local stdio server
+
+From bot/ after npm ci --ignore-scripts, run these commands with Node 22 or 24.
+
+    node snapshot.js node fixture.js > before.json
+    node snapshot.js node fixture.js rename > after.json
+    node demo.js review.json after.json
+    node demo.js review.json before.json
+    npm test
+
+The synthetic fixture implements discovery only. review.json adds the saved name argument to the baseline. For your own server replace node fixture.js with its trusted executable and arguments. Only PATH is inherited. The program initializes the server and collects tools/list pages without invoking a tool. It starts a local process with your operating system privileges. Never run untrusted code or run this in the signing job. Use a disposable environment without secrets.
+
+Write to a temporary file first. On success inspect descriptions and schemas for sensitive information before committing. Keep existing examples and the reviewPullRequests setting when replacing tools in .rugsnare/review.json. A failed capture must not replace the baseline.
