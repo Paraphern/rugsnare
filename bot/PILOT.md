@@ -1,6 +1,8 @@
 # RugSnare for pull requests
 
-**Private pilot.** Evaluate offline today. Hosted review is limited to repositories explicitly approved by both the repository owner and operator. Installing the app alone does not start reviews. No Marketplace listing is required.
+**Public installation, read-only pilot.** [Install RugSnare](https://github.com/apps/rugsnare/installations/new) with Only select repositories. Selecting all repositories disables discovery. We enumerate selected repositories and read the default branch snapshot to check consent. Automatic checks require a top-level boolean `"reviewPullRequests": true` in that snapshot. Remove this flag to pause checks. Removing app access stops discovery.
+
+The hourly preview checks up to 20 recently updated open PRs targeting the default branch, created since installation. Drafts, forks, archived repositories and modelcontextprotocol are excluded. The private operator log records counts and flagged repository IDs, PR numbers and commit IDs. No public comment or status is sent by discovery. For a visible review, contact Paraphern to arrange a pilot. The sandbox alone has automated comments.
 
 ## Try it before granting access
 
@@ -21,8 +23,8 @@ For your own comparison, provide two complete JSON snapshots and run
 
 1. Save a sanitized, complete tools/list result as `.rugsnare/review.json` on the base branch. Combine all pages and remove nextCursor. Include representative synthetic examples in the base file. Never include credentials, customer records or production traces.
 2. Update the same file on a test PR. The app does not generate snapshots, run PR code, call servers or infer changes from source. Stale snapshots can hide real changes.
-3. When onboarding opens, install [RugSnare](https://github.com/apps/rugsnare) on **only the intended repository**. Confirm the repository name with the operator and agree on a test PR. No app key, personal token or workflow in your repository is needed.
-4. Check the report from rugsnare[bot] against the base and head commit IDs. Restore the contract and check that the same comment updates. An unchanged clean PR can be silent. Missing data, inaccessible forks and unsupported constraints may prevent a verdict. Silence is not approval.
+3. Select only your intended test repository during installation. Keep your app credentials private. No token or workflow is required in the target repository.
+4. In a separately arranged commenting pilot, check the report from rugsnare[bot] against the base and head commit IDs. Restore the contract and check that the same comment updates. An unchanged clean PR can be silent. Missing data, inaccessible forks and unsupported constraints may prevent a verdict. Silence is not approval.
 
 ## Access and removal
 
@@ -32,4 +34,4 @@ To stop access, remove the repository or uninstall RugSnare in GitHub's installe
 
 ## Operator checklist
 
-Keep the signing key in a private operator-controlled runner. Never distribute it to installations. Rotate any shared key, verify the replacement in the sandbox, then revoke the old key before opening installation. Use a reviewed allowlist of exact repository names. Start in preview. Verify owner consent, project policies and the proposed report before enabling writes. Serialize external writes globally at least 13 minutes apart. Keep unapproved targets disabled. The sandbox event workflow handles only the sandbox. External repositories require a separate operator dispatch.
+Keep the signing key in a private operator-controlled runner. Never distribute it to installations. Rotate any shared key, verify the replacement in the sandbox, then revoke the old key before opening installation. Use a reviewed allowlist of exact repository names. Start in preview. Verify owner consent, project policies and the proposed report before enabling writes. Serialize external writes globally at least 13 minutes apart. Keep unapproved targets disabled. The sandbox event workflow handles only the sandbox. External writes require a separately approved operator dispatch.
