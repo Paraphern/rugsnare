@@ -1,0 +1,20 @@
+name: Six tool input controls
+on:
+  push:
+    branches: [pilot/delve-moar-600]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - working-directory: bot/delve600
+        run: |
+          echo '{"private":true}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund @modelcontextprotocol/sdk@1.32.2 zod@4.6.7 rugsnare@1.7.2
+          node check.mjs | tee results.txt
+          sed 's/^/    /' results.txt >> "$GITHUB_STEP_SUMMARY"
