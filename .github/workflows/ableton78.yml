@@ -1,0 +1,24 @@
+name: Ableton golden input controls
+on:
+  push:
+    branches: [pilot/ableton-78]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    defaults:
+      run:
+        shell: bash
+        working-directory: bot
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          npm ci --ignore-scripts --no-audit
+          curl -fsSL https://raw.githubusercontent.com/nozomi-koborinai/ableton-osc-mcp/1d2ff370a570a54da179ede6ff78dfd0fc7eeb93/internal/mcp/testdata/tools_list.golden.json -o golden.json
+          echo '4d030b902128d92296af31385cdc17889a0e77564d97e90f549736418cb23e72  golden.json' | sha256sum -c -
+          node ableton78.mjs | tee results.txt
+          sed 's/^/    /' results.txt >> "$GITHUB_STEP_SUMMARY"
