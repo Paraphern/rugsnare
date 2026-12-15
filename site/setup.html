@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RugSnare · Set up a PR check</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:#09151b;color:#e3eff0;font:17px/1.55 system-ui}main{max-width:780px;padding:5vh 22px;margin:auto}header{font-weight:800;letter-spacing:.13em;color:#72e8be}h1{font-size:clamp(34px,6vw,57px);line-height:1.04;letter-spacing:-.05em;margin:28px 0 16px}p,small{color:#b4c9cf}section{margin:24px 0;padding:22px;border:1px solid #33515b;background:#10252e;border-radius:16px}a{color:#83f0cc}button,.cta,input{border-radius:8px;padding:13px;font:inherit;border:0}button,.cta{cursor:pointer;background:#79ecc5;color:#09221b;font-weight:650;display:inline-block;text-decoration:none;margin:6px 6px 6px 0}input{width:100%;margin:8px 0;background:#08161e;border:1px solid #63808e;color:white}button:disabled{opacity:.6}pre{overflow:auto;background:#09151b;padding:12px;font-size:13px}#status{overflow-wrap:anywhere}footer{margin-top:30px;font-size:15px}h2{font-size:21px}
+</style>
+<main><header>RUGSNARE &nbsp; / &nbsp; CI PILOT</header>
+<h1>Catch MCP changes before merge.</h1>
+<p>Turn an existing tools/list snapshot into a pull request check. No terminal, app installation or access token required.</p>
+<section><form id="form"><label for="repo">Public GitHub repository</label><input id="repo" required maxlength="170" placeholder="owner/repository" autocapitalize="off" autocomplete="off" spellcheck="false">
+<button id="go">Find snapshot</button><button type="button" id="demo" style="background:#284852;color:white">Try the example</button></form>
+<p id="status" role="status"></p><small>Reads public data directly from GitHub in your browser. Enter public repositories only. No analytics or saved inputs.</small>
+<div id="result" hidden><h2>Review the workflow</h2><p>Use a new branch and open a pull request. After merging setup, change the snapshot in another PR to see the Actions summary. Other files are outside this check.</p>
+<details><summary>View YAML</summary><pre id="yaml"></pre></details>
+<a class="cta" id="editor" target="_blank" rel="noopener noreferrer">Open GitHub editor</a><button type="button" id="save">Download YAML</button>
+<p>Requires permission to add workflows. If the editor opens empty, upload the downloaded file to <code>.github/workflows/rugsnare.yml</code>.</p></div></section>
+<h2>Two checks on a synthetic fixture</h2>
+<p><a href="https://github.com/Paraphern/rugsnare/actions/runs/49555093826">Required field renamed</a> · 2 of 2 requests broke<br><a href="https://github.com/Paraphern/rugsnare/actions/runs/49555221149">Formatting only</a> · 0 of 2 broke</p>
+<p>The check reads committed JSON. It never starts a server. Generated examples cannot prove full compatibility.</p>
+<footer><a href="https://github.com/Paraphern/rugsnare/issues/62">Join the pilot or report a problem</a> · <a href="https://github.com/Paraphern/rugsnare/tree/pilot/auto-setup/experiments/first-check">Supported files</a></footer></main>
+<script>
+const $=id=>document.getElementById(id)
+const paths=[".rugsnare/review.json","tools.json","tools-list.json","mcp-tools.json","mcp/tools.json","fixtures/tools.json","fixtures/tools-list.json","tests/fixtures/tools.json","tests/fixtures/tools-list.json","bot/review.json"]
+const workflow="name: RugSnare MCP compatibility\non:\n  pull_request:\n    paths:\n      - '.rugsnare/review.json'\npermissions:\n  contents: read\njobs:\n  compare:\n    runs-on: ubuntu-latest\n    timeout-minutes: 3\n    steps:\n      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803\n        with:\n          fetch-depth: 2\n          persist-credentials: false\n      - uses: Paraphern/rugsnare/experiments/first-check@b8c7684c04c4808becd0e56e96fd2bd76b0d03a0\n"
+const fail=msg=>{throw Error(msg)}
+async function get(repo,path=''){
+ const r=await fetch('https://api.github.com/repos/'+repo+path,{credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)})
+ if(!r.ok)fail(r.status===404?'Public repository or file not found.': 'GitHub returned '+r.status+'. Please try later.')
+ return r.json()
+}
+function reset(){ $('result').hidden=true;$('editor').removeAttribute('href');$('status').textContent='';$('yaml').textContent='' }
+$('repo').oninput=reset
+$('demo').onclick=()=>{$('repo').value='Paraphern/rugsnare-review-example';$('form').requestSubmit()}
+$('form').onsubmit=async e=>{
+ e.preventDefault();reset()
+ const repo=$('repo').value.trim().replace(/^https:\/\/github\.com\//i,'').replace(/\/$/,'')
+ if(!/^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i.test(repo)||repo.includes('..')||repo.endsWith('/.')||/^modelcontextprotocol\//i.test(repo))return $('status').textContent='Enter a supported public owner/repository.'
+ for(const id of ['go','demo','repo'])$(id).disabled=true
+ try{
+ $('status').textContent='Checking the default branch…'
+ const info=await get(repo),branch=info.default_branch
+ if(info.private||info.archived||info.disabled||info.fork||!/^[-a-z0-9_.]+$/i.test(branch))fail('Use an active, public, non-fork repository with a simple branch name.')
+ const tree=await get(repo,'/git/trees/'+branch+'?recursive=1')
+ if(tree.truncated)fail('Incomplete tree. Use the local setup.')
+ if(tree.tree.some(f=>f.path==='.github/workflows/rugsnare.yml'))fail('A RugSnare workflow already exists. Review it in GitHub.')
+ const files=tree.tree.filter(f=>paths.includes(f.path))
+ if(files.length!==1)fail(files.length?'Multiple snapshots. Select one with manual setup.':'No supported snapshot. Commit a complete tools/list result as tools.json first.')
+ const f=files[0]
+ if(!/^100(644|755)$/.test(f.mode)||f.size>262144)fail('Expected a regular file up to 256 KiB.')
+ const blob=await get(repo,'/git/blobs/'+f.sha)
+ const raw=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(blob.content),c=>c.charCodeAt(0))))
+ const x=raw?.jsonrpc==='2.0'?raw.result:raw
+ if(raw?.error!=null||!Array.isArray(x?.tools)||!x.tools.length||x.tools.length>1000||x.nextCursor!=null||new Set(x.tools.map(t=>t?.name)).size!==x.tools.length||!x.tools.every(t=>typeof t?.name==='string'&&/^[\w.-]{1,128}$/.test(t.name)&&t.name!=='__proto__'&&t.inputSchema&&typeof t.inputSchema==='object'&&!Array.isArray(t.inputSchema)))fail('The snapshot needs a complete list with unique tool names and input schemas.')
+ const yaml=workflow.trimEnd().replace('.rugsnare/review.json',f.path)+"\n        with:\n          source: '"+f.path+"'\n"
+ $('status').textContent=f.path+' · '+x.tools.length+' tool'+(x.tools.length===1?'':'s')+' found. No changes made.'
+ $('yaml').textContent=yaml
+ $('editor').href='https://github.com/'+repo+'/new/'+branch+'?filename=.github%2Fworkflows%2Frugsnare.yml&value='+encodeURIComponent(yaml)
+ $('result').hidden=false
+ if(repo.toLowerCase()==='paraphern/rugsnare-review-example')$('editor').hidden=true
+ else $('editor').hidden=false
+ }catch(err){$('status').textContent=err instanceof SyntaxError?'Invalid JSON snapshot.':err.message}
+ finally{for(const id of ['go','demo','repo'])$(id).disabled=false}
+}
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('yaml').textContent],{type:'text/yaml'}));a.download='rugsnare.yml';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+</script></html>
