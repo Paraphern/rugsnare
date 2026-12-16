@@ -13,6 +13,39 @@ The hourly job checks up to 20 recently updated open PRs targeting the default b
 3. After the hourly run, open `https://rugsnare-results.rugsnare.workers.dev/v1/OWNER/REPOSITORY/PR_NUMBER`. Replace the three placeholders. Match both commit IDs. Expect breaking and one broken example. Restore the original input while leaving a whitespace-only diff. Expect unchanged and zero broken examples after refresh. A 404 is not a pass.
 4. Results are public and expire 24 hours after the last refresh. Do not include production data. Private repositories never publish summaries. Use the offline comparison below instead.
 
+## Check a public report against the PR
+
+This branch includes a standalone verifier for Node 22 or 24. No package install, GitHub token or app permissions are needed to read a public result. Use only a disposable public test PR with synthetic data. From this checkout run
+
+```sh
+node bot/verify-report.mjs https://github.com/Paraphern/rugsnare-review-example/pull/1
+```
+
+Replace the example URL with your own public PR URL. The verifier requests public PR metadata from GitHub. For an eligible PR it then reads the public summary from the RugSnare result service. It sends no comments or feedback. It compares both full commit IDs to the PR as observed at lookup time. Rerun after either branch moves.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Matching report, unchanged, at least one example tested, none broken |
+| 1 | Breaking evidence, possibly a tool removal with zero broken examples |
+| 2 | No usable verdict. Check opt-in, PR state, both commit IDs, report time, examples or API limits |
+| 3 | Changes need review |
+
+A 404 can mean a report is pending, unavailable or expired. Scheduled checks may be delayed. Reports expire after 24 hours. An unchanged verdict covers sampled snapshots only. It does not demonstrate live tool behavior, installation ownership or that a contributor saw the result.
+
+If the unauthenticated API is rate-limited, save the JSON from step 3 above as `report.json`. Obtain both current commit IDs independently from the PR, never from that same report. Supply the full 40-character IDs in base then head order.
+
+```sh
+node bot/verify-report.mjs --offline report.json "$PUBLIC_PR_URL" "$BASE_SHA" "$HEAD_SHA"
+```
+
+Offline mode reads only the local file. It checks consistency against the supplied values and the local clock. It cannot authenticate a file, check whether a PR is still open, or detect changes since the supplied IDs were collected.
+
+### Verification on 2026-12-16
+
+Node 24.24.0 with the response pilot and rugsnare@1.7.2. The [maintainer PR](https://github.com/Paraphern/rugsnare-review-example/pull/1) and [public report](https://rugsnare-results.rugsnare.workers.dev/v1/Paraphern/rugsnare-review-example/1) are mutable. A saved report checked offline returned `unchanged | 0/1 broken | 2026-12-16T04:47:56.650Z`. Replacing the expected head ID with zeros returned exit 2. This was an owner demo. The one-URL request encountered GitHub's anonymous API limit and returned exit 2. The online success path was tested with mock HTTP responses.
+
+To reproduce the automated tests run `cd bot && npm ci --ignore-scripts --no-audit && npm test`. The 24 tests include a synthetic rename and restoration through the review code and a local receipt worker with in-memory storage. [Voluntary feedback](https://github.com/Paraphern/rugsnare/issues/62) can be limited to the expected and observed exit codes. Share no tokens, private URLs or payloads.
+
 ## Preview before installation
 
 Run with Node 22 or 24 in a disposable checkout. No GitHub token is needed. The first command inside bot installs the pinned dependency. The preview runs offline.
