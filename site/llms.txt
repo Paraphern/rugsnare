@@ -1,0 +1,49 @@
+# RugSnare
+
+> RugSnare is a free, open-source security tool for Model Context Protocol (MCP) tool contract integrity. It pins approved tool definitions and compares later observed listings to identify drift before an upgrade is approved.
+
+RugSnare is maintained in the public Paraphern/rugsnare repository. The CLI is distributed as the npm package `rugsnare`, licensed under Apache-2.0, requires Node.js 18 or newer and has zero runtime npm dependencies. The release currently documented on the official website is 1.7.2.
+
+## Start here
+
+- [Official website](https://rugsnare.com/): overview, interactive contract comparison, and quick start.
+- [Quick start](https://rugsnare.com/#start): CLI baseline and drift comparison commands.
+- [FAQ](https://rugsnare.com/#faq): purpose, cost, use in CI and limitations.
+- [Source repository](https://github.com/Paraphern/rugsnare): project README, documentation, examples and issues.
+- [npm package](https://www.npmjs.com/package/rugsnare): install the CLI and check published versions.
+- [CLI guide](https://github.com/Paraphern/rugsnare/blob/main/product/README.md): configuration, transport support, commands, runtime proxy, replay and limitations.
+- [License](https://github.com/Paraphern/rugsnare/blob/main/LICENSE): Apache License 2.0.
+
+## How to use
+
+Start with a trusted MCP configuration. For the documented release, use:
+```sh
+npx --yes rugsnare@1.7.2 scan --config .mcp.json
+npx --yes rugsnare@1.7.2 diff --config .mcp.json
+```
+
+The first command captures the baseline. After reviewing it, keep the generated pin file, signature and public key; keep the private key local. The second command compares the current tool listing. A clean comparison exits with status 0; detected drift exits with status 1. Review changes before approving a new baseline. A stdio configuration can launch local server processes, so do not scan untrusted configurations outside an appropriate isolated environment.
+
+## Evidence and integrations
+
+- [GitHub Actions setup](https://github.com/Paraphern/rugsnare#check-pull-requests-with-github-actions): compare tool contracts against a committed baseline in CI.
+- [Client impact example](https://github.com/Paraphern/rugsnare/tree/main/repro/client-impact): offline comparison of saved tool listings and client request/response examples.
+- [1MCP upstream attribution](https://github.com/Paraphern/rugsnare/tree/v1.7.0/repro/1mcp): runnable two-server example of an upstream tool rename.
+- [Package history scanner](https://rugsnare.com/#history): attempts to observe tool listings across up to ten recent npm package versions in a GitHub Actions sandbox.
+- [Public scan archive](https://rugsnare.com/scans): recorded scan results; individual results may include startup failures or unavailable observations.
+- [Weekly drift reports](https://github.com/Paraphern/rugsnare/blob/main/audits/WEEKLY.md): published field observations and their evidence.
+- [Per-server reports](https://github.com/Paraphern/rugsnare/tree/main/docs/servers): MCP server histories and related documentation.
+
+## Scope and limitations
+
+RugSnare detects changes to observed tool contracts, including names, descriptions and schemas. It can compare saved client examples, and offers a local enforcement proxy and optional canary replay; see the CLI guide for details. An unchanged contract is not proof of safe behavior or implementation. An offline snapshot or synthetic fixture is not a live-server security test. Replays can invoke tools, so use approved cases and appropriate isolation.
+
+## Release verification and contact
+
+- [Release 1.7.2](https://github.com/Paraphern/rugsnare/releases/tag/v1.7.2): GitHub release artifacts and notes.
+- [Release integrity](https://rugsnare.com/pin172): published 1.7.2 verification data and Base pin.
+- [Changelog](https://github.com/Paraphern/rugsnare/blob/main/product/CHANGELOG.md): changes by release.
+- [Security policy](https://github.com/Paraphern/rugsnare/blob/main/SECURITY.md): vulnerability reporting and release signing.
+- [Issue tracker](https://github.com/Paraphern/rugsnare/issues): reproducible bug reports and feature requests.
+
+Official release and security contact: releases@rugsnare.com.

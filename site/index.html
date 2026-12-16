@@ -8,6 +8,103 @@
 <link rel="icon" href="/assets/favicon-32.png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="manifest" href="/assets/site.webmanifest">
 <link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/contract-demo.css">
 <script defer src="/history.js"></script><script defer src="/home.js"></script><script defer src="/contract-demo.js"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://rugsnare.com/#website",
+      "url": "https://rugsnare.com/",
+      "name": "RugSnare",
+      "inLanguage": "en",
+      "about": {
+        "@id": "https://rugsnare.com/#software"
+      }
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://rugsnare.com/#software",
+      "name": "RugSnare",
+      "url": "https://rugsnare.com/",
+      "description": "Open-source security tool for detecting MCP tool contract drift and reviewing changes to approved tool definitions.",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Linux, macOS, Windows",
+      "softwareVersion": "1.7.2",
+      "softwareRequirements": "Node.js 18 or newer",
+      "license": "https://github.com/Paraphern/rugsnare/blob/main/LICENSE",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD",
+        "url": "https://www.npmjs.com/package/rugsnare"
+      },
+      "image": "https://rugsnare.com/assets/logo-128.png",
+      "sameAs": [
+        "https://github.com/Paraphern/rugsnare",
+        "https://www.npmjs.com/package/rugsnare"
+      ],
+      "inLanguage": "en"
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://rugsnare.com/#faq",
+      "url": "https://rugsnare.com/#faq",
+      "name": "RugSnare FAQ",
+      "isPartOf": {
+        "@id": "https://rugsnare.com/#website"
+      },
+      "about": {
+        "@id": "https://rugsnare.com/#software"
+      },
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is RugSnare?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "RugSnare is an open-source security tool that compares approved Model Context Protocol (MCP) tool contracts with later observations. It helps developers detect unexpected changes before approving an MCP server upgrade."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How much does RugSnare cost?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The RugSnare CLI is free and open source under the Apache 2.0 license. It runs locally with Node.js 18 or newer and has no runtime npm dependencies."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What changes can RugSnare detect?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "RugSnare detects added or removed tools, changes to tool descriptions and schema changes. It distinguishes schema-breaking changes from other changes and can check saved client request and response examples for compatibility."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I use RugSnare in CI?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Run scan with a trusted MCP configuration to save the approved baseline. Commit the public pin file, signature and public key, then run diff against the updated server. A detected change exits with status 1 for review; a clean comparison exits with status 0."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does a clean RugSnare result prove a server is safe?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. A clean contract comparison means that the observed tool definitions match the approved baseline. It does not prove that the server implementation, runtime behavior or returned data are safe. Offline examples are not live server tests."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to content</a>
@@ -42,6 +139,13 @@
 <a href="https://github.com/Paraphern/rugsnare/tree/main/docs/servers"><span>Reference</span><strong>Per-server reports</strong><small>Look up a specific MCP server and review its history.</small></a>
 <a href="https://github.com/Paraphern/rugsnare#verify-the-npm-archive"><span>Release integrity</span><strong>Verify the npm archive</strong><small>Compare the downloaded archive with its SHA-256 pin on Base.</small></a>
 </div></div></section>
+<section id="faq" class="section"><div class="wrap split"><div class="section-lead"><h2>Frequently asked questions.</h2><p>What RugSnare checks, how to get started and what a clean result means.</p></div><div class="startsteps">
+<article><h3>What is RugSnare?</h3><p>RugSnare is an open-source security tool that compares approved Model Context Protocol (MCP) tool contracts with later observations. It helps developers detect unexpected changes before approving an MCP server upgrade.</p></article>
+<article><h3>How much does RugSnare cost?</h3><p>The RugSnare CLI is free and open source under the Apache 2.0 license. It runs locally with Node.js 18 or newer and has no runtime npm dependencies.</p></article>
+<article><h3>What changes can RugSnare detect?</h3><p>RugSnare detects added or removed tools, changes to tool descriptions and schema changes. It distinguishes schema-breaking changes from other changes and can check saved client request and response examples for compatibility.</p></article>
+<article><h3>How do I use RugSnare in CI?</h3><p>Run scan with a trusted MCP configuration to save the approved baseline. Commit the public pin file, signature and public key, then run diff against the updated server. A detected change exits with status 1 for review; a clean comparison exits with status 0.</p></article>
+<article><h3>Does a clean RugSnare result prove a server is safe?</h3><p>No. A clean contract comparison means that the observed tool definitions match the approved baseline. It does not prove that the server implementation, runtime behavior or returned data are safe. Offline examples are not live server tests.</p></article>
+</div></div></section>
 <section class="release-band" id="new"><div class="wrap"><div id="new17"><span class="kicker">Release notes</span><h2>RugSnare 1.7.2</h2><p>Check which client examples an upgrade breaks, inspect uncovered fields and review possible migrations. Canary replay can also check response values.</p></div><div class="release-links"><a class="secondary" href="/pin172">Verify release</a><details><summary>Earlier releases</summary><a href="/pin171">1.7.1 · Verified distribution</a><a href="https://github.com/Paraphern/rugsnare/releases/tag/v1.7.0">1.7.0 · Upstream attribution</a><a id="new161" href="https://github.com/Paraphern/rugsnare/releases/tag/v1.6.1">1.6.1 · Security hardening</a><a id="new16" href="https://github.com/Paraphern/rugsnare/releases/tag/v1.6.0">1.6.0 · Runtime protection</a><a id="new14" href="https://github.com/Paraphern/rugsnare/blob/main/product/CHANGELOG.md">1.4 and earlier · Changelog</a></details></div></div></section>
-</main><footer><div class="wrap foot"><a class="brand" href="#top"><img src="/assets/logo-128.png" width="30" height="30" alt="">RugSnare</a><nav aria-label="Footer"><a href="https://www.npmjs.com/package/rugsnare">npm</a><a href="https://github.com/Paraphern/rugsnare">GitHub</a><a href="https://github.com/Paraphern/rugsnare/blob/main/SECURITY.md">Security</a><a href="mailto:releases@rugsnare.com">Contact</a></nav></div></footer>
+</main><footer><div class="wrap foot"><a class="brand" href="#top"><img src="/assets/logo-128.png" width="30" height="30" alt="">RugSnare</a><nav aria-label="Footer"><a href="https://www.npmjs.com/package/rugsnare">npm</a><a href="https://github.com/Paraphern/rugsnare">GitHub</a><a href="https://github.com/Paraphern/rugsnare/blob/main/SECURITY.md">Security</a><a href="#faq">FAQ</a><a href="/llms.txt">llms.txt</a><a href="mailto:releases@rugsnare.com">Contact</a></nav></div></footer>
 </body></html>
