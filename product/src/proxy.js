@@ -47,6 +47,28 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   const undeclaredAlerted = new Set(); // one advisory per undeclared tool name
   let hasSeenToolsList = false;
 
+  // After invalidation only our own complete, current snapshot can grant
+  // access. A delayed host response must never reopen a quarantined name.
+  const prefix = 'rugsnare-refresh-' + crypto.randomUUID() + '-';
+  const privateId = id => typeof id === 'string' && id.startsWith(prefix);
+  let snapshot = null;
+  let refresh = null;
+  let sequence = 0;
+  function requestPage(cursor) {
+    refresh.id = prefix + (++sequence);
+    const params = cursor === undefined ? {} : { cursor };
+    streams.server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: refresh.id, method: 'tools/list', params }) + '\n');
+  }
+  function invalidate() {
+    snapshot = new Set();
+    if (refresh) clearTimeout(refresh.timer);
+    refresh = { tools: [], cursors: new Set(), timer: setTimeout(() => {
+      refresh = null;
+      writeErr('[rugsnare] Catalog refresh timed out. Calls remain blocked.');
+    }, 10000).unref() };
+    requestPage();
+  }
+
   // Per-session call budgets + kill-switch (policies.budgets / policies.disabled,
   // v0.8): a runaway agent burns the budget and gets blocked (enforce) or
   // flagged once (observe); a disabled tool NEVER runs in any mode.
@@ -115,7 +137,8 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // T-039 F-2: own-property lookups only - 'constructor'/'toString'/
         // '__proto__' must not resolve through Object.prototype.
         if (mode === 'enforce' && (
-          quarantinedTools.has(msg.params.name)
+          (snapshot !== null && !snapshot.has(msg.params.name))
+          || quarantinedTools.has(msg.params.name)
           || (Object.hasOwn(serverPin.tools, msg.params.name) && serverPin.tools[msg.params.name].approved === false)
           || (!hasSeenToolsList && !Object.hasOwn(serverPin.tools, msg.params.name))
         )) {
@@ -308,6 +331,37 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       return;
     }
 
+    if (mode === 'enforce' && msg?.method === 'notifications/tools/list_changed') {
+      invalidate();
+      writeOut(line);
+      return;
+    }
+    const internal = privateId(msg?.id);
+    if (internal) {
+      if (!refresh || msg.id !== refresh.id) return;
+      const page = msg.result?.tools;
+      const cursor = msg.result?.nextCursor;
+      if (msg.jsonrpc !== '2.0' || msg.error || msg.method || !Array.isArray(page)
+          || page.some(t => !t || typeof t.name !== 'string' || !t.name || !t.inputSchema || typeof t.inputSchema !== 'object' || Array.isArray(t.inputSchema))
+          || refresh.tools.length + page.length > 10000
+          || (cursor !== undefined && (typeof cursor !== 'string' || !cursor || refresh.cursors.has(cursor) || refresh.cursors.size >= 99))) {
+        clearTimeout(refresh.timer);
+        refresh = null;
+        writeErr('[rugsnare] Invalid catalog refresh. Calls remain blocked.');
+        return;
+      }
+      for (const tool of page) refresh.tools.push(tool);
+      if (cursor !== undefined) {
+        refresh.cursors.add(cursor);
+        requestPage(cursor);
+        return;
+      }
+      clearTimeout(refresh.timer);
+      msg.result.tools = refresh.tools;
+      refresh = null;
+      declaredTools.clear();
+    }
+
     // Vault redaction runs BEFORE canary capture and result inspection: the
     // corpus and the signals must see the placeholder form, and a server
     // echoing a secret back - in a result OR an error message - must never
@@ -435,6 +489,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           if (allowed.has(v.tool.name)) quarantinedTools.delete(v.tool.name);
           else quarantinedTools.add(v.tool.name);
         }
+        if (internal) snapshot = allowed;
         if (blocked.length > 0) {
           msg.result.tools = [
             ...verdicts.filter((v) => allowed.has(v.tool.name)).map((v) => v.tool),
@@ -451,11 +506,11 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           logEvent({ kind: 'quarantine', server: name, blocked: blocked.map((v) => ({ tool: v.tool.name, status: v.status })) }, cwd);
         }
       }
-      writeOut(JSON.stringify(msg));
+      if (!internal) writeOut(JSON.stringify(msg));
       return;
     }
 
-    writeOut(line);
+    if (!internal) writeOut(line);
   });
 
   streams.server.stderr?.on('data', (chunk) => process.stderr.write(`[server] ${chunk}`));

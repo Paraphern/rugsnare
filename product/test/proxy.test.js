@@ -386,3 +386,61 @@ test('loop detector: same tool with different arguments is not a loop', () => {
     cleanup();
   }
 });
+
+test('enforce refreshes without host discovery and rejects stale or partial snapshots', () => {
+  const { dir, cleanup } = tmpCwd();
+  try {
+    const { streams, out } = harness({ mode: 'enforce', cwd: dir, preApprove: true });
+    const send = msg => streams.server.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n');
+    const read = () => JSON.parse(streams.server.stdin.read().toString());
+    const change = () => {
+      send({ method: 'notifications/tools/list_changed' });
+      const request = read();
+      assert.equal(request.method, 'tools/list');
+      return request.id;
+    };
+    const call = () => streams.clientIn.write(JSON.stringify({
+      jsonrpc: '2.0', method: 'tools/call', id: 8, params: { name: TOOL_V1.name },
+    }) + '\n');
+    const blocked = () => {
+      call();
+      assert.equal(streams.server.stdin.read(), null);
+      assert.equal(JSON.parse(out.at(-1)).error.code, -32603);
+    };
+    const approved = { tools: [TOOL_V1] };
+    send({ id: 1, result: approved });
+    const stale = change();
+    blocked();
+    const current = change();
+    send({ id: stale, result: approved });
+    blocked();
+    send({ id: current, result: { ...approved, nextCursor: 'page2' } });
+    const next = read();
+    assert.equal(next.params.cursor, 'page2');
+    blocked();
+    send({ id: next.id, result: { tools: [TOOL_V1_POISONED] } });
+    send({ id: 2, result: approved });
+    blocked();
+    for (const result of [{ tools: [] }, { tools: [null] }, {}]) {
+      send({ id: change(), result });
+      blocked();
+    }
+    send({ id: change(), error: { code: -32603, message: 'unavailable' } });
+    blocked();
+    send({ id: change(), result: approved });
+    call();
+    assert.equal(read().method, 'tools/call');
+    assert.ok(out.every(line => !line.includes('rugsnare-refresh-')));
+  } finally { cleanup(); }
+});
+
+test('observe forwards catalog invalidation without injecting requests', () => {
+  const { dir, cleanup } = tmpCwd();
+  try {
+    const { streams, out } = harness({ mode: 'observe', cwd: dir });
+    const notice = JSON.stringify({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+    streams.server.stdout.write(notice + '\n');
+    assert.deepEqual(out, [notice]);
+    assert.equal(streams.server.stdin.read(), null);
+  } finally { cleanup(); }
+});

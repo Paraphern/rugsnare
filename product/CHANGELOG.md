@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.7.3] - 2026-12-17
+
+- In stdio enforce mode, independently revalidate the catalog on tools/list_changed. Calls remain blocked during refresh and on failure. Review verifier POLICY changes before refreshing stored pins.
+
 ## [1.7.2] - 2026-12-02
 
 - Review all concurrent descriptor changes, including output paths for newly stored schemas. Mixed description drift is visible to the prose-only filter.
