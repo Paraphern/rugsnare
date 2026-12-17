@@ -2,7 +2,7 @@
 
 > RugSnare is a free, open-source security tool for Model Context Protocol (MCP) tool contract integrity. It pins approved tool definitions and compares later observed listings to identify drift before an upgrade is approved.
 
-RugSnare is maintained in the public Paraphern/rugsnare repository. The CLI is distributed as the npm package `rugsnare`, licensed under Apache-2.0, requires Node.js 18 or newer and has zero runtime npm dependencies. The release currently documented on the official website is 1.7.2.
+RugSnare is maintained in the public Paraphern/rugsnare repository. The CLI is distributed as the npm package `rugsnare`, licensed under Apache-2.0, requires Node.js 18 or newer and has zero runtime npm dependencies. The release currently documented on the official website is 1.7.3.
 
 ## Start here
 
@@ -18,8 +18,8 @@ RugSnare is maintained in the public Paraphern/rugsnare repository. The CLI is d
 
 Start with a trusted MCP configuration. For the documented release, use:
 ```sh
-npx --yes rugsnare@1.7.2 scan --config .mcp.json
-npx --yes rugsnare@1.7.2 diff --config .mcp.json
+npx --yes rugsnare@1.7.3 scan --config .mcp.json
+npx --yes rugsnare@1.7.3 diff --config .mcp.json
 ```
 
 The first command captures the baseline. After reviewing it, keep the generated pin file, signature and public key; keep the private key local. The second command compares the current tool listing. A clean comparison exits with status 0; detected drift exits with status 1. Review changes before approving a new baseline. A stdio configuration can launch local server processes, so do not scan untrusted configurations outside an appropriate isolated environment.
@@ -40,8 +40,8 @@ RugSnare detects changes to observed tool contracts, including names, descriptio
 
 ## Release verification and contact
 
-- [Release 1.7.2](https://github.com/Paraphern/rugsnare/releases/tag/v1.7.2): GitHub release artifacts and notes.
-- [Release integrity](https://rugsnare.com/pin172): published 1.7.2 verification data and Base pin.
+- [Release 1.7.3](https://github.com/Paraphern/rugsnare/releases/tag/v1.7.3): GitHub release artifacts and notes.
+- [Release integrity](https://rugsnare.com/pin173): published 1.7.3 archive hash and npm provenance.
 - [Changelog](https://github.com/Paraphern/rugsnare/blob/main/product/CHANGELOG.md): changes by release.
 - [Security policy](https://github.com/Paraphern/rugsnare/blob/main/SECURITY.md): vulnerability reporting and release signing.
 - [Issue tracker](https://github.com/Paraphern/rugsnare/issues): reproducible bug reports and feature requests.
