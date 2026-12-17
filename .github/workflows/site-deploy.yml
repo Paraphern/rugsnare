@@ -37,7 +37,9 @@ jobs:
           node-version: '22'
       - name: Install pinned deployment CLI
         if: steps.authorization.outputs.ready == 'true'
-        run: npm install --prefix "$RUNNER_TEMP/rugsnare-wrangler" --no-audit --no-fund --save-exact wrangler@4.169.1
+        run: |
+          cp -R .github/locked/wrangler "$RUNNER_TEMP/rugsnare-wrangler"
+          npm ci --prefix "$RUNNER_TEMP/rugsnare-wrangler" --ignore-scripts --no-audit --no-fund
       - name: Deploy existing production Worker and static asset directory
         if: steps.authorization.outputs.ready == 'true'
         env:

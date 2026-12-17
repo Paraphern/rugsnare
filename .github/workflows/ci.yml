@@ -41,6 +41,7 @@ jobs:
         run: |
           go vet ./...
           go test -race ./...
+          go test -run=^$ -fuzz=^FuzzDiffLines$ -fuzztime=15s -parallel=2 .
 
   dogfood:
     runs-on: ubuntu-latest

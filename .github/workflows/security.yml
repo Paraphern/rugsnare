@@ -22,35 +22,22 @@ jobs:
       - run: node .github/scripts/fuzz-contracts.mjs
       - run: python3 .github/scripts/test-reports.py
       - run: bash .github/scripts/test-pr-env.sh
-  codeql:
+  # CodeQL default setup is active on GitHub. Do not upload a second configuration.
+  npm-audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-    strategy:
-      fail-fast: false
-      matrix:
-        language: [javascript-typescript, go]
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - if: matrix.language == 'go'
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          go-version-file: native/go.mod
-      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
-        with:
-          languages: ${{ matrix.language }}
-          build-mode: ${{ matrix.language == 'go' && 'manual' || 'none' }}
-      - if: matrix.language == 'go'
-        working-directory: native
-        run: go build -o "$RUNNER_TEMP/rugsnare-native" .
-      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
-        with:
-          category: /language:${{ matrix.language }}
+          node-version: 22
+      - name: Audit locked CI inputs without executing third-party code
+        run: |
+          for manifest in .github/locked/*/package-lock.json; do
+            (cd "$(dirname "$manifest")" && npm audit --audit-level=high)
+          done
   scorecard:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest

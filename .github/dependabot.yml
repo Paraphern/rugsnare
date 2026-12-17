@@ -12,7 +12,7 @@ updates:
       actions:
         patterns: ["*"]
   - package-ecosystem: npm
-    directory: /product
+    directories: ["/product", "/.github/locked/wrangler"]
     schedule:
       interval: weekly
   - package-ecosystem: gomod
