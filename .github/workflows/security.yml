@@ -63,14 +63,23 @@ jobs:
       - name: Check repository settings and history
         if: github.event_name != 'pull_request'
         env:
-          GITHUB_AUTH_TOKEN: ${{ github.token }}
-        run: '"$RUNNER_TEMP/scorecard" --repo="github.com/$GITHUB_REPOSITORY" --show-details --format=json > "$RUNNER_TEMP/repository.json"'
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # GITHUB_TOKEN cannot read classic protection details. Check the
+          # public protected flag independently without admin permissions.
+          protected=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.protected')
+          echo "main protected: $protected (rule details unavailable to GITHUB_TOKEN)" >> "$GITHUB_STEP_SUMMARY"
+          test "$protected" = true
+          export GITHUB_AUTH_TOKEN="$GH_TOKEN"
+          checks=Binary-Artifacts,CI-Tests,CII-Best-Practices,Code-Review,Contributors,Dangerous-Workflow,Dependency-Update-Tool,Fuzzing,License,Maintained,Packaging,Pinned-Dependencies,SAST,Security-Policy,Signed-Releases,Token-Permissions,Vulnerabilities
+          "$RUNNER_TEMP/scorecard" --repo="github.com/$GITHUB_REPOSITORY" --checks="$checks" --show-details --format=json > "$RUNNER_TEMP/repository.json"
       - name: Summarize completed checks
         if: always()
         run: |
           for name in files repository; do
             file="$RUNNER_TEMP/$name.json"
             if [[ -s "$file" ]]; then
+              jq -r ' .checks[] | "- \(.name): \(.score) — \(.reason | gsub("[\\r\\n]"; " ") | @html)" ' "$file" >> "$GITHUB_STEP_SUMMARY"
               jq -er --arg name "$name" '"Scorecard (\($name)): \(.score)/10"' "$file" >> "$GITHUB_STEP_SUMMARY"
             fi
           done
