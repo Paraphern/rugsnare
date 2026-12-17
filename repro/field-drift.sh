@@ -24,13 +24,15 @@ mkdir -p "$NEW_DIR" "$OLD_DIR" "$WS"
 # bash-side paths must be converted for Windows node.exe (git-bash /tmp/... is an MSYS path)
 to_native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 
-echo "[1/5] installing @modelcontextprotocol/server-filesystem@2026.8.31 ..."
-( cd "$NEW_DIR" && npm init -y >/dev/null 2>&1 \
-  && npm install --no-audit --no-fund --silent @modelcontextprotocol/server-filesystem@2026.8.31 >/dev/null )
+install_locked() {
+  cp "$ROOT/.github/locked/$1/"package{,-lock}.json "$2/"
+  (cd "$2" && npm ci --ignore-scripts --no-audit --no-fund --silent)
+}
 
+echo "[1/5] installing @modelcontextprotocol/server-filesystem@2026.8.31 ..."
+install_locked 2026.8.31 "$NEW_DIR"
 echo "[2/5] installing @modelcontextprotocol/server-filesystem@2026.1.14 ..."
-( cd "$OLD_DIR" && npm init -y >/dev/null 2>&1 \
-  && npm install --no-audit --no-fund --silent @modelcontextprotocol/server-filesystem@2026.1.14 >/dev/null )
+install_locked 2026.1.14 "$OLD_DIR"
 
 write_config() {
   # $1 = output file, $2 = package dir

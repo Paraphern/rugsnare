@@ -1,8 +1,6 @@
 name: Finalize verified release 1.7.2
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/finalize-172.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -31,7 +29,7 @@ jobs:
             gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/tmp/tag.json
           fi
           jq -e --arg sha "$RELEASE_SHA" '.object.type=="commit" and .object.sha==$sha' /tmp/tag.json
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: f4388c449243084dc3479885edef664ae3c3403b
           persist-credentials: false
@@ -61,7 +59,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: f4388c449243084dc3479885edef664ae3c3403b
           persist-credentials: false

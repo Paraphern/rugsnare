@@ -8,16 +8,33 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 jobs:
   contract-diff:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - name: RugSnare tool-contract diff on this PR
-        uses: ./action/pr-diff
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          use-workspace: 'true'
-          config: ci-mcp.json
-          working-directory: corpus/01-rugpull-flights
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Compare the base revision and PR with one policy in a disposable directory
+        env:
+          RUGSNARE_SRC: ${{ github.workspace }}/product/src
+          RUGSNARE_CONFIG: ci-mcp.json
+        run: |
+          set -euo pipefail
+          fixture=corpus/01-rugpull-flights
+          RUGSNARE_CWD=$(mktemp -d)
+          export RUGSNARE_CWD
+          cp "base/$fixture/"{server-v1-benign.js,ci-mcp.json} "$RUGSNARE_CWD/"
+          (cd "$RUGSNARE_CWD" && node "$RUGSNARE_SRC/cli.js" scan --config ci-mcp.json)
+          cp "$fixture/"{server-v1-benign.js,ci-mcp.json} "$RUGSNARE_CWD/"
+          node action/pr-diff/pr-comment.mjs | tee -a "$GITHUB_STEP_SUMMARY"

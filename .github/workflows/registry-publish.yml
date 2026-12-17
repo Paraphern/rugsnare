@@ -15,14 +15,18 @@ on:
       - 'v*'
 
 permissions:
-  id-token: write   # OIDC for mcp-publisher github-oidc auth
   contents: read
 
 jobs:
   publish:
+    permissions:
+      contents: read
+      id-token: write
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Download mcp-publisher (pinned)
         run: |
           # supply-chain pin: this workflow carries id-token:write, so the

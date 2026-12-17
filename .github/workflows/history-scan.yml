@@ -17,7 +17,7 @@ on:
     types: [history-scan]
 
 permissions:
-  contents: write
+  contents: read
 
 # serialize scans: one at a time, queued requests wait
 concurrency:
@@ -29,11 +29,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
@@ -72,13 +72,15 @@ jobs:
           fi
 
       - name: Upload scan result (no git credentials in this job)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: scan-json
           path: /tmp/scan.json
           retention-days: 7
 
   publish:
+    permissions:
+      contents: write
     needs: scan
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -88,10 +90,10 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Download scan result
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: scan-json
-          path: /tmp
+          path: /tmp/history-output
 
       - name: Publish to the scans branch
         run: |
@@ -110,7 +112,7 @@ jobs:
           mkdir -p history
           node -e '
             const fs = require("node:fs");
-            const scan = JSON.parse(fs.readFileSync("/tmp/scan.json", "utf8"));
+            const scan = JSON.parse(fs.readFileSync("/tmp/history-output/scan.json", "utf8"));
             const out = {
               package: process.env.PKG,
               ts: new Date().toISOString(),
@@ -127,7 +129,7 @@ jobs:
             console.log(`wrote history/${slug}.json`);
           '
           git add history
-          SUMMARY=$(node -e 'const s=JSON.parse(require("node:fs").readFileSync("/tmp/scan.json","utf8"));if(s.error||(s.result&&s.result.error)){console.log("fail")}else{console.log(((s.result&&s.result.silentChanges)??(s.silentChanges??0))+"c/"+((s.result&&s.result.checked)??(s.checked??0))+"v")}' 2>/dev/null || echo "fail")
+          SUMMARY=$(node -e 'const s=JSON.parse(require("node:fs").readFileSync("/tmp/history-output/scan.json","utf8"));if(s.error||(s.result&&s.result.error)){console.log("fail")}else{console.log(((s.result&&s.result.silentChanges)??(s.silentChanges??0))+"c/"+((s.result&&s.result.checked)??(s.checked??0))+"v")}' 2>/dev/null || echo "fail")
           git commit -m "scan(history): ${PKG} [skip ci] - ${SUMMARY}" || echo "nothing to commit"
           # re-fetch right before push: another scan may have committed to
           # the scans branch between our initial fetch and now (race condition)
