@@ -23,3 +23,5 @@ node repro/approval/report.mjs unknown <run.jsonl
 ```
 
 The resulting JSON combines operator-supplied hostVersion, approvalMethod and approvalRequested with the case, target, trigger, definitionChanged (whole list ignoring object key order), listRefetched (any subsequent tools/list), refetchedBeforeFirstDispatch (null without a second call), and mockDispatchCount (target requests received after the switch). A late fetch does not change the first-dispatch observation. A fetch does not prove the host inspected the change. Zero calls alone cannot establish blocking. Keep interactive and standing grants separate.
+
+[Cross-client results for RugSnare 1.7.3](results-1.7.3/README.md) include all attempts and a Python count check.
