@@ -39,7 +39,6 @@ jobs:
             (cd "$(dirname "$manifest")" && npm audit --audit-level=high)
           done
   scorecard:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -52,13 +51,34 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: ossf/scorecard-action@62b2cac7ed8198b15735ed49ab1e5cf35480ba46 # v2.4.0
-        with:
-          results_file: results.json
-          results_format: json
-          publish_results: false
+      - name: Verify the official Scorecard release
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --proto-redir '=https' --retry 3 -fsSL https://github.com/ossf/scorecard/releases/download/v5.7.0/scorecard_5.7.0_linux_amd64.tar.gz -o scorecard.tgz
+          echo "3b08ec0a8681806c3e744ec9210742a502c7d66f06f25523b70f7128738235d3  scorecard.tgz" | sha256sum --check
+          tar -xzf scorecard.tgz scorecard
+      - name: Check files in this revision
+        run: '"$RUNNER_TEMP/scorecard" --local=. --show-details --format=json > "$RUNNER_TEMP/files.json"'
+      - name: Check repository settings and history
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_AUTH_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/scorecard" --repo="github.com/$GITHUB_REPOSITORY" --show-details --format=json > "$RUNNER_TEMP/repository.json"'
+      - name: Summarize completed checks
+        if: always()
+        run: |
+          for name in files repository; do
+            file="$RUNNER_TEMP/$name.json"
+            if [[ -s "$file" ]]; then
+              jq -er --arg name "$name" '"Scorecard (\($name)): \(.score)/10"' "$file" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
         with:
           name: scorecard
-          path: results.json
+          path: |
+            ${{ runner.temp }}/files.json
+            ${{ runner.temp }}/repository.json
           if-no-files-found: error
