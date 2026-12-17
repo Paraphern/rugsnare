@@ -1,8 +1,6 @@
 name: Finalize verified release 1.7.1
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/finalize-171.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -58,7 +56,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: 7f8048b76b9dd49bd056364b8bd80cd793fe26d2
           persist-credentials: false

@@ -18,6 +18,13 @@
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 
+// Keep comment credentials out of the environment inherited by MCP children.
+const commentToken = process.env.GITHUB_TOKEN;
+const eventContext = JSON.parse(process.env.GITHUB_CONTEXT || '{}');
+delete process.env.GITHUB_TOKEN;
+delete process.env.GITHUB_CONTEXT;
+delete process.env.GH_TOKEN;
+
 const srcDir = process.env.RUGSNARE_SRC;
 const cwd = process.env.RUGSNARE_CWD || process.cwd();
 const configFile = process.env.RUGSNARE_CONFIG;
@@ -69,10 +76,10 @@ if ((pins.policyVersion ?? null) !== currentPolicy) {
   ].join('\n');
   console.log(body);
   // still post the comment so reviewers see WHY the check failed
-  const ctx0 = JSON.parse(process.env.GITHUB_CONTEXT || '{}');
+  const ctx0 = eventContext;
   const pr0 = ctx0.event?.number ?? Number(process.env.PR_NUMBER ?? 0);
-  if (pr0 && process.env.GITHUB_TOKEN) {
-    const headers = { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'rugsnare-pr-diff' };
+  if (pr0 && commentToken) {
+    const headers = { Authorization: `Bearer ${commentToken}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'rugsnare-pr-diff' };
     const repo0 = process.env.GITHUB_REPOSITORY || ctx0.repository;
     await fetch(`https://api.github.com/repos/${repo0}/issues/${pr0}/comments`, { method: 'POST', headers, body: JSON.stringify({ body }) });
   }
@@ -282,14 +289,14 @@ const body = lines.join('\n');
 console.log(body);
 
 // ---- 3. post or update the PR comment ----
-const ctx = JSON.parse(process.env.GITHUB_CONTEXT || '{}');
+const ctx = eventContext;
 const repo = process.env.GITHUB_REPOSITORY || ctx.repository; // owner/name
 const prNumber = ctx.event?.number ?? Number(process.env.PR_NUMBER ?? 0);
 const api = `https://api.github.com/repos/${repo}`;
 
-if (prNumber && process.env.GITHUB_TOKEN) {
+if (prNumber && commentToken) {
   const headers = {
-    Authorization: `Bearer ${process.env.GITHUB_TOKEN}`,
+    Authorization: `Bearer ${commentToken}`,
     Accept: 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
     'User-Agent': 'rugsnare-pr-diff',

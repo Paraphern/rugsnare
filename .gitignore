@@ -92,3 +92,5 @@ native/test-version.syso
 # wrangler local state (contains account ids)
 .wrangler/
 audits/.weekly-work/
+
+/native/native.exe

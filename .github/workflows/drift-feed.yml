@@ -5,15 +5,17 @@ on:
   workflow_dispatch: {}   # manual trigger
 
 permissions:
-  contents: write          # to commit the feed
+  contents: read
 
 jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
@@ -23,14 +25,42 @@ jobs:
         env:
           DRIFT_FEED_DIR: ${{ github.workspace }}/drift-feed
 
-      - name: Commit feed changes
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: drift-feed-report
+          if-no-files-found: error
+          retention-days: 2
+          path: |
+            drift-feed/latest-snapshot.json
+            drift-feed/changes.jsonl
+
+  publish:
+    needs: scan
+    if: github.repository == 'Paraphern/rugsnare' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: drift-feed-report
+          path: ${{ runner.temp }}/incoming
+      - name: Validate data and stage only fixed report paths
         run: |
+          python3 .github/scripts/stage-report.py drift-feed "$RUNNER_TEMP/incoming"
+          git add -- drift-feed/latest-snapshot.json drift-feed/changes.jsonl
           git config user.name "rugsnare-bot"
-          git config user.email "releases@rugsnare.com"
-          git add drift-feed/
-          if git diff --staged --quiet; then
-            echo "No changes detected — feed is stable"
-          else
-            git commit -m "drift-feed: $(date -u +%Y-%m-%d) scan results"
-            git push
+          git config user.email "actions@users.noreply.github.com"
+          if ! git diff --cached --quiet; then
+            git commit -m "drift-feed: update report [skip ci]"
           fi
+      - name: Push without overwriting concurrent changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git push origin HEAD:refs/heads/main
