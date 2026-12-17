@@ -21,10 +21,25 @@ jobs:
       RELEASE_SHA: 1c398a4cff59eec01e5280af65f14d938934c43c
       TAG: v1.7.3
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: 1c398a4cff59eec01e5280af65f14d938934c43c
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
       - name: Verify published bytes before creating immutable tag
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --retry 3 https://registry.npmjs.org/rugsnare/-/rugsnare-1.7.3.tgz -o rugsnare-1.7.3.tgz
+          curl -fsSL --retry 3 https://registry.npmjs.org/rugsnare/latest -o /tmp/version.json
+          jq -e '.version=="1.7.3" and .name=="rugsnare"' /tmp/version.json
+          if ! curl -fsSL --retry 2 --retry-all-errors https://registry.npmjs.org/rugsnare/-/rugsnare-1.7.3.tgz -o rugsnare-1.7.3.tgz; then
+            echo "Rebuilding tarball from exact release source"
+            (cd product && npm pack --ignore-scripts --pack-destination ..)
+          else
+            echo "Downloaded npm archive"
+          fi
+          test "sha512-$(openssl dgst -sha512 -binary rugsnare-1.7.3.tgz | openssl base64 -A)" = "$(jq -r '.dist.integrity' /tmp/version.json)"
           echo "45cb45e3b44f34e1899573871479fa2756b96c6538a8ebeb5009ebbaa033bcba  rugsnare-1.7.3.tgz" | sha256sum -c -
           curl -fsSL https://registry.npmjs.org/rugsnare/latest | jq -e '.version=="1.7.3"'
           tar -xzf rugsnare-1.7.3.tgz
@@ -35,10 +50,6 @@ jobs:
             gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/tmp/tag.json
           fi
           jq -e --arg sha "$RELEASE_SHA" '.object.type=="commit" and .object.sha==$sha' /tmp/tag.json
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: 1c398a4cff59eec01e5280af65f14d938934c43c
-          persist-credentials: false
       - name: Build and verify desktop extension
         run: |
           python3 tools/build-mcpb.py
@@ -55,7 +66,7 @@ jobs:
           - Upgrade from 1.7.2: review the server with your previous verifier before scanning the trusted build with 1.7.3. The first diff reports POLICY.
           EOF
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" site/download/rugsnare-1.7.3.mcpb --verify-tag --title "RugSnare 1.7.3" --notes-file /tmp/notes.md --latest
+            gh release create "$TAG" rugsnare-1.7.3.tgz site/download/rugsnare-1.7.3.mcpb --verify-tag --title "RugSnare 1.7.3" --notes-file /tmp/notes.md --latest
           fi
           gh release view "$TAG" --json tagName,isDraft,url
   registry:
