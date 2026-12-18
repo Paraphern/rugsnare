@@ -1,0 +1,216 @@
+{
+  "product": {
+    "version": "1.8.0",
+    "srcSha256": "b2e2733bb95ae17dd2cab2753260efd18110fc2a815423a84bcf858471646d07"
+  },
+  "node": "v24.24.0",
+  "platform": "linux",
+  "arch": "x64",
+  "parallelism": 9,
+  "sessions": 4,
+  "calls": 2500,
+  "warmup": 100,
+  "sampleMs": 100,
+  "runs": [
+    {
+      "transport": "stdio",
+      "pair": 1,
+      "targetMode": "off",
+      "completed": 10000,
+      "includingWarmup": {
+        "accepted": 10400,
+        "matched": 0,
+        "correlated": 10400
+      },
+      "elapsedMs": 649.056,
+      "callsPerSec": 15406.991,
+      "latencyMs": {
+        "p50": 0.199,
+        "p95": 0.486,
+        "p99": 1.026,
+        "max": 5.672
+      },
+      "proxyRssMiB": {
+        "start": 173.797,
+        "peak": 191.035,
+        "end": 191.035,
+        "samples": 8
+      }
+    },
+    {
+      "transport": "stdio",
+      "pair": 1,
+      "targetMode": "enforce",
+      "completed": 10000,
+      "includingWarmup": {
+        "accepted": 10400,
+        "matched": 10400,
+        "correlated": 10400
+      },
+      "elapsedMs": 884.116,
+      "callsPerSec": 11310.733,
+      "latencyMs": {
+        "p50": 0.275,
+        "p95": 0.636,
+        "p99": 1.208,
+        "max": 12.565
+      },
+      "proxyRssMiB": {
+        "start": 175.043,
+        "peak": 194.949,
+        "end": 194.949,
+        "samples": 10
+      }
+    },
+    {
+      "transport": "stdio",
+      "pair": 2,
+      "targetMode": "enforce",
+      "completed": 10000,
+      "includingWarmup": {
+        "accepted": 10400,
+        "matched": 10400,
+        "correlated": 10400
+      },
+      "elapsedMs": 846.373,
+      "callsPerSec": 11815.122,
+      "latencyMs": {
+        "p50": 0.276,
+        "p95": 0.607,
+        "p99": 1.233,
+        "max": 4.745
+      },
+      "proxyRssMiB": {
+        "start": 174.891,
+        "peak": 195.723,
+        "end": 195.723,
+        "samples": 10
+      }
+    },
+    {
+      "transport": "stdio",
+      "pair": 2,
+      "targetMode": "off",
+      "completed": 10000,
+      "includingWarmup": {
+        "accepted": 10400,
+        "matched": 0,
+        "correlated": 10400
+      },
+      "elapsedMs": 766.22,
+      "callsPerSec": 13051.082,
+      "latencyMs": {
+        "p50": 0.205,
+        "p95": 0.547,
+        "p99": 1.391,
+        "max": 22.985
+      },
+      "proxyRssMiB": {
+        "start": 173.352,
+        "peak": 190.117,
+        "end": 190.117,
+        "samples": 9
+      }
+    },
+    {
+      "transport": "http",
+      "pair": 1,
+      "targetMode": "off",
+      "completed": 10000,
+      "includingWarmup": {
+        "accepted": 10400,
+        "matched": 0,
+        "correlated": 10400
+      },
+      "elapsedMs": 2328.536,
+      "callsPerSec": 4294.544,
+      "latencyMs": {
+        "p50": 0.796,
+        "p95": 1.548,
+        "p99": 2.997,
+        "max": 24.823
+      },
+      "proxyRssMiB": {
+        "start": 213.273,
+        "peak": 260.27,
+        "end": 260.27,
+        "samples": 25
+      }
+    },
+    {
+      "transport": "http",
+      "pair": 1,
+      "targetMode": "enforce",
+      "completed": 10000,
+      "includingWarmup": {
+        "accepted": 10400,
+        "matched": 10400,
+        "correlated": 10400
+      },
+      "elapsedMs": 2373.014,
+      "callsPerSec": 4214.05,
+      "latencyMs": {
+        "p50": 0.831,
+        "p95": 1.538,
+        "p99": 2.958,
+        "max": 17.788
+      },
+      "proxyRssMiB": {
+        "start": 213.316,
+        "peak": 263.305,
+        "end": 263.305,
+        "samples": 25
+      }
+    },
+    {
+      "transport": "http",
+      "pair": 2,
+      "targetMode": "enforce",
+      "completed": 10000,
+      "includingWarmup": {
+        "accepted": 10400,
+        "matched": 10400,
+        "correlated": 10400
+      },
+      "elapsedMs": 2389.3,
+      "callsPerSec": 4185.326,
+      "latencyMs": {
+        "p50": 0.796,
+        "p95": 1.652,
+        "p99": 3.177,
+        "max": 24.676
+      },
+      "proxyRssMiB": {
+        "start": 214.797,
+        "peak": 268.703,
+        "end": 268.703,
+        "samples": 25
+      }
+    },
+    {
+      "transport": "http",
+      "pair": 2,
+      "targetMode": "off",
+      "completed": 10000,
+      "includingWarmup": {
+        "accepted": 10400,
+        "matched": 0,
+        "correlated": 10400
+      },
+      "elapsedMs": 2513.602,
+      "callsPerSec": 3978.355,
+      "latencyMs": {
+        "p50": 0.743,
+        "p95": 1.759,
+        "p99": 3.878,
+        "max": 92.44
+      },
+      "proxyRssMiB": {
+        "start": 214.379,
+        "peak": 260.328,
+        "end": 260.328,
+        "samples": 26
+      }
+    }
+  ]
+}

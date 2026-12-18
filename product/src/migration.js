@@ -78,7 +78,7 @@ function readBaseline(cwd) {
   const envelope = Buffer.from(JSON.stringify({
     version: 1, pins: bytes.toString('base64'), signature: signature?.toString('base64') ?? null
   }) + '\n');
-  return { pins, key, bytes, signature, envelope, id: hash(envelope) };
+  return { pins, key, bytes, signature, envelope, id: hash(envelope), verdict };
 }
 
 function saveBackup(cwd, current) {
@@ -146,8 +146,14 @@ function rollback(cwd, id) {
 
 // Only called after a complete, successful review. The previous trusted key
 // must verify the staged signature. A signer cannot silently rotate that key.
-export function commitMigration(cwd, pins) {
+export function commitMigration(cwd, pins, initial) {
   const current = readBaseline(cwd);
+  if (initial && (!initial.bytes || !current.bytes.equals(initial.bytes) ||
+      initial.verdict.status !== current.verdict.status ||
+      initial.verdict.fingerprint !== current.verdict.fingerprint ||
+      initial.verdict.keySource !== current.verdict.keySource)) {
+    throw new Error('The baseline or key changed during discovery. Stop other writers and review again before migrating.');
+  }
   return install(cwd, current, stage => {
     savePins({ ...pins, policyVersion: policyVersionFor() }, stage);
     if (process.platform !== 'win32') fs.chmodSync(pinsPath(stage), 0o600);

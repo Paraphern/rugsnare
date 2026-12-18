@@ -114,6 +114,6 @@ sha256sum rugsnare-1.7.3.tgz
 
 The published SHA-256 is `45cb45e3b44f34e1899573871479fa2756b96c6538a8ebeb5009ebbaa033bcba`. The [build attestation](https://search.sigstore.dev/?logIndex=4451289707) identifies source commit `1c398a4cff59eec01e5280af65f14d938934c43c`.
 
-RugSnare has zero npm runtime dependencies. The 1.8.0 candidate contains 656 package tests. To run it from a checkout, use `cd product && npm test`.
+RugSnare has zero npm runtime dependencies. The 1.8.0 candidate contains 688 package tests. To run it from a checkout, use `cd product && npm test`.
 
 [Security policy](SECURITY.md) · [Release procedure](DEPLOY.md) · [Installation in Chinese](llms-install.zh.md) · [Installation in Japanese](llms-install.ja.md) · [Apache 2.0 license](LICENSE)

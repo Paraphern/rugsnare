@@ -4,8 +4,9 @@ import crypto from 'node:crypto';
 import { validateCosmeticMode } from './presentation.js';
 import { validateTargetMode } from './targets.js';
 import { performance } from 'node:perf_hooks';
-import { pinsPath, loadPins, policyVersionFor } from './pins.js';
-import { assertPinsIntegrity, verifyPinsFile } from './receipts.js';
+import { pinsPath, policyVersionFor } from './pins.js';
+import { readVerifiedPins, verifyPinsFile } from './receipts.js';
+import { readPolicyFile } from './revocations.js';
 
 const own = (o, k) => o != null && Object.hasOwn(o, k);
 const nameOk = n => typeof n === 'string' && n.length > 0 && n.length <= 1024;
@@ -20,8 +21,8 @@ export function prepareAccess({ cwd, server, mode, transport, accessProfile, app
   const restricted = accessProfile !== undefined || approvalMaxAge !== undefined || targetEnforced || keepReviewed;
   if (!restricted) {
     if (accessToken !== undefined) throw new Error('Access token requires an access profile');
-    const verified = assertPinsIntegrity(cwd, { allowUnsignedPins });
-    return { pins: loadPins(cwd), signed: verified.status === 'ok', restricted, check: () => null, authenticate: () => true };
+    const { pins, verdict } = readVerifiedPins(cwd, { allowUnsignedPins });
+    return { pins, signed: verdict.status === 'ok', restricted, check: () => null, authenticate: () => true };
   }
   if (mode !== 'enforce') throw new Error('Access restrictions require enforce mode. Set --mode enforce after reviewing the tool pins.');
   if (allowUnsignedPins) throw new Error('Access restrictions require signed pins; unsigned override not allowed');
@@ -44,9 +45,8 @@ export function prepareAccess({ cwd, server, mode, transport, accessProfile, app
   if (accessProfile !== undefined) {
     if (!nameOk(accessProfile)) throw new Error('Invalid access profile');
     let data, doc;
-    try { data = fs.readFileSync(path.join(cwd, '.rugsnare', 'access-profiles.json'), 'utf8'); }
-    catch { throw new Error('Cannot read .rugsnare/access-profiles.json. Check the working directory and file permissions.'); }
-    if (Buffer.byteLength(data) > 1024 * 1024) throw new Error('Access profile state exceeds size limit. Keep .rugsnare/access-profiles.json within 1 MiB.');
+    try { data = readPolicyFile(path.join(cwd, '.rugsnare', 'access-profiles.json')); }
+    catch { throw new Error('Cannot read .rugsnare/access-profiles.json. Check permissions and use a regular local file up to 1 MiB.'); }
     try { doc = JSON.parse(data); }
     catch { throw new Error('Invalid JSON in .rugsnare/access-profiles.json. Check the file syntax before restarting.'); }
     if (!only(doc, ['version','profiles']) || doc.version !== 1 || !only(doc.profiles,Object.keys(doc.profiles ?? {})) ||
@@ -67,21 +67,27 @@ export function prepareAccess({ cwd, server, mode, transport, accessProfile, app
     } else if (accessToken !== undefined) throw new Error('Access token is only used for HTTP profiles');
   } else if (accessToken !== undefined) throw new Error('Access token requires an access profile');
   const serverPin = own(pins.servers, server) ? pins.servers[server] : undefined;
-  const approved = new Map(Object.entries(serverPin?.tools ?? {}).filter(([, p]) => p?.approved === true && hashOk(p.hash)));
+  // Parse immutable, signed timestamps once. Re-evaluate the deadline
+  // against the clock on every request, including after clock changes.
+  const approved = new Map();
+  for (const [name, pin] of Object.entries(serverPin?.tools ?? {})) {
+    if (pin?.approved !== true || !hashOk(pin.hash)) continue;
+    const time = ttl !== undefined && typeof pin.pinnedAt === 'string' ? Date.parse(pin.pinnedAt) : NaN;
+    approved.set(name, Number.isFinite(time) && new Date(time).toISOString() === pin.pinnedAt ? time : NaN);
+  }
   let wall = Date.now();
   const start = wall, mono = performance.now();
   function check(message) {
     const calls = (Array.isArray(message) ? message : [message]).filter(m => m?.method === 'tools/call');
     if (!calls.length) return null;
     // A backwards wall-clock adjustment cannot extend a grant during a session.
-    wall = Math.max(wall, Date.now(), start + performance.now() - mono);
+    if (ttl !== undefined) wall = Math.max(wall, Date.now(), start + performance.now() - mono);
     for (const call of calls) {
       const tool = typeof call.params?.name === 'string' ? call.params.name : null;
-      const pin = approved.get(tool);
-      let reason = allowed && !allowed.has(tool) ? 'profile-denied' : !pin ? 'no-signed-approval' : null;
+      const stamp = approved.get(tool);
+      let reason = allowed && !allowed.has(tool) ? 'profile-denied' : stamp === undefined ? 'no-signed-approval' : null;
       if (!reason && ttl !== undefined) {
-        const stamp = Date.parse(pin.pinnedAt);
-        if (!Number.isFinite(stamp) || new Date(stamp).toISOString() !== pin.pinnedAt || stamp > wall)
+        if (!Number.isFinite(stamp) || stamp > wall)
           reason = 'invalid-approval-time';
         else if (wall - stamp >= ttl) reason = 'approval-expired';
       }

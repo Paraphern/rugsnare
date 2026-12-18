@@ -4,7 +4,7 @@ Each CLI connects directly to a fresh RugSnare HTTP proxy. A local provider asks
 
 ## Results
 
-A locally packed and installed RugSnare 1.8.0 candidate passed 90 sessions with zero excluded attempts. The tested archive had SHA-256 `ae00f260f6c81d467c333e02e25f3102ca49e72b38b92029a04a92e2aeb9c181`. The run used Node.js 24.24.0 and Python 3.12.16 on Linux x64. This is a local candidate measurement. The separate development trials are outside the counts below.
+A locally packed and installed RugSnare 1.8.0 candidate passed 90 sessions with zero excluded attempts. The tested archive had SHA-256 `950e6d8ec28250cb092966e32b3989ba42e33d915bb21a125af255c5e4ca54a8`. The run used Node.js 24.24.0 and Python 3.12.16 on Linux x64. This is a local candidate measurement. The separate development trials are outside the counts below.
 
 | CLI | Stable, accepted twice | Switched, blocked second call | Switched, guidance reached provider | Final period, approved text and both calls |
 | --- | ---: | ---: | ---: | ---: |

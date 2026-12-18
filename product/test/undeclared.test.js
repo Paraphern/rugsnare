@@ -31,7 +31,12 @@ function stdioHarness({ cwd, mode = 'observe' }) {
   const serverSide = [];
   streams.server.stdin.on('data', (d) => serverSide.push(d.toString()));
   createProxy({ name: 'svc', streams, mode, config: {}, cwd, writeOut: (s) => out.push(s), writeErr: (s) => err.push(s) });
-  const toolsList = (tools) => streams.server.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { tools } }) + '\n');
+  let listSequence = 0;
+  const toolsList = (tools) => {
+    const id = 'list-' + (++listSequence);
+    streams.clientIn.write(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/list', params: {} }) + '\n');
+    streams.server.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result: { tools } }) + '\n');
+  };
   const call = (id, tool) => streams.clientIn.write(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: tool, arguments: {} } }) + '\n');
   return { streams, out, err, serverSide, toolsList, call };
 }

@@ -4,6 +4,7 @@ import { prepareAccess } from './access.js';
 import { canonicalJson } from './hash.js';
 import { loadConfig } from './alerts.js';
 import { policyVersionFor } from './pins.js';
+import { assertSeparateToken } from './proxy-http.js';
 import { createRevocationGuard } from './revocations.js';
 import { inspectTarget, listTargets, targetReasons } from './targets.js';
 import { originalOf } from './wrap.js';
@@ -54,12 +55,13 @@ function checkWrappers(configs, config, parseRuntimeArgs, print, warn) {
 
 // Compare only credentials the operator supplied for this launch. Do not fetch
 // external credentials, print header names or resolve arbitrary providers.
-function checkHttpAuth(entry, token, problems) {
+function checkHttpAuth(url, entry, token, problems) {
   const auth = entry?.auth;
-  const values = [...Object.values(entry?.headers ?? {}), auth?.token, auth?.value];
+  const values = [...Object.entries(entry?.headers ?? {}).flat(), auth?.header, auth?.token, auth?.value];
   const resolved = v => String(v ?? '').replace(/\$\{(\w+)\}/g, (_, key) => process.env[key] ?? '');
-  if (values.some(value => resolved(value).includes(token))) {
-    problems.push('The local profile token is also in upstream credentials. Use separate tokens before starting the HTTP proxy.');
+  try { assertSeparateToken(url, token, values.map(resolved)); }
+  catch {
+    problems.push('The local profile token is also in the upstream URL or credentials. Use separate tokens before starting the HTTP proxy.');
   }
 }
 
@@ -90,7 +92,7 @@ function inspectAccess(cwd, launch, config, auth, warn, problems) {
     } else problems.push('This launch failed access validation. Check --mode enforce, signed tool pins and any unsigned override. See rugsnare run --help.');
     return;
   }
-  if (launch.url && token) checkHttpAuth(auth, token, problems);
+  if (launch.url && token) checkHttpAuth(launch.url, auth, token, problems);
   const sp = Object.hasOwn(access.pins?.servers ?? {}, server) ? access.pins.servers[server] : null;
   const tools = Object.keys(sp?.tools ?? {});
   if (!tools.length) warn('No tool pins for this server. Check --name and review the catalog before enforcing.');

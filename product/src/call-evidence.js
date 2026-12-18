@@ -4,7 +4,7 @@ import { logEvent } from './events.js';
 // Only valid response envelopes count as replies; a result may still be a
 // fabricated server claim. Neither transport submission nor a reply proves
 // a remote side effect occurred.
-function responseStatus(msg, id) {
+export function responseStatus(msg, id) {
   if (!msg || msg.jsonrpc !== '2.0' || msg.id !== id || Object.hasOwn(msg, 'method')) return null;
   const result = Object.hasOwn(msg, 'result'), error = Object.hasOwn(msg, 'error');
   if (result === error) return null;
@@ -73,10 +73,12 @@ export function createCallEvidence({ cwd, server, transport, mode, proxySessionI
     const entry = pending.get(msg.id);
     if (!status) {
       // A server-initiated request may use the same id in the other direction.
-      // A malformed reply, however, has already occupied the client's reply
-      // slot. Do not send a second response for that id at disconnect.
-      if (!Object.hasOwn(msg, 'method')) entry.replySeen = true;
-      return;
+      if (Object.hasOwn(msg, 'method')) return;
+      // The client gets one explicit unknown result for this malformed
+      // envelope. Do not report the same call again at disconnect.
+      pending.delete(msg.id);
+      log('call-outcome', entry, 'unknown-no-valid-response');
+      return 'unknown-no-valid-response';
     }
     pending.delete(msg.id);
     log('call-outcome', entry, status);
@@ -87,10 +89,10 @@ export function createCallEvidence({ cwd, server, transport, mode, proxySessionI
     const unanswered = [];
     for (const [id, entry] of pending) {
       log('call-outcome', entry, 'unknown-session-ended');
-      if (!entry.replySeen) unanswered.push(id);
+      unanswered.push(id);
     }
     pending.clear();
     return unanswered;
   }
-  return { dispatched, finish, receive, close };
+  return { dispatched, finish, receive, close, pendingCall: id => pending.has(id) };
 }

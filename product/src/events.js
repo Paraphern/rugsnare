@@ -12,8 +12,16 @@ const EVENTS_FILE = 'events.jsonl';
 export function logEvent(event, cwd = process.cwd()) {
   const entry = { ts: new Date().toISOString(), ...event };
   try {
-    fs.mkdirSync(rugsnareDir(cwd), { recursive: true });
-    fs.appendFileSync(path.join(rugsnareDir(cwd), EVENTS_FILE), JSON.stringify(entry) + '\n');
+    const file = eventsPath(cwd);
+    const line = JSON.stringify(entry) + '\n';
+    // Keep an append per event so trim/rotation takes effect immediately.
+    // The operator directory normally already exists.
+    try { fs.appendFileSync(file, line); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.appendFileSync(file, line);
+    }
   } catch {
     // Logging must never break the proxy hot path.
   }

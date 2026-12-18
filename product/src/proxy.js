@@ -11,7 +11,7 @@ import { canaryEnabled, appendTrace, capPayload, MAX_PENDING } from './canary.js
 import { scanResult, resultSummary } from './results.js';
 import { loadVault, substituteArgs, redactResult } from './vault.js';
 import { prepareAccess } from './access.js';
-import { createCallEvidence } from './call-evidence.js';
+import { createCallEvidence, responseStatus } from './call-evidence.js';
 import { rpcError, requestId, budgetError, policyError, quarantineDescription, label } from './diagnostics.js';
 import { createRevocationGuard } from './revocations.js';
 
@@ -69,6 +69,16 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   const declaredTools = new Set(); // tool names seen in tools/list responses
   const undeclaredAlerted = new Set(); // one advisory per undeclared tool name
   let hasSeenToolsList = false;
+  // Only an answer to a pending tools/list can change the catalog. A tool
+  // may legitimately return its own "tools" array as application data.
+  const listings = new Map();
+  let generation = 0;
+  let appliedGeneration = 0;
+  let catalogFailed = false;
+  let nextCursor;
+  const validTool = t => t && typeof t.name === 'string' && t.name.length > 0
+    && (t.description === undefined || typeof t.description === 'string')
+    && t.inputSchema && typeof t.inputSchema === 'object' && !Array.isArray(t.inputSchema);
 
   // After invalidation only our own complete, current snapshot can grant
   // access. A delayed host response must never reopen a quarantined name.
@@ -85,6 +95,8 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     streams.server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: refresh.id, method: 'tools/list', params }) + '\n');
   }
   function invalidate() {
+    appliedGeneration = ++generation;
+    nextCursor = undefined;
     snapshot = new Set();
     refreshFailed = false;
     if (refresh) clearTimeout(refresh.timer);
@@ -173,6 +185,13 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
             approvedPinHash: approvedPinHash(revocation.tool), ...revocation }, cwd);
       return reject(msg, rpcError(revocation.reason));
     }
+    if (msg?.method && (listings.has(msg.id) ||
+        (msg.method === 'tools/list' && (requestId(msg) === null || evidence.pendingCall(msg.id) || listings.size >= 256)))) {
+      return reject(msg, rpcError('invalid-request', {
+        message: 'Catalog requests require a unique request ID and at most 256 outstanding lists.',
+        action: 'Wait for pending requests to complete and use a fresh string or numeric ID.',
+      }));
+    }
     try {
       // JSON-RPC batch (array of messages) is an enforcement blind spot
       // (T-039 F-1): the per-message gates below never see inside it, so an
@@ -183,9 +202,19 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           logEvent({ kind: 'batch-reject', server: name, entries: msg.length }, cwd);
           return reject(msg, rpcError('batch-rejected'));
         }
+        const denied = msg.find(m => m?.method === 'tools/call' && disabled.includes(m.params?.name));
+        if (denied) {
+          logEvent({ kind: 'kill-switch-block', server: name, tool: denied.params.name, batch: true }, cwd);
+          return reject(msg, rpcError('tool-disabled'));
+        }
         logEvent({ kind: 'batch-forward', server: name, entries: msg.length }, cwd);
       }
-      if (msg.method === 'tools/call' && msg.params) {
+      if (msg.method === 'tools/call') {
+        if (typeof msg.params?.name !== 'string' || !msg.params.name) {
+          return reject(msg, rpcError('invalid-request', {
+            action: 'Supply a non-empty tool name in params.name.',
+          }));
+        }
         // Fail-closed for unknown-in-session names (REVIEW T-031 / T-034):
         // before the first tools/list there is no allowed-cache, so in enforce
         // a call to a name that is not even in the pin is unknown - block it.
@@ -194,13 +223,13 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // T-039 F-2: own-property lookups only - 'constructor'/'toString'/
         // '__proto__' must not resolve through Object.prototype.
         if (mode === 'enforce' && (
-          (snapshot !== null && !snapshot.has(msg.params.name))
+          catalogFailed || (snapshot !== null && !snapshot.has(msg.params.name))
           || quarantinedTools.has(msg.params.name)
           || (Object.hasOwn(serverPin.tools, msg.params.name) && serverPin.tools[msg.params.name].approved === false)
           || (!hasSeenToolsList && !Object.hasOwn(serverPin.tools, msg.params.name))
         )) {
           const tool = msg.params.name;
-          const reason = refresh ? 'catalog-refreshing' : refreshFailed ? 'catalog-unavailable' :
+          const reason = refresh ? 'catalog-refreshing' : refreshFailed || catalogFailed ? 'catalog-unavailable' :
             disabled.includes(tool) ? 'tool-disabled' : !approvedPinHash(tool) ? 'tool-unapproved' :
             quarantinedTools.has(tool) ? 'contract-changed' : 'tool-absent';
           logEvent({ kind: 'quarantine-call-block', server: name, tool, reason }, cwd);
@@ -222,6 +251,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         if (hasSeenToolsList && !declaredTools.has(msg.params.name)) {
           if (mode === 'enforce') {
             logEvent({ kind: 'undeclared-tool-block', server: name, tool: msg.params.name, note: 'tool not in tools/list' }, cwd);
+            if (approvedPinHash(msg.params.name)) return reject(msg, rpcError('tool-absent'));
             return reject(msg, rpcError('tool-undeclared', { message: 'UNDECLARED TOOL. This tool was never listed in tools/list.' }));
           } else if (!undeclaredAlerted.has(msg.params.name)) {
             undeclaredAlerted.add(msg.params.name);
@@ -327,9 +357,13 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         if (pendingCalls.size >= MAX_PENDING) pendingCalls.delete(pendingCalls.keys().next().value);
         pendingCalls.set(msg.id, { tool:msg.params?.name, args:canaryArgs, t0:Date.now() });
       }
+      if (msg?.method === 'tools/list') {
+        listings.set(msg.id, { cursor: msg.params?.cursor, generation: ++generation });
+      }
       streams.server.stdin.write(out + '\n');
       evidence.dispatched(msg);
     } catch {
+      if (msg?.method === 'tools/list') listings.delete(msg.id);
       logEvent({ kind: 'proxy-write-fail', server: name, reason: 'upstream-unknown' }, cwd);
       pendingCalls?.delete(msg?.id);
       if (msg?.id !== undefined) reject(msg, rpcError('upstream-unknown'));
@@ -349,7 +383,10 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       return;
     }
 
-    evidence.receive(msg);
+    if (evidence.receive(msg) === 'unknown-no-valid-response') {
+      pendingCalls?.delete(msg.id);
+      return reject(msg, rpcError('upstream-unknown'));
+    }
     if (mode === 'enforce' && msg?.method === 'notifications/tools/list_changed') {
       invalidate();
       writeOut(line);
@@ -360,8 +397,8 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       if (!refresh || msg.id !== refresh.id) return;
       const page = msg.result?.tools;
       const cursor = msg.result?.nextCursor;
-      if (msg.jsonrpc !== '2.0' || msg.error || msg.method || !Array.isArray(page)
-          || page.some(t => !t || typeof t.name !== 'string' || !t.name || !t.inputSchema || typeof t.inputSchema !== 'object' || Array.isArray(t.inputSchema))
+      if (responseStatus(msg, msg.id) !== 'result-received' || !Array.isArray(page)
+          || !page.every(validTool)
           || refresh.tools.length + page.length > 10000
           || (cursor !== undefined && (typeof cursor !== 'string' || !cursor || refresh.cursors.has(cursor) || refresh.cursors.size >= 99))) {
         clearTimeout(refresh.timer);
@@ -379,6 +416,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       clearTimeout(refresh.timer);
       msg.result.tools = refresh.tools;
       refresh = null;
+      catalogFailed = false;
       declaredTools.clear();
     }
 
@@ -405,16 +443,47 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       }
     }
 
-    comparePresentation(msg?.result,serverPin,cosmeticMode,reportPresentation);
-    const tools = msg?.result?.tools;
+    const listing = msg && !Object.hasOwn(msg, 'method') && listings.get(msg.id);
+    if (listing) {
+      listings.delete(msg.id);
+      if (listing.generation < appliedGeneration || (listing.cursor != null && listing.cursor !== nextCursor)) {
+        return reject(msg, rpcError('catalog-unavailable', {
+          message: 'A newer listing superseded this response or the page cursor no longer matches.',
+          action: 'Refresh tools/list from the first page before trying again.',
+        }));
+      }
+      const status = responseStatus(msg, msg.id);
+      if (status !== 'rpc-error') {
+        appliedGeneration = listing.generation;
+        const cursor = msg.result?.nextCursor;
+        if (status !== 'result-received' || !Array.isArray(msg.result?.tools) || !msg.result.tools.every(validTool)
+            || (cursor != null && (typeof cursor !== 'string' || !cursor || cursor === listing.cursor))) {
+          catalogFailed = true;
+          declaredTools.clear();
+          nextCursor = undefined;
+          return reject(msg, rpcError('catalog-unavailable', {
+            message: 'The server returned an invalid tool catalog.',
+            action: 'Check the names, input schemas and paging cursor in tools/list, then request a fresh catalog.',
+          }));
+        }
+        catalogFailed = false;
+        if (listing.cursor == null) declaredTools.clear();
+        nextCursor = cursor;
+      }
+    }
+    const catalog = internal || (listing && !msg.error);
+    if (catalog) comparePresentation(msg.result,serverPin,cosmeticMode,reportPresentation);
+    const tools = catalog ? msg.result.tools : undefined;
 
     // Populate the declared surface: every tools/list response tells us which
     // tools the server ADMITS to having. Tools called but never listed here
     // are undeclared (progressive-discovery surface).
+    const conflicts = listing?.cursor != null ? new Set() : null;
     if (Array.isArray(tools)) {
       hasSeenToolsList = true;
       for (const t of tools) {
-        if (t?.name) declaredTools.add(t.name);
+        if (conflicts && declaredTools.has(t.name) && quarantinedTools.has(t.name)) conflicts.add(t.name);
+        declaredTools.add(t.name);
       }
     }
 
@@ -450,7 +519,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     if (Array.isArray(tools) && tools.length > 0) {
       const verdicts = tools.map((tool) => {
         const hash = toolHash(tool);
-        const pin = serverPin.tools[tool.name];
+        const pin = Object.hasOwn(serverPin.tools, tool.name) ? serverPin.tools[tool.name] : undefined;
         // annotation flip with an identical hash: text+schema unchanged, but the
         // behavioral hints changed (e.g. readOnlyHint:true -> destructive) - still drift
         const outputFlip = Boolean(pin) && (pin.outputHash ?? null) !== computeOutputHash(tool);
@@ -497,7 +566,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // A conflicting definition must quarantine the whole name: an
         // unchanged duplicate cannot grant access to its drifted sibling.
         for (const v of verdicts) {
-          if (v.status !== 'UNCHANGED' || v.pin?.approved !== true) allowed.delete(v.tool.name);
+          if (v.status !== 'UNCHANGED' || v.pin?.approved !== true || conflicts?.has(v.tool.name)) allowed.delete(v.tool.name);
         }
         const blocked = verdicts.filter((v) => !allowed.has(v.tool.name));
         // kill-switch: a disabled tool is hidden from the contract in enforce

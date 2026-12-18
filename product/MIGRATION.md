@@ -27,6 +27,8 @@ These two commands work locally. The first reports the versions, number of serve
 
 If a key exists but the old pins are unsigned, verify their origin and re-sign the reviewed definitions with the previous CLI first. Use the original signing machine for signed upgrades. A machine with only the public key can verify the baseline but cannot sign the replacement.
 
+An unchanged scan of a current signed baseline can run with only the public key. If the scan would change the saved bytes, repeat it on the machine with the matching private key. When RugSnare reports a missing signature, a changed key or a modified baseline, stop all writers and restore the reviewed `pins.json`, `pins.sig` and `pins.pub.pem` together. Check the key fingerprint against a trusted copy before continuing.
+
 ## 2. Check launch options
 
 Place every proxy option **before** `--`. Older versions could consume proxy options from the server's arguments. Version 1.8.0 stops ambiguous launches and names the option to move. A missing runtime configuration uses the defaults. An unreadable or malformed configuration stops startup.
@@ -41,6 +43,9 @@ This checks local defaults and a proposed launch. It does not start a child, ope
 - If the server itself needs an option with the same name, add `--pass-server-options` before `--` only after confirming the intent. Set the proxy's own protections separately.
 - `wrap SERVER` and `unwrap SERVER` take only a server name. For custom checks, configure `run` directly. Keep the original, unwrapped configuration for `scan`, `diff` and `approve`. A wrapper points at a proxy and does not identify the original server for review.
 - `--mode observe` reports contract changes. Use `--mode enforce` to quarantine changes. Destination checks default to `off`. Description checks default to `strict`. Review the choices with `explain modes`. Revocations and disabled tools still apply.
+- For HTTP, an explicit `--config` must include the named server. Match `--url` to its original endpoint before using saved credentials. Keep the local profile token separate from upstream URLs and headers. Use environment-backed headers for secrets. URLs can appear in stored definitions and launch commands.
+- Keep `revocations.json` and `access-profiles.json` as regular files under `.rugsnare`, each at most 1 MiB. Use atomic replacement when updating revocations. Restart after a profile change.
+- Repair a damaged `.rugsnare/config.json` before using `config set`. The command preserves unreadable settings. Routine summaries hide private webhook details. Run `config get alertWebhook` only in a private terminal.
 
 ## 3. Migrate the complete baseline
 
@@ -67,6 +72,8 @@ A complete scan with a changed verifier version also saves the previous baseline
 - `blocked` means the proxy stopped this request locally. Check the reason, the named argument and the recommended action.
 - `unknown` means an operation may already have run. Verify its effect independently before retrying. A one-use approval is spent before submission and remains spent after restart.
 - For stdio, keep request IDs unique. After a reused ID or more than 4,096 distinct IDs, the proxy warns that response matching is unreliable. Start a fresh session. The proxy avoids attributing a lost response to an ambiguous ID.
+- For `catalog-unavailable`, check the server response and restart discovery from the first `tools/list` page. Use only the cursor received on the previous page. If a tool disappears from the current catalog, `tool-absent` means you need to confirm that the server still offers it. For a failed private refresh, reconnect.
+- Send one call at a time when troubleshooting. An emergency revocation or a disabled tool blocks the entire batch even in observe mode. Enforce mode rejects all request batches.
 
 ## 5. Restore the previous baseline if needed
 

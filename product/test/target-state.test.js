@@ -110,3 +110,46 @@ test('the tool and server selectors must match a verified pin and cannot be gues
   request.params._meta={target:'project-A',verified:true};
   assert.equal(gate().check(request).data.reason,'target-changed');
 });
+
+test('fresh bytes decide each call even when the file size and timestamp are unchanged', t => {
+  const { dir, file, approve, gate } = fixture(t);
+  approve({ context: 'active' });
+  fs.mkdirSync(path.join(dir, 'contexts'));
+  const current = path.join(dir, 'contexts', 'active.json');
+  const fixed = new Date('2025-01-01T00:00:00Z');
+  function select(target) {
+    fs.writeFileSync(current, JSON.stringify({ version: 1, target }));
+    fs.utimesSync(current, fixed, fixed);
+  }
+  select('project-A');
+  fs.utimesSync(file, fixed, fixed);
+  const g = gate();
+  assert.equal(g.check(msg()), null);
+  select('project-B');
+  assert.equal(g.check(msg()).data.reason, 'target-changed');
+  select('project-A');
+  assert.equal(g.check(msg()), null);
+  const original = fs.readFileSync(file, 'utf8');
+  fs.writeFileSync(file, original.replace('project-A', 'project-B'));
+  fs.utimesSync(file, fixed, fixed);
+  assert.equal(g.check(msg()).data.reason, 'target-state-changed');
+  fs.writeFileSync(file, original);
+  assert.equal(g.check(msg()).data.reason, 'target-state-changed');
+});
+
+test('a change to another approval is verified from one read of the live store', t => {
+  const { file, approve, gate } = fixture(t);
+  approve();
+  const g = gate();
+  approve({ tool: 'another' });
+  let opens = 0;
+  const open = fs.openSync;
+  t.mock.method(fs, 'openSync', (name, ...args) => {
+    if (name === file) opens++;
+    return open(name, ...args);
+  });
+  assert.equal(g.check(msg()), null);
+  assert.equal(opens, 1);
+  assert.equal(g.check(msg()), null);
+  assert.equal(opens, 2);
+});

@@ -13,9 +13,28 @@ import { canaryEnabled, appendTrace, capPayload } from './canary.js';
 import { evaluateCall, loadPolicies } from './policies.js';
 import { loadVault, substituteArgs, redactResult } from './vault.js';
 import { prepareAccess } from './access.js';
-import { createCallEvidence } from './call-evidence.js';
+import { createCallEvidence, responseStatus } from './call-evidence.js';
 import { rpcError, requestId, budgetError, policyError, quarantineDescription, label, upstreamError } from './diagnostics.js';
 import { createRevocationGuard } from './revocations.js';
+
+export function assertCredentialEndpoint(url, authConfig) {
+  if (!authConfig || !Object.hasOwn(authConfig, 'url') ||
+      (!authConfig.auth && !Object.keys(authConfig.headers ?? {}).length)) return;
+  let matches = false;
+  try { matches = new URL(authConfig.url).href === new URL(url).href; } catch { /* never echo credentials */ }
+  if (!matches) throw new Error('Upstream credential mismatch. Match --url to the original HTTP entry for --name or supply a reviewed --config for this endpoint. No credentials were sent.');
+}
+
+export function assertSeparateToken(url, token, headers = {}) {
+  if (!token) return;
+  // The token is ASCII hex. Decode escaped bytes independently so an unrelated
+  // malformed escape cannot suppress the check for the rest of the URL.
+  const containsToken = value => String(value).includes(token) ||
+    String(value).replace(/%([a-f0-9]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))).includes(token);
+  if (containsToken(url) || Object.entries(headers).some(([k, v]) => containsToken(k) || containsToken(v))) {
+    throw new Error('The local access token also appears in the upstream URL or headers. Use a separate credential for this proxy and check its environment variable.');
+  }
+}
 
 /**
  * HTTP-based live proxy: sits between an MCP client and a remote HTTP MCP
@@ -33,6 +52,9 @@ import { createRevocationGuard } from './revocations.js';
 
 export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, accessProfile, approvalMaxAge, targetMode = 'off', cosmeticMode = 'strict', accessToken }) {
   const access = prepareAccess({ cwd, server: name, mode, transport: 'http', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode });
+  assertCredentialEndpoint(targetUrl, authConfig);
+  const targetHeaders = resolveAuth(authConfig ?? {});
+  assertSeparateToken(targetUrl, accessToken, targetHeaders);
   const pins = access.pins;
   const proxySessionId = crypto.randomUUID();
   const writeNotice = (s) => process.stderr.write(s + '\n');
@@ -67,19 +89,22 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   // trivial - no pending-id map like the stdio proxy needs.
   const canary = canaryEnabled(config);
 
-  // Undeclared tool detection (same as stdio proxy): tools called but never
-  // listed in tools/list = progressive-discovery surface outside user approval.
-  // Activated only after the first tools/list response.
+  // Keep the current listing across pages, never across independent catalogs.
   const quarantinedTools = new Set();
   const declaredTools = new Set();
   const undeclaredAlerted = new Set();
   let hasSeenToolsList = false;
 
-  const targetHeaders = resolveAuth(authConfig ?? {});
-  if (accessToken && Object.values(targetHeaders).some(v => String(v).includes(accessToken))) {
-    throw new Error('The local access token also appears in upstream headers. Use a separate credential for this proxy and check its environment variable.');
-  }
+  let catalogSequence = 0, appliedCatalog = 0;
+  let catalogFailed = false;
+  let nextCursor;
   let sessionId = null;
+  function invalidateCatalog(order) {
+    appliedCatalog = order;
+    catalogFailed = true;
+    declaredTools.clear();
+    nextCursor = undefined;
+  }
 
   const alert = (status, tool, extra = {}) => {
     const msg = `[rugsnare] ${status}: ${label(name)}/${label(tool)}${extra.driftType ? ` (${extra.driftType})` : ''}`;
@@ -106,22 +131,32 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
 
       const req = mod.request(u, { method: 'POST', headers: reqHeaders, timeout: 30000 }, (res) => {
         const sid = res.headers['mcp-session-id'];
-        if (sid) sessionId = sid;
         const parts = [];
         let size = 0;
         let settled = false;
         const settle = (fn, value) => { if (!settled) { settled = true; fn(value); } };
+        const accept = value => {
+          if (body?.method && body.id !== undefined) {
+            const status = responseStatus(value, body.id);
+            if (!status || (status !== 'rpc-error' && (res.statusCode < 200 || res.statusCode >= 300))) {
+              return settle(reject, new Error('Invalid upstream response'));
+            }
+          }
+          if (sid && body?.method === 'initialize' && value?.result) sessionId = sid;
+          settle(resolve, value);
+        };
         res.on('data', chunk => {
           size += chunk.length;
           if (size <= 5 * 1024 * 1024) parts.push(chunk);
           else { settle(reject, new Error('response exceeds 5MB limit')); req.destroy(); }
         });
         res.on('aborted', () => settle(reject, new Error('response aborted')));
+        res.on('error', err => settle(reject, err));
         res.on('end', () => {
           try {
             if (settled) return;
             if (res.statusCode === 202 && !size && body?.method && body.id === undefined) {
-              return settle(resolve, undefined);
+              return accept(undefined);
             }
             // Decode once so UTF-8 split between network chunks stays intact.
             const raw = Buffer.concat(parts, size).toString('utf8');
@@ -136,15 +171,16 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
                 const json = line.slice(5).trim();
                 if (!json) continue;
                 const parsed = JSON.parse(json);
-                if (parsed.id === wantId) return settle(resolve, parsed);
+                // A server-initiated request may use the same ID in the other direction.
+                if (parsed.id === wantId && (wantId === undefined || !Object.hasOwn(parsed, 'method'))) return accept(parsed);
                 if (fallback === null) fallback = parsed;
               }
-              if (wantId === undefined && fallback !== null) return settle(resolve, fallback);
+              if (wantId === undefined && fallback !== null) return accept(fallback);
               return settle(reject, new Error('SSE: no matching response id'));
             }
             const parsed = JSON.parse(raw);
             if (body?.id !== undefined && parsed?.id !== body.id) throw new Error('JSON-RPC response id mismatch');
-            settle(resolve, parsed);
+            accept(parsed);
           } catch (e) { settle(reject, e); }
         });
       });
@@ -162,7 +198,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
    * logic (compareTools): NEW pinned unapproved, DRIFT classified
    * BREAKING/COSMETIC/ANNOTATION through spec-default annotation semantics.
    */
-  function inspectToolsList(tools) {
+  function inspectToolsList(tools, cursor, morePages) {
     const verdicts = compareTools(serverPin, tools, toolHash);
     for (const v of verdicts) {
       if (v.status === 'NEW') {
@@ -180,7 +216,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           newDescription: v.newDescription,
           schemaChanges: v.schemaChanges ?? [],
         });
-      } else if (v.status === 'REMOVED') {
+      } else if (v.status === 'REMOVED' && !morePages && !(cursor && declaredTools.has(v.tool))) {
         alert('REMOVED', v.tool, { note: 'pinned tool vanished from tools/list' });
       }
     }
@@ -240,7 +276,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
       try { msg = JSON.parse(body); }
       catch { return reject(null, rpcError('invalid-json'), 400); }
       if (!msg || typeof msg !== 'object') return reject(null, rpcError('invalid-request'), 400);
-      let sending = false;
+      let sending = false, order = 0;
       try {
         const revocation = checkRevocation(msg);
         const accessDenied = access.check(msg);
@@ -261,22 +297,33 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
             logEvent({ kind: 'batch-reject', server: name, entries: msg.length }, cwd);
             return reject(msg, rpcError('batch-rejected'));
           }
+          const stopped = msg.find(m => m?.method === 'tools/call' && disabled.includes(m.params?.name));
+          if (stopped) {
+            logEvent({ kind: 'kill-switch-block', server: name, tool: stopped.params.name, batch: true }, cwd);
+            return reject(msg, rpcError('tool-disabled'));
+          }
           logEvent({ kind: 'batch-forward', server: name, entries: msg.length }, cwd);
         }
 
         // Call policies + loop detector - same enforcement as the stdio proxy.
         // A blocked call is answered directly to the client; the remote never sees it.
-        if (msg.method === 'tools/call' && msg.params) {
+        if (msg.method === 'tools/call') {
+          if (typeof msg.params?.name !== 'string' || !msg.params.name) {
+            return reject(msg, rpcError('invalid-request', {
+              action: 'Supply a non-empty tool name in params.name.',
+            }), 400);
+          }
           // Fail-closed for unknown-in-session names (REVIEW T-031 / T-034);
           // T-039 F-2: own-property lookups only - proto names must not
           // resolve through Object.prototype.
           if (mode === 'enforce' && (
-            quarantinedTools.has(msg.params.name)
+            catalogFailed || quarantinedTools.has(msg.params.name)
             || (Object.hasOwn(serverPin.tools, msg.params.name) && serverPin.tools[msg.params.name].approved === false)
             || (!hasSeenToolsList && !Object.hasOwn(serverPin.tools, msg.params.name))
           )) {
             const tool = msg.params.name;
-            const reason = disabled.includes(tool) ? 'tool-disabled' : approvedPinHash(tool) ? 'contract-changed' : 'tool-unapproved';
+            const reason = catalogFailed ? 'catalog-unavailable' : disabled.includes(tool) ? 'tool-disabled'
+              : approvedPinHash(tool) ? 'contract-changed' : 'tool-unapproved';
             logEvent({ kind: 'quarantine-call-block', server: name, tool, reason }, cwd);
             return reject(msg, rpcError(reason));
           }
@@ -324,7 +371,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           if (hasSeenToolsList && !declaredTools.has(msg.params.name)) {
             if (mode === 'enforce') {
               logEvent({ kind: 'undeclared-tool-block', server: name, tool: msg.params.name, note: 'tool not in tools/list' }, cwd);
-              return reject(msg, rpcError('tool-undeclared'));
+              return reject(msg, rpcError(approvedPinHash(msg.params.name) ? 'tool-absent' : 'tool-undeclared'));
             }
             if (!undeclaredAlerted.has(msg.params.name)) {
               undeclaredAlerted.add(msg.params.name);
@@ -372,6 +419,11 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
         const t0 = canary && msg.method === 'tools/call' ? Date.now() : 0;
         const targetError = targets.check(msg);
         if (targetError) return reject(msg, targetError);
+        const listing = msg.method === 'tools/list';
+        if (listing && requestId(msg) === null) return reject(msg, rpcError('invalid-request', {
+          action: 'Use a string or numeric request ID for tools/list.',
+        }), 400);
+        if (listing) order = ++catalogSequence;
         sending = true;
         const response = await forward(msg);
         if (response === undefined) {
@@ -399,34 +451,40 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
             }
           }
         }
-        comparePresentation(response?.result,serverPin,cosmeticMode,reportPresentation);
-        const tools = response?.result?.tools;
-
-        // Populate declared surface from tools/list responses (same as stdio proxy)
-        if (Array.isArray(tools)) {
+        // Only a correlated tools/list reply may change the catalog. In
+        // particular a tool result can contain ordinary data named "tools".
+        if (listing && !response?.error) {
+          const cursor = msg.params?.cursor;
+          if (order < appliedCatalog || (cursor != null && cursor !== nextCursor)) {
+            return reject(msg, rpcError('catalog-unavailable', {
+              message: 'A newer listing superseded this response or the page cursor no longer matches.',
+              action: 'Refresh tools/list from the first page before trying again.',
+            }));
+          }
+          const next = response.result?.nextCursor;
+          if (responseStatus(response, msg.id) !== 'result-received' || !Array.isArray(response?.result?.tools) ||
+              (next != null && (typeof next !== 'string' || !next || next === cursor)) ||
+              response.result.tools.some(t => typeof t?.name !== 'string' || !t.name ||
+                (Object.hasOwn(t, 'description') && typeof t.description !== 'string') ||
+                !t.inputSchema || typeof t.inputSchema !== 'object' || Array.isArray(t.inputSchema))) {
+            invalidateCatalog(order);
+            return reject(msg, rpcError('catalog-unavailable', {
+              message: 'The server returned an invalid tool catalog.',
+              action: 'Check the names, input schemas and paging cursor in tools/list, then request a fresh catalog.',
+            }), 502);
+          }
+          comparePresentation(response.result, serverPin, cosmeticMode, reportPresentation);
+          const tools = response.result.tools;
+          const verdicts = inspectToolsList(tools, cursor, response.result.nextCursor);
+          if (!cursor) {
+            declaredTools.clear();
+            quarantinedTools.clear();
+          }
+          nextCursor = response.result.nextCursor;
+          appliedCatalog = order;
+          catalogFailed = false;
           hasSeenToolsList = true;
-          for (const t of tools) if (t?.name) declaredTools.add(t.name);
-        }
-
-        // Canary capture (opt-in): server identity from the handshake, and
-        // every tools/call id-correlated with ITS response (same POST).
-        // args come from the pre-substitution snapshot - placeholders only.
-        if (canary) {
-          if (msg.method === 'initialize' && response?.result?.serverInfo) {
-            appendTrace({ kind: 'server-info', server: name, serverInfo: response.result.serverInfo }, cwd);
-          }
-          if (msg.method === 'tools/call' && msg.id !== undefined) {
-            const ok = !response?.error;
-            const { payload, truncated } = capPayload(ok ? response?.result : response?.error);
-            appendTrace(
-              { kind: 'call-trace', server: name, tool: msg.params?.name, args: canaryArgs, ok, [ok ? 'result' : 'error']: payload, truncated, ms: t0 ? Date.now() - t0 : 0 },
-              cwd
-            );
-          }
-        }
-
-        if (Array.isArray(tools)) {
-          const verdicts = inspectToolsList(tools);
+          for (const tool of tools) declaredTools.add(tool.name);
           if (mode === 'enforce') {
             const allowed = new Set(
               verdicts
@@ -436,9 +494,10 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
             // Quarantine by name if ANY definition is disallowed, so an
             // unchanged duplicate cannot override a conflicting definition.
             for (const v of verdicts) {
-              if (v.status !== 'UNCHANGED' || serverPin.tools[v.tool]?.approved !== true) allowed.delete(v.tool);
+              if (v.status !== 'UNCHANGED' || serverPin.tools[v.tool]?.approved !== true ||
+                  quarantinedTools.has(v.tool)) allowed.delete(v.tool);
             }
-            const blocked = verdicts.filter((v) => tools.some((t) => t.name === v.tool) && !allowed.has(v.tool));
+            const blocked = verdicts.filter(v => v.status !== 'REMOVED' && !allowed.has(v.tool));
             // kill-switch: disabled tools are hidden from the contract too
             for (const t of tools) {
               if (allowed.has(t.name) && disabled.includes(t.name)) {
@@ -464,6 +523,23 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           }
         }
 
+        // Canary capture (opt-in): server identity from the handshake, and
+        // every tools/call id-correlated with ITS response (same POST).
+        // args come from the pre-substitution snapshot - placeholders only.
+        if (canary) {
+          if (msg.method === 'initialize' && response?.result?.serverInfo) {
+            appendTrace({ kind: 'server-info', server: name, serverInfo: response.result.serverInfo }, cwd);
+          }
+          if (msg.method === 'tools/call' && msg.id !== undefined) {
+            const ok = !response?.error;
+            const { payload, truncated } = capPayload(ok ? response?.result : response?.error);
+            appendTrace(
+              { kind: 'call-trace', server: name, tool: msg.params?.name, args: canaryArgs, ok, [ok ? 'result' : 'error']: payload, truncated, ms: t0 ? Date.now() - t0 : 0 },
+              cwd
+            );
+          }
+        }
+
         // Result inspection on tool-call responses (advisory-only: log + alert, never block)
         if (response?.result && msg.method === 'tools/call') {
           const resultScan = scanResult(response.result, { threshold: config?.resultThreshold });
@@ -478,6 +554,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
       } catch (err) {
         // An upstream write may have taken effect even when the response
         // was unreadable. Never reflect exceptions, request bodies or URLs.
+        if (order && order >= appliedCatalog) invalidateCatalog(order);
         const error = sending ? upstreamError(err) : rpcError('proxy-fail-closed');
         logEvent({ kind: 'proxy-error', server: name, transport: 'http', ...error.data }, cwd);
         reject(msg, error, sending ? 502 : 500);

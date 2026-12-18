@@ -158,3 +158,16 @@ test('approval expiry advances during a session and clock rollback cannot revive
   now -= 61000;
   assert.equal(a.check(call('read')).reason, 'approval-expired');
 });
+
+test('signed timestamp parsing does not freeze the expiry decision or allow clock rollback', t => {
+  const cwd = setup(t);
+  const original = Date.now();
+  let time = original;
+  t.mock.method(Date, 'now', () => time);
+  const access = prepareAccess(cfg(cwd, { approvalMaxAge: 60 }));
+  assert.equal(access.check(call('read')), null);
+  time += 61000;
+  assert.equal(access.check(call('read')).reason, 'approval-expired');
+  time = original;
+  assert.equal(access.check(call('read')).reason, 'approval-expired');
+});

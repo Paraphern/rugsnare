@@ -2,7 +2,50 @@
 
 This local benchmark compares two settings on the same RugSnare build. Both use the CLI in enforce mode. The only configuration difference is `--target-mode off` versus `--target-mode enforce` with a reusable signed approval and a trusted context file. The measure includes the target check, associated event logging and any serialization work.
 
-## Measured on the 1.8.0 release candidate
+## Security review and performance retest
+
+The revised 1.8.0 candidate processed **10,791 calls/s** over stdio with signed destination and context checks, up **24.3%** from 8,678 on the [previous candidate](https://github.com/Paraphern/rugsnare/tree/638137ffc173bc4605fbd675d94eb4a8b9a3e4b6/product) measured again on the same host. The median of the four p50 values fell from 0.3530 to 0.2755 ms. HTTP throughput with the same checks rose 3.3%. Treat small differences cautiously on a shared machine.
+
+All 320,000 timed calls and 12,800 warmups had corresponding upstream acceptances and correlated replies. Both builds ran the same workload in enforce mode. The target column controls only the additional destination check. These measurements do not compare 1.7.3 with 1.8.0.
+
+| Transport | Target | Before/s | After/s | Change | p50 ms | p95 ms | p99 ms | Peak RSS MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| stdio | off | 10074 | 13516 | 34.2% | 0.2980 → 0.2020 | 0.7125 → 0.5355 | 1.5695 → 1.2085 | 192.6 → 191.7 |
+| stdio | enforce | 8678 | 10791 | 24.3% | 0.3530 → 0.2755 | 0.8320 → 0.6425 | 1.7945 → 1.2735 | 199.1 → 195.7 |
+| http | off | 4195 | 4344 | 3.6% | 0.7935 → 0.7485 | 1.6290 → 1.5325 | 3.6185 → 3.2205 | 272.8 → 266.3 |
+| http | enforce | 4055 | 4188 | 3.3% | 0.8235 → 0.8135 | 1.6005 → 1.5950 | 3.2425 → 3.0675 | 264.6 → 268.7 |
+
+The arrows show the previous build followed by the revised one. Each row uses four runs of 10,000 calls per build. Throughput divides total calls by total elapsed time. Each latency statistic is the median of four run percentiles in milliseconds. Peak RSS is the highest sampled sum for the four proxy processes.
+
+### Cost of the optional check
+
+Enabling target checks reduced throughput by 20.2% over stdio and 3.6% over HTTP on the revised build. The previous build measured 13.9% and 3.3% in this retest. Both stdio paths sped up, with larger gains when the option was off. The earlier 48.3% stdio difference below was sensitive to run variation. The current protected stdio runs ranged from 8,989 to 11,815 calls/s. The measured difference between the two stdio p50 values on the revised build was about 0.074 ms.
+
+### What changed
+
+A separate CPU profile of the earlier build showed repeated directory creation, file reads and logging on the call path. The proxy now creates the log directory only when missing, reads optional revocations without an exception on normal absence, parses signed timestamps once and reuses a temporary buffer for destination reads. A changed approval store is verified from the exact bytes just read. The proxy still opens the applicable policy files for each call and checks the clock for each expiring approval. It retains individual event appends and exclusive reservations for single-use approvals. The measurements include the security fixes made in the same revision.
+
+### Reproduce this comparison
+
+Both archives identify themselves as 1.8.0. Their local SHA-256 digests distinguish the builds.
+
+| Build | SHA-256 |
+| --- | --- |
+| Before | `ae00f260f6c81d467c333e02e25f3102ca49e72b38b92029a04a92e2aeb9c181` |
+| After | `950e6d8ec28250cb092966e32b3989ba42e33d915bb21a125af255c5e4ca54a8` |
+
+Linux x64 with Node 24.24.0, nine reported logical CPUs and memory-backed temporary storage. The [four saved matrices](crossover/) were run sequentially in the order before, after, after, before. Each matrix covers both modes and transports. No run was discarded. Run `node compare.mjs` here to check each matrix and regenerate the summary. To collect new results, set `BEFORE` and `AFTER` to the respective trusted package directories. Use the same host and keep other workloads idle.
+
+```sh
+out=$(mktemp -d)
+node run.mjs "$BEFORE" > "$out/before-1.json"
+node run.mjs "$AFTER" > "$out/after-1.json"
+node run.mjs "$AFTER" > "$out/after-2.json"
+node run.mjs "$BEFORE" > "$out/before-2.json"
+node compare.mjs "$out" "$AFTER" "$BEFORE"
+```
+
+## Initial measurement on the earlier 1.8.0 candidate
 
 All **80,000 timed calls** and **3,200 warmups** reached the mock and had correlated replies. Target enforcement increased median round-trip time in both pairs, by 0.212 and 0.102 ms over stdio and by 0.031 and 0.066 ms over HTTP.
 

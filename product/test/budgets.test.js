@@ -44,7 +44,7 @@ function stdioHarness({ cwd, mode = 'observe' }) {
   streams.server.stdin.on('data', (d) => serverSide.push(d.toString()));
   createProxy({ name: 'svc', streams, mode, config: {}, cwd, writeOut: (s) => out.push(s), writeErr: (s) => err.push(s) });
   const call = (id) => streams.clientIn.write(JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'deploy', arguments: {} } }) + '\n');
-  const forwarded = () => serverSide.join('').split('\n').filter(Boolean).length;
+  const forwarded = () => serverSide.join('').split('\n').filter(line => line && JSON.parse(line).method === 'tools/call').length;
   return { streams, out, err, call, forwarded };
 }
 
@@ -96,6 +96,7 @@ test('kill-switch (stdio): disabled tool blocked in BOTH modes and hidden in enf
 
     // enforce: tools/list hides the disabled tool
     const en = stdioHarness({ cwd: dir, mode: 'enforce' });
+    en.streams.clientIn.write(JSON.stringify({ jsonrpc: '2.0', id: 9, method: 'tools/list', params: {} }) + '\n');
     en.streams.server.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 9, result: { tools: [TOOL] } }) + '\n');
     const listBack = JSON.parse(en.out.find((s) => s.includes('tools')));
     const names = listBack.result.tools.map((t) => t.name);

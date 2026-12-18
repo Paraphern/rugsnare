@@ -5,6 +5,31 @@ const MAX_BYTES = 1024 * 1024;
 const MAX_ENTRIES = 10000;
 const validName = value => typeof value === 'string' && value.length > 0 && value.length <= 1024;
 
+// Read one bounded, regular local policy file. A missing optional file is
+// common. Keep that path exception-free, but never treat a broken link or
+// a file that disappeared between inspection and opening as absent.
+export function readPolicyFile(file, optional = false) {
+  if (optional || !fs.constants.O_NOFOLLOW) {
+    const entry = fs.lstatSync(file, { throwIfNoEntry: !optional });
+    if (!entry && optional) return null;
+    if (!entry.isFile()) throw new Error('Expected a regular local policy file.');
+  }
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK | (fs.constants.O_NOFOLLOW || 0));
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size > MAX_BYTES) throw new Error('Expected a regular policy file up to 1 MiB.');
+    const buffer = Buffer.alloc(stat.size + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const n = fs.readSync(fd, buffer, length, buffer.length - length, null);
+      if (!n) break;
+      length += n;
+    }
+    if (length !== stat.size) throw new Error('The local policy changed while it was being read.');
+    return buffer.toString('utf8', 0, length);
+  } finally { fs.closeSync(fd); }
+}
+
 /**
  * Local operator's deny-only emergency control. No entry can grant approval.
  * Revocations are sticky for the life of this proxy, even if an entry is
@@ -18,20 +43,11 @@ export function createRevocationGuard(cwd, server) {
   let overflow = false;
 
   function refresh() {
-    let fd;
     try {
-      fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+      const data = readPolicyFile(file, !seen);
+      if (data === null) return true;
       seen = true;
-      if (!fs.fstatSync(fd).isFile()) return false;
-      const buffer = Buffer.alloc(MAX_BYTES + 1);
-      let length = 0;
-      while (length < buffer.length) {
-        const n = fs.readSync(fd, buffer, length, buffer.length - length, null);
-        if (!n) break;
-        length += n;
-      }
-      if (length > MAX_BYTES) return false;
-      const doc = JSON.parse(buffer.subarray(0, length).toString('utf8'));
+      const doc = JSON.parse(data);
       if (!doc || doc.version !== 1 || !Array.isArray(doc.revoked) || doc.revoked.length > MAX_ENTRIES ||
           Object.keys(doc).some(k => k !== 'version' && k !== 'revoked')) return false;
       // Validate the entire document before accepting any new entries.
@@ -48,14 +64,10 @@ export function createRevocationGuard(cwd, server) {
         }
       }
       return !overflow;
-    } catch (error) {
-      // Absent on first use is normal for existing deployments. Once seen,
-      // deletion or unreadable data cannot silently lift active restrictions.
-      if (error?.code === 'ENOENT' && !seen) return true;
+    } catch {
+      // Once seen, deletion or unreadable data cannot lift restrictions.
       seen = true;
       return false;
-    } finally {
-      if (fd !== undefined) fs.closeSync(fd);
     }
   }
 

@@ -51,6 +51,7 @@ jobs:
           python3 repro/target-clients/replay.py
           python3 repro/target-http/replay.py
           node repro/runtime-load/verify.mjs
+          node repro/runtime-load/compare.mjs
 
   # The Go port (native/) has tests too - PR #15 arrived with 83 lines of
   # them and CI ran nothing. Never again: vet + test on every push/PR.

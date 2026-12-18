@@ -27,17 +27,20 @@ export function validateTargetMode(value = 'off') {
   return value;
 }
 
-function readBounded(filename, limit = 1024 * 1024) {
+function readBounded(filename, limit = 1024 * 1024, scratch) {
   // Avoid following a final symlink or blocking on a FIFO. The operator owns
   // the parent directories, verification keys and consumption markers.
   const fd = fs.openSync(filename, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK | (fs.constants.O_NOFOLLOW || 0));
   try {
     const stat = fs.fstatSync(fd);
     if (!stat.isFile() || stat.size > limit) throw new Error(invalid);
-    const buf = Buffer.alloc(stat.size + 1);
+    // Only the synchronous runtime checks pass scratch space. A stored
+    // snapshot must always own its bytes independently of later reads.
+    const length = stat.size + 1;
+    const buf = scratch?.length >= length ? scratch : Buffer.alloc(length);
     let at = 0;
-    while (at < buf.length) {
-      const n = fs.readSync(fd, buf, at, buf.length - at, null);
+    while (at < length) {
+      const n = fs.readSync(fd, buf, at, length - at, null);
       if (!n) break;
       at += n;
     }
@@ -77,6 +80,10 @@ function readStore(cwd, key, initial = false) {
     if (err.code === 'ENOENT') throw new Error('No signed target approvals found. ' + setup);
     throw new Error(invalid);
   }
+  return verifyStore(bytes, key);
+}
+
+function verifyStore(bytes, key) {
   try {
     const doc = JSON.parse(bytes.toString('utf8'));
     if (!exact(doc,['version','bindings','signature']) || doc.version !== 1 || !Array.isArray(doc.bindings)
@@ -165,13 +172,13 @@ export const targetReasons = {
   'target-use-unavailable':['RugSnare cannot reserve the single-use approval.', 'Check .rugsnare/target-uses permissions and storage. Verify the last outcome before retrying.'],
 };
 
-function assess(cwd, row, args, stale, enforce) {
+function assess(cwd, row, args, stale, enforce, contextPath, scratch) {
   if (stale) return 'target-stale';
   if (!record(args) || !own(args,row.argument) || !validId(args[row.argument])) return 'target-missing';
   if (args[row.argument] !== row.target) return 'target-changed';
   if (row.context !== null) {
     try {
-      const raw = readBounded(path.join(cwd,'.rugsnare','contexts',row.context+'.json'),4096);
+      const raw = readBounded(contextPath ?? path.join(cwd,'.rugsnare','contexts',row.context+'.json'),4096,scratch);
       const state = JSON.parse(raw.toString('utf8'));
       if (!exact(state,['version','target']) || state.version !== 1 || !validId(state.target)) return 'target-unavailable';
       if (state.target !== row.target) return 'target-changed';
@@ -228,9 +235,13 @@ export function prepareTargets({cwd=process.cwd(),server,mode,targetMode,pins,tr
     }
   }
   const stale = new Set();
+  const contextPaths = new Map();
   for (const row of rules.values()) {
     if (row.contract !== contract(pins,server,row.tool) || row.contract !== contract(trusted.pins,server,row.tool)) stale.add(row.tool);
+    if (row.context !== null) contextPaths.set(row.tool, path.join(cwd,'.rugsnare','contexts',row.context+'.json'));
   }
+  const storePath = file(cwd);
+  const scratch = Buffer.alloc(Math.max(snapshot.bytes.length + 1, 4097));
   const invalidated = new Set();
   function check(message) {
     const calls = Array.isArray(message) ? message : [message];
@@ -241,10 +252,11 @@ export function prepareTargets({cwd=process.cwd(),server,mode,targetMode,pins,tr
       if (!row) continue;
       let reason;
       try {
-        const bytes = readBounded(file(cwd));
+        const bytes = readBounded(storePath, 1024 * 1024, scratch);
         if (!bytes.equals(snapshot.bytes)) {
           // A change for another tool does not invalidate this tool's approval.
-          const live = readStore(cwd,trusted.key).bindings.find(b=>b.server===server && b.tool===tool);
+          // Verify exactly the bytes seen at this boundary, without reopening.
+          const live = verifyStore(bytes,trusted.key).bindings.find(b=>b.server===server && b.tool===tool);
           if (!live || canonicalJson(live) !== canonicalJson(row)) reason = 'target-state-changed';
         }
       } catch { reason = 'target-state-changed'; }
@@ -252,7 +264,7 @@ export function prepareTargets({cwd=process.cwd(),server,mode,targetMode,pins,tr
       // permission if someone subsequently restores an earlier signed copy.
       if (reason) invalidated.add(tool);
       if (invalidated.has(tool)) reason = 'target-state-changed';
-      reason ||= assess(cwd,row,call.params.arguments,stale.has(tool),enforce);
+      reason ||= assess(cwd,row,call.params.arguments,stale.has(tool),enforce,contextPaths.get(tool),scratch);
       const status = !reason ? 'matched' : enforce ? 'blocked' : 'warning';
       const meta = {kind:'target-'+(status==='blocked'?'block':status),server,tool,mode,transport,proxySessionId,
         targetMode:setting,reason:reason ?? 'target-matched',status,once:row.once,argument:row.argument};

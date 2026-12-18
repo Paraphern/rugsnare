@@ -29,7 +29,7 @@ function httpRpc(url, msg) {
   });
 }
 
-async function session(command, transport, config, flags, check) {
+async function session(command, transport, config, flags, check, { failFingerprint = false } = {}) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'rugsnare-runtime-mode-'));
   const configFile = path.join(cwd, '.rugsnare/config.json');
   const clientConfigFile = path.join(cwd, 'mcp.json');
@@ -64,11 +64,28 @@ async function session(command, transport, config, flags, check) {
         });
       });
       await new Promise((resolve) => remote.listen(0, '127.0.0.1', resolve));
-      args.push('--url', `http://127.0.0.1:${remote.address().port}/mcp`, '--port', '0');
+      const url = `http://127.0.0.1:${remote.address().port}/mcp`;
+      fs.writeFileSync(clientConfigFile, JSON.stringify({ mcpServers: { svc: { url } } }));
+      args.push('--url', url, '--port', '0');
     } else args.push('--', process.execPath, FIXTURE, marker);
     const fixtureEnv = { ...process.env };
     delete fixtureEnv.MCP_AUTH_TOKEN;
-    child = spawn(process.execPath, [CLI, ...args], { cwd, env: fixtureEnv, stdio: ['pipe', 'pipe', 'pipe'] });
+    const nodeArgs = [];
+    if (failFingerprint) {
+      // Simulate an internal fault only in this test's proxy process.
+      // Malformed tool names are rejected before the policy checks.
+      const hook = path.join(cwd, 'fingerprint-fault.cjs');
+      fs.writeFileSync(hook, `
+        const { Hash } = require('node:crypto');
+        const update = Hash.prototype.update;
+        Hash.prototype.update = function (data, ...rest) {
+          if (data === 'read_data|{}') throw new Error('test fingerprint failure');
+          return update.call(this, data, ...rest);
+        };
+      `);
+      nodeArgs.push('--require', hook);
+    }
+    child = spawn(process.execPath, [...nodeArgs, CLI, ...args], { cwd, env: fixtureEnv, stdio: ['pipe', 'pipe', 'pipe'] });
     child.stdin.on('error', () => {}); // an invalid mode exits before a client can write
     let stderr = '';
     let resolveStart;
@@ -183,16 +200,18 @@ for (const [label, config, flags, blocked] of [
   test(`canary record/stdio: ${label} survives runtime option resolution`, async () => {
     await session('record', 'stdio', config, flags, async ({ start, rpc, effects, stderr }) => {
       assert.equal(start.kind, 'ready', stderr());
-      // A non-string name deterministically throws in the existing policy
-      // evaluator. Only this isolated inert fixture receives the malformed RPC.
-      const result = await rpc('tools/call', { name: 17, arguments: {} });
+      const invalid = await rpc('tools/call', { name: 17, arguments: {} });
+      assert.equal(invalid.error.data.reason, 'invalid-request');
+      assert.deepEqual(effects(), []);
+      const result = await rpc('tools/call', { name: base.name, arguments: {} });
       if (blocked) {
         assert.match(result.error?.message ?? '', /fail-closed/);
         assert.deepEqual(effects(), []);
       } else {
         assert.equal(result.result.content[0].text, 'fixture called');
-        assert.deepEqual(effects(), [17]);
+        assert.deepEqual(effects(), [base.name]);
+        assert.match(stderr(), /fail-open/);
       }
-    });
+    }, { failFingerprint: true });
   });
 }
