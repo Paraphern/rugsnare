@@ -11,6 +11,7 @@ import { canaryEnabled, appendTrace, capPayload } from './canary.js';
 import { evaluateCall, loadPolicies } from './policies.js';
 import { loadVault, substituteArgs, redactResult } from './vault.js';
 import { assertPinsIntegrity } from './receipts.js';
+import { createRevocationGuard } from './revocations.js';
 
 /**
  * HTTP-based live proxy: sits between an MCP client and a remote HTTP MCP
@@ -31,6 +32,10 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   const pins = loadPins(cwd);
   const serverPin = ensureServer(pins, name, { url: targetUrl });
   let pinsDirty = false;
+  const checkRevocation = createRevocationGuard(cwd, name);
+  const proxySessionId = crypto.randomUUID();
+  const approvedPinHash = tool => typeof tool === 'string' && Object.hasOwn(serverPin.tools, tool)
+    && serverPin.tools[tool].approved === true ? serverPin.tools[tool].hash : null;
 
   // Parity with the stdio proxy: same policies loader, same loop detector
   const activePolicies = loadPolicies(cwd);
@@ -120,6 +125,10 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
       req.on('timeout', () => { req.destroy(); reject(new Error('forward timeout')); });
       req.write(JSON.stringify(body));
       req.end();
+      if (body?.method === 'tools/call' && typeof body.params?.name === 'string') {
+        logEvent({ kind: 'call-dispatched', server: name, tool: body.params.name, transport: 'http', mode,
+          status: 'submitted-to-transport', proxySessionId, approvedPinHash: approvedPinHash(body.params.name) }, cwd);
+      }
     });
   }
 
@@ -187,6 +196,15 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
       try {
         const msg = JSON.parse(body);
 
+        const revocation = checkRevocation(msg);
+        if (revocation) {
+          logEvent({ kind: 'revocation-block', server: name, mode, transport: 'http', proxySessionId, status: 'blocked',
+            approvedPinHash: approvedPinHash(revocation.tool), ...revocation }, cwd);
+          clientRes.writeHead(200, { 'content-type': 'application/json' });
+          clientRes.end(JSON.stringify({ jsonrpc: '2.0', id: Array.isArray(msg) ? null : msg.id ?? null,
+            error: { code: -32603, message: '[RUGSNARE] Tool call blocked by emergency revocation.' } }));
+          return;
+        }
         // JSON-RPC batch (T-039 F-1): the per-message gates never see inside
         // an array - reject outright in enforce, forward with a log in observe.
         if (Array.isArray(msg)) {
