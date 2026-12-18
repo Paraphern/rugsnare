@@ -131,11 +131,11 @@ function resolveVerifyKey(cwd) {
  *   nokey       - no pins.sig and no key anywhere: pre-0.9 / never signed - OK
  *   nopins      - no pins.json at all (caller handles its own "run scan first")
  */
-export function verifyPinsFile(cwd = process.cwd()) {
+export function verifyPinsFile(cwd = process.cwd(), { bytes: suppliedBytes } = {}) {
   const pinsFile = path.join(rugsnareDir(cwd), 'pins.json');
   let bytes;
   try {
-    bytes = fs.readFileSync(pinsFile);
+    bytes = suppliedBytes ?? fs.readFileSync(pinsFile);
   } catch (err) {
     if (err?.code === 'ENOENT') return { status: 'nopins' };
     return { status: 'tampered', reason: 'pins.json cannot be read for verification' };
@@ -284,6 +284,11 @@ export function exportDossier(receipts, { fingerprint } = {}) {
       action: e.kind === 'call' ? `tool_call:${e.tool}` : String(e.kind),       // AAT: action classification
       outcome: e.ok !== undefined ? (e.ok ? 'success' : 'failure') : e.status ?? e.code ?? 'recorded', // AAT: outcome
       receipt_hash: r.entryHash,
+      ...(e.proxySessionId && { proxy_session_id: e.proxySessionId }),
+      ...(e.callId && { call_id: e.callId }),
+      ...(e.transport && { transport: e.transport }),
+      ...(Object.hasOwn(e, 'accessProfile') && { access_profile: e.accessProfile }),
+      ...(Object.hasOwn(e, 'approvedPinHash') && { approved_pin_hash: e.approvedPinHash }),
     };
   });
   const json = {
