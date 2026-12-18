@@ -106,17 +106,30 @@ test('stdio responds on loss even if the client keeps stdin open', async t => {
   checkLoss(JSON.parse(stdout), 0);
 });
 
-test('stdio drains a burst of final errors without duplicating valid results or RPC errors', t => {
-  const { run } = setup(t, 'mixed');
-  const response = run(Array.from({ length: 256 }, (_, i) => line(call(i + 1))).join(''));
-  assert.ifError(response.error);
-  assert.equal(response.status, 1, response.stderr);
-  const rows = response.stdout.trim().split('\n').map(s => JSON.parse(s));
+test('stdio drains a burst of final errors without duplicating valid results or RPC errors', async t => {
+  const { cwd, flags } = setup(t, 'mixed');
+  // Drain both pipes while feeding the full burst. On macOS spawnSync can
+  // time out with a large stdin and stdout on the same invocation.
+  const child = spawn(process.execPath, flags, { cwd });
+  let stdout = '', stderr = '';
+  child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
+  child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
+  const timer = setTimeout(() => child.kill('SIGKILL'), 10000);
+  t.after(() => clearTimeout(timer));
+  const finished = new Promise((resolve, reject) => {
+    child.once('close', resolve);
+    child.once('error', reject);
+    child.stdin.once('error', reject);
+  });
+  child.stdin.end(Array.from({ length: 256 }, (_, i) => line(call(i + 1))).join(''));
+  assert.equal(await finished, 1, stderr);
+  assert.equal(fs.readFileSync(join(cwd, 'effects'), 'utf8').length, 256);
+  const rows = stdout.trim().split('\n').map(s => JSON.parse(s));
   assert.equal(rows.length, 256);
   assert.deepEqual(rows[0], { jsonrpc: '2.0', id: 1, result: { content: [] } });
   assert.equal(rows[1].error.code, -32000);
   rows.slice(2).forEach((row, i) => checkLoss(row, i + 3));
-  assert.equal(response.stderr.match(/upstream-unknown/g)?.length, 1);
+  assert.equal(stderr.match(/upstream-unknown/g)?.length, 1);
 });
 
 test('stdio never answers private refreshes or notifications on close and repeated close is harmless', t => {
