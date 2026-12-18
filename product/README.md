@@ -159,6 +159,46 @@ rugsnare run --name mycloud --url https://remote.example.com/mcp --mode enforce
 - `--fail-closed`: on a proxy internal error, block the message instead of forwarding.
 - `rugsnare wrap <server>` inserts the proxy into your MCP config automatically - stdio entries become `npx rugsnare run -- …`; HTTP entries are repointed at a local proxy (wrap picks a free port and prints the exact `run --url … --port …` command to keep running). `unwrap` restores the original either way.
 
+### Emergency runtime revocation (development branch)
+
+The local operator can deny future calls without restarting the stdio or HTTP proxy.
+Atomically replace `.rugsnare/revocations.json` in the proxy's project directory:
+
+```json
+{
+  "version": 1,
+  "revoked": [
+    { "server": "github", "tool": "create_issue" },
+    { "server": "mycloud", "tool": null }
+  ]
+}
+```
+
+Exact server and tool names are used; `null` revokes all tool calls to that server.
+The proxy checks at startup and immediately before each call (including batches),
+in both observe and enforce modes. Denials are sticky for that proxy process.
+Removing an entry does not restore access until a trusted operator restarts the
+proxy after reviewing the updated file. Invalid, oversized, unreadable, or
+previously present but missing files block every tool call until valid state is
+restored; previously observed revocations still apply. Keep the file in place
+and use atomic replacement; a transient update between calls may not be observed.
+No file is required for existing deployments.
+
+This is a local deny-only control: it does not grant approvals, revoke upstream
+credentials, cancel in-flight calls, or authenticate agent identity. It assumes
+a trusted local filesystem/operator and covers only traffic through the proxy.
+A revoked tool can still appear in a previously returned catalog; calls are denied
+at the proxy boundary.
+
+`revocation-block` and `call-dispatched` events record the proxy session, transport,
+tool, and existing approved pin hash (if any), without arguments or results.
+The pin hash is the approved baseline, not a claim that the live definition was
+observed at dispatch. Dispatch means submission to the local transport, **not**
+proof that upstream execution succeeded. Ordinary single calls are covered by
+dispatch records; observe-mode batches are not individually attributed.
+The existing `receipts sign` mechanism can sign these local records; it does not
+prove completeness, prevent pre-signing alteration, or attest to remote effects.
+
 ### 3. Evidence - `receipts`, `canary`, on-chain `verify`
 
 - `receipts sign|verify|export` - Ed25519 hash-chain over the local event log; tamper-evident audit trail, auditor dossier export.
