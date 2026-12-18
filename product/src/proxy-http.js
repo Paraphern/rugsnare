@@ -3,14 +3,15 @@ import https from 'node:https';
 import crypto from 'node:crypto';
 import { URL } from 'node:url';
 import {toolHash, canonicalJson} from './hash.js';
-import { loadPins, savePins, ensureServer, pinTool, compareTools } from './pins.js';
+import { savePins, ensureServer, pinTool, compareTools } from './pins.js';
 import { logEvent } from './events.js';
 import { scanResult } from './results.js';
 import { resolveAuth } from './auth.js';
 import { canaryEnabled, appendTrace, capPayload } from './canary.js';
 import { evaluateCall, loadPolicies } from './policies.js';
 import { loadVault, substituteArgs, redactResult } from './vault.js';
-import { assertPinsIntegrity } from './receipts.js';
+import { prepareAccess } from './access.js';
+import { createCallEvidence } from './call-evidence.js';
 import { createRevocationGuard } from './revocations.js';
 
 /**
@@ -27,15 +28,16 @@ import { createRevocationGuard } from './revocations.js';
  * The proxy listens on a local port; point your MCP client at it.
  */
 
-export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false }) {
-  assertPinsIntegrity(cwd, { allowUnsignedPins });
-  const pins = loadPins(cwd);
+export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, accessProfile, approvalMaxAge, accessToken }) {
+  const access = prepareAccess({ cwd, server: name, mode, transport: 'http', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins });
+  const pins = access.pins;
   const serverPin = ensureServer(pins, name, { url: targetUrl });
   let pinsDirty = false;
   const checkRevocation = createRevocationGuard(cwd, name);
   const proxySessionId = crypto.randomUUID();
   const approvedPinHash = tool => typeof tool === 'string' && Object.hasOwn(serverPin.tools, tool)
     && serverPin.tools[tool].approved === true ? serverPin.tools[tool].hash : null;
+  const evidence = createCallEvidence({ cwd, server: name, transport: 'http', mode, proxySessionId, accessProfile: access.profile, approvedPinHash });
 
   // Parity with the stdio proxy: same policies loader, same loop detector
   const activePolicies = loadPolicies(cwd);
@@ -76,6 +78,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
    * Forward a request to the remote MCP server.
    */
   function forward(body, extraHeaders = {}) {
+    let tracker = null;
     return new Promise((resolve, reject) => {
       const u = new URL(targetUrl);
       const mod = u.protocol === 'https:' ? https : http;
@@ -125,11 +128,9 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
       req.on('timeout', () => { req.destroy(); reject(new Error('forward timeout')); });
       req.write(JSON.stringify(body));
       req.end();
-      if (body?.method === 'tools/call' && typeof body.params?.name === 'string') {
-        logEvent({ kind: 'call-dispatched', server: name, tool: body.params.name, transport: 'http', mode,
-          status: 'submitted-to-transport', proxySessionId, approvedPinHash: approvedPinHash(body.params.name) }, cwd);
-      }
-    });
+      tracker = evidence.dispatched(body);
+    }).then(response => { evidence.finish(tracker, response); return response; },
+      error => { evidence.finish(tracker, null); throw error; });
   }
 
   /**
@@ -172,6 +173,12 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
     // CSRF guard (T-039 F-3): a browser page must not be able to drive the
     // local proxy. Same-origin loopback only; non-browser clients send no
     // Origin header at all and are unaffected.
+    if (!access.authenticate(clientReq.headers.authorization)) {
+      logEvent({ kind: 'access-auth-block', server: name, transport: 'http', proxySessionId, accessProfile: access.profile }, cwd);
+      clientRes.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' });
+      clientRes.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32000, message: '[RUGSNARE] Local access credential required.' } }));
+      return;
+    }
     const origin = clientReq.headers.origin;
     if (origin) {
       const localPort = clientReq.socket.localPort;
@@ -197,6 +204,15 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
         const msg = JSON.parse(body);
 
         const revocation = checkRevocation(msg);
+        const accessDenied = access.check(msg);
+        if (accessDenied && !revocation) {
+          logEvent({ kind: 'access-block', server: name, mode, transport: 'http', proxySessionId,
+            accessProfile: access.profile, status: 'blocked', ...accessDenied }, cwd);
+          clientRes.writeHead(200, { 'content-type': 'application/json' });
+          clientRes.end(JSON.stringify({ jsonrpc: '2.0', id: Array.isArray(msg) ? null : msg?.id ?? null,
+            error: { code: -32603, message: '[RUGSNARE] Tool call blocked by access restrictions.' } }));
+          return;
+        }
         if (revocation) {
           logEvent({ kind: 'revocation-block', server: name, mode, transport: 'http', proxySessionId, status: 'blocked',
             approvedPinHash: approvedPinHash(revocation.tool), ...revocation }, cwd);
