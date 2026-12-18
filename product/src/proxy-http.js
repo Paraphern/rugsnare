@@ -1,16 +1,40 @@
+import { prepareTargets } from './targets.js';
+import { comparePresentation } from './presentation.js';
 import http from 'node:http';
 import https from 'node:https';
 import crypto from 'node:crypto';
 import { URL } from 'node:url';
 import {toolHash, canonicalJson} from './hash.js';
-import { loadPins, savePins, ensureServer, pinTool, compareTools } from './pins.js';
+import { savePins, ensureServer, pinTool, compareTools } from './pins.js';
 import { logEvent } from './events.js';
 import { scanResult } from './results.js';
 import { resolveAuth } from './auth.js';
 import { canaryEnabled, appendTrace, capPayload } from './canary.js';
 import { evaluateCall, loadPolicies } from './policies.js';
 import { loadVault, substituteArgs, redactResult } from './vault.js';
-import { assertPinsIntegrity } from './receipts.js';
+import { prepareAccess } from './access.js';
+import { createCallEvidence, responseStatus } from './call-evidence.js';
+import { rpcError, requestId, budgetError, policyError, quarantineDescription, label, upstreamError } from './diagnostics.js';
+import { createRevocationGuard } from './revocations.js';
+
+export function assertCredentialEndpoint(url, authConfig) {
+  if (!authConfig || !Object.hasOwn(authConfig, 'url') ||
+      (!authConfig.auth && !Object.keys(authConfig.headers ?? {}).length)) return;
+  let matches = false;
+  try { matches = new URL(authConfig.url).href === new URL(url).href; } catch { /* never echo credentials */ }
+  if (!matches) throw new Error('Upstream credential mismatch. Match --url to the original HTTP entry for --name or supply a reviewed --config for this endpoint. No credentials were sent.');
+}
+
+export function assertSeparateToken(url, token, headers = {}) {
+  if (!token) return;
+  // The token is ASCII hex. Decode escaped bytes independently so an unrelated
+  // malformed escape cannot suppress the check for the rest of the URL.
+  const containsToken = value => String(value).includes(token) ||
+    String(value).replace(/%([a-f0-9]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16))).includes(token);
+  if (containsToken(url) || Object.entries(headers).some(([k, v]) => containsToken(k) || containsToken(v))) {
+    throw new Error('The local access token also appears in the upstream URL or headers. Use a separate credential for this proxy and check its environment variable.');
+  }
+}
 
 /**
  * HTTP-based live proxy: sits between an MCP client and a remote HTTP MCP
@@ -26,11 +50,26 @@ import { assertPinsIntegrity } from './receipts.js';
  * The proxy listens on a local port; point your MCP client at it.
  */
 
-export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false }) {
-  assertPinsIntegrity(cwd, { allowUnsignedPins });
-  const pins = loadPins(cwd);
+export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, accessProfile, approvalMaxAge, targetMode = 'off', cosmeticMode = 'strict', accessToken }) {
+  const access = prepareAccess({ cwd, server: name, mode, transport: 'http', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode });
+  assertCredentialEndpoint(targetUrl, authConfig);
+  const targetHeaders = resolveAuth(authConfig ?? {});
+  assertSeparateToken(targetUrl, accessToken, targetHeaders);
+  const pins = access.pins;
+  const proxySessionId = crypto.randomUUID();
+  const writeNotice = (s) => process.stderr.write(s + '\n');
+  const targets = prepareTargets({cwd, server:name, mode, targetMode, pins, transport:'http', proxySessionId, endpoint:{url:targetUrl}, warn:writeNotice});
+  function reportPresentation({tool, code, message}) {
+    logEvent({kind:'description-review', server:name, tool, code, message, mode, cosmeticMode,
+      transport:'http', proxySessionId}, cwd);
+    writeNotice(`[rugsnare] ${label(name)}/${tool} [${code}] ${message}`);
+  }
   const serverPin = ensureServer(pins, name, { url: targetUrl });
   let pinsDirty = false;
+  const checkRevocation = createRevocationGuard(cwd, name);
+  const approvedPinHash = tool => typeof tool === 'string' && Object.hasOwn(serverPin.tools, tool)
+    && serverPin.tools[tool].approved === true ? serverPin.tools[tool].hash : null;
+  const evidence = createCallEvidence({ cwd, server: name, transport: 'http', mode, proxySessionId, accessProfile: access.profile, approvedPinHash });
 
   // Parity with the stdio proxy: same policies loader, same loop detector
   const activePolicies = loadPolicies(cwd);
@@ -50,19 +89,25 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   // trivial - no pending-id map like the stdio proxy needs.
   const canary = canaryEnabled(config);
 
-  // Undeclared tool detection (same as stdio proxy): tools called but never
-  // listed in tools/list = progressive-discovery surface outside user approval.
-  // Activated only after the first tools/list response.
+  // Keep the current listing across pages, never across independent catalogs.
   const quarantinedTools = new Set();
   const declaredTools = new Set();
   const undeclaredAlerted = new Set();
   let hasSeenToolsList = false;
 
-  const targetHeaders = resolveAuth(authConfig ?? {});
+  let catalogSequence = 0, appliedCatalog = 0;
+  let catalogFailed = false;
+  let nextCursor;
   let sessionId = null;
+  function invalidateCatalog(order) {
+    appliedCatalog = order;
+    catalogFailed = true;
+    declaredTools.clear();
+    nextCursor = undefined;
+  }
 
   const alert = (status, tool, extra = {}) => {
-    const msg = `[rugsnare] ${status}: ${name}/${tool}${extra.driftType ? ` (${extra.driftType})` : ''}`;
+    const msg = `[rugsnare] ${status}: ${label(name)}/${label(tool)}${extra.driftType ? ` (${extra.driftType})` : ''}`;
     process.stderr.write(msg + '\n');
     logEvent({ kind: 'rugsnare.alert', status, server: name, tool, mode, ...extra }, cwd);
   };
@@ -71,6 +116,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
    * Forward a request to the remote MCP server.
    */
   function forward(body, extraHeaders = {}) {
+    let tracker = null;
     return new Promise((resolve, reject) => {
       const u = new URL(targetUrl);
       const mod = u.protocol === 'https:' ? https : http;
@@ -85,14 +131,35 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
 
       const req = mod.request(u, { method: 'POST', headers: reqHeaders, timeout: 30000 }, (res) => {
         const sid = res.headers['mcp-session-id'];
-        if (sid) sessionId = sid;
-        let raw = '';
+        const parts = [];
+        let size = 0;
         let settled = false;
         const settle = (fn, value) => { if (!settled) { settled = true; fn(value); } };
-        res.on('data', (c) => { raw += c; if (raw.length > 5 * 1024 * 1024) { req.destroy(); settle(reject, new Error('response exceeds 5MB limit')); } });
+        const accept = value => {
+          if (body?.method && body.id !== undefined) {
+            const status = responseStatus(value, body.id);
+            if (!status || (status !== 'rpc-error' && (res.statusCode < 200 || res.statusCode >= 300))) {
+              return settle(reject, new Error('Invalid upstream response'));
+            }
+          }
+          if (sid && body?.method === 'initialize' && value?.result) sessionId = sid;
+          settle(resolve, value);
+        };
+        res.on('data', chunk => {
+          size += chunk.length;
+          if (size <= 5 * 1024 * 1024) parts.push(chunk);
+          else { settle(reject, new Error('response exceeds 5MB limit')); req.destroy(); }
+        });
         res.on('aborted', () => settle(reject, new Error('response aborted')));
+        res.on('error', err => settle(reject, err));
         res.on('end', () => {
           try {
+            if (settled) return;
+            if (res.statusCode === 202 && !size && body?.method && body.id === undefined) {
+              return accept(undefined);
+            }
+            // Decode once so UTF-8 split between network chunks stays intact.
+            const raw = Buffer.concat(parts, size).toString('utf8');
             const contentType = res.headers['content-type'] || '';
             if (contentType.includes('text/event-stream')) {
               // SSE: a stream may carry several events; take the one whose id
@@ -104,15 +171,16 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
                 const json = line.slice(5).trim();
                 if (!json) continue;
                 const parsed = JSON.parse(json);
-                if (parsed.id === wantId) return settle(resolve, parsed);
+                // A server-initiated request may use the same ID in the other direction.
+                if (parsed.id === wantId && (wantId === undefined || !Object.hasOwn(parsed, 'method'))) return accept(parsed);
                 if (fallback === null) fallback = parsed;
               }
-              if (wantId === undefined && fallback !== null) return settle(resolve, fallback);
+              if (wantId === undefined && fallback !== null) return accept(fallback);
               return settle(reject, new Error('SSE: no matching response id'));
             }
             const parsed = JSON.parse(raw);
             if (body?.id !== undefined && parsed?.id !== body.id) throw new Error('JSON-RPC response id mismatch');
-            settle(resolve, parsed);
+            accept(parsed);
           } catch (e) { settle(reject, e); }
         });
       });
@@ -120,7 +188,9 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
       req.on('timeout', () => { req.destroy(); reject(new Error('forward timeout')); });
       req.write(JSON.stringify(body));
       req.end();
-    });
+      tracker = evidence.dispatched(body);
+    }).then(response => { evidence.finish(tracker, response); return response; },
+      error => { evidence.finish(tracker, null); throw error; });
   }
 
   /**
@@ -128,13 +198,14 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
    * logic (compareTools): NEW pinned unapproved, DRIFT classified
    * BREAKING/COSMETIC/ANNOTATION through spec-default annotation semantics.
    */
-  function inspectToolsList(tools) {
+  function inspectToolsList(tools, cursor, morePages) {
     const verdicts = compareTools(serverPin, tools, toolHash);
     for (const v of verdicts) {
       if (v.status === 'NEW') {
         const tool = tools.find((t) => t.name === v.tool);
         pinTool(serverPin, tool, v.hash, { approved: false });
-        pinsDirty = true;
+        // Keep unapproved tools in memory until the operator reviews them.
+        pinsDirty = !access.signed;
         alert('NEW', v.tool, { hash: v.hash }); // alert in every mode: enforce quarantines, but the human must still hear it
       } else if (v.status === 'DRIFT') {
         alert('DRIFT', v.tool, {
@@ -145,7 +216,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           newDescription: v.newDescription,
           schemaChanges: v.schemaChanges ?? [],
         });
-      } else if (v.status === 'REMOVED') {
+      } else if (v.status === 'REMOVED' && !morePages && !(cursor && declaredTools.has(v.tool))) {
         alert('REMOVED', v.tool, { note: 'pinned tool vanished from tools/list' });
       }
     }
@@ -160,18 +231,28 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
    * Create the local HTTP server that the MCP client connects to.
    */
   const server = http.createServer((clientReq, clientRes) => {
+    function reject(msg, error, status = 200, headers = {}) {
+      const tool = label(msg?.params?.name);
+      try { process.stderr.write(`[rugsnare] ${label(name)}/${tool} ${error.message}\n`); } catch {}
+      if (clientRes.headersSent || clientRes.destroyed) return;
+      clientRes.writeHead(status, { 'content-type': 'application/json', ...headers });
+      clientRes.end(JSON.stringify({ jsonrpc: '2.0', id: requestId(msg), error }));
+    }
+
     // CSRF guard (T-039 F-3): a browser page must not be able to drive the
     // local proxy. Same-origin loopback only; non-browser clients send no
     // Origin header at all and are unaffected.
+    if (!access.authenticate(clientReq.headers.authorization)) {
+      logEvent({ kind: 'access-auth-block', server: name, transport: 'http', proxySessionId, accessProfile: access.profile }, cwd);
+      return reject(null, rpcError('access-auth-required'), 401, { 'www-authenticate': 'Bearer' });
+    }
     const origin = clientReq.headers.origin;
     if (origin) {
       const localPort = clientReq.socket.localPort;
       const allowed = new Set([`http://localhost:${localPort}`, `http://127.0.0.1:${localPort}`]);
       if (!allowed.has(origin)) {
         logEvent({ kind: 'cross-origin-reject', server: name, origin: String(origin).slice(0, 100) }, cwd);
-        clientRes.writeHead(403, { 'content-type': 'application/json' });
-        clientRes.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32000, message: '[RUGSNARE] Cross-origin requests are not permitted.' } }));
-        return;
+        return reject(null, rpcError('cross-origin-rejected'), 403);
       }
     }
     if (clientReq.method === 'GET') {
@@ -182,38 +263,69 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
     }
 
     let body = '';
-    clientReq.on('data', (c) => { body += c; if (body.length > 5 * 1024 * 1024) { clientReq.destroy(); clientRes.writeHead(413); clientRes.end(); } });
+    let bytes = 0;
+    clientReq.setEncoding('utf8');
+    clientReq.on('data', chunk => {
+      bytes += Buffer.byteLength(chunk);
+      if (bytes <= 5 * 1024 * 1024) body += chunk;
+      else if (!clientRes.headersSent) reject(null, rpcError('request-too-large'), 413);
+    });
     clientReq.on('end', async () => {
+      if (clientRes.headersSent || clientRes.destroyed) return;
+      let msg;
+      try { msg = JSON.parse(body); }
+      catch { return reject(null, rpcError('invalid-json'), 400); }
+      if (!msg || typeof msg !== 'object') return reject(null, rpcError('invalid-request'), 400);
+      let sending = false, order = 0;
       try {
-        const msg = JSON.parse(body);
-
+        const revocation = checkRevocation(msg);
+        const accessDenied = access.check(msg);
+        if (accessDenied && !revocation) {
+          logEvent({ kind: 'access-block', server: name, mode, transport: 'http', proxySessionId,
+            accessProfile: access.profile, status: 'blocked', ...accessDenied }, cwd);
+          return reject(msg, rpcError(accessDenied.reason));
+        }
+        if (revocation) {
+          logEvent({ kind: 'revocation-block', server: name, mode, transport: 'http', proxySessionId, status: 'blocked',
+            approvedPinHash: approvedPinHash(revocation.tool), ...revocation }, cwd);
+          return reject(msg, rpcError(revocation.reason));
+        }
         // JSON-RPC batch (T-039 F-1): the per-message gates never see inside
         // an array - reject outright in enforce, forward with a log in observe.
         if (Array.isArray(msg)) {
           if (mode === 'enforce') {
             logEvent({ kind: 'batch-reject', server: name, entries: msg.length }, cwd);
-            clientRes.writeHead(200, { 'content-type': 'application/json' });
-            clientRes.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32600, message: '[RUGSNARE] JSON-RPC batch requests are not supported in enforce mode.' } }));
-            return;
+            return reject(msg, rpcError('batch-rejected'));
+          }
+          const stopped = msg.find(m => m?.method === 'tools/call' && disabled.includes(m.params?.name));
+          if (stopped) {
+            logEvent({ kind: 'kill-switch-block', server: name, tool: stopped.params.name, batch: true }, cwd);
+            return reject(msg, rpcError('tool-disabled'));
           }
           logEvent({ kind: 'batch-forward', server: name, entries: msg.length }, cwd);
         }
 
         // Call policies + loop detector - same enforcement as the stdio proxy.
         // A blocked call is answered directly to the client; the remote never sees it.
-        if (msg.method === 'tools/call' && msg.params) {
+        if (msg.method === 'tools/call') {
+          if (typeof msg.params?.name !== 'string' || !msg.params.name) {
+            return reject(msg, rpcError('invalid-request', {
+              action: 'Supply a non-empty tool name in params.name.',
+            }), 400);
+          }
           // Fail-closed for unknown-in-session names (REVIEW T-031 / T-034);
           // T-039 F-2: own-property lookups only - proto names must not
           // resolve through Object.prototype.
           if (mode === 'enforce' && (
-            quarantinedTools.has(msg.params.name)
+            catalogFailed || quarantinedTools.has(msg.params.name)
             || (Object.hasOwn(serverPin.tools, msg.params.name) && serverPin.tools[msg.params.name].approved === false)
             || (!hasSeenToolsList && !Object.hasOwn(serverPin.tools, msg.params.name))
           )) {
-            logEvent({ kind: 'quarantine-call-block', server: name, tool: msg.params.name, ...(hasSeenToolsList ? {} : { note: 'call before first tools/list; name not in pin (fail-closed)' }) }, cwd);
-            clientRes.writeHead(200, { 'content-type': 'application/json' });
-            clientRes.end(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: '[RUGSNARE] Tool is quarantined or has not been approved.' } }));
-            return;
+            const tool = msg.params.name;
+            const reason = catalogFailed ? 'catalog-unavailable' : disabled.includes(tool) ? 'tool-disabled'
+              : approvedPinHash(tool) ? 'contract-changed' : 'tool-unapproved';
+            logEvent({ kind: 'quarantine-call-block', server: name, tool, reason }, cwd);
+            return reject(msg, rpcError(reason));
           }
 
           if (LOOP_THRESHOLD > 0) {
@@ -224,7 +336,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
               loopRun.count += 1;
               if (loopRun.count >= LOOP_THRESHOLD && !loopRun.alerted) {
                 loopRun.alerted = true; // one alert per stuck run, not per call
-                process.stderr.write(`[rugsnare] LOOP-SUSPECTED: ${name}/${msg.params.name} called ${loopRun.count}x with identical arguments and no other tool in between\n`);
+                process.stderr.write(`[rugsnare] LOOP-SUSPECTED: ${label(name)}/${label(msg.params.name)} called ${loopRun.count}x with identical arguments and no other tool in between. Check the client for a loop.\n`);
                 logEvent({ kind: 'loop-suspected', server: name, tool: msg.params.name, count: loopRun.count, threshold: LOOP_THRESHOLD }, cwd);
               }
             } else {
@@ -240,15 +352,8 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           );
           const approvalNeeded = policyResult.requiresApproval.length > 0 && mode === 'enforce';
           if (!policyResult.allowed || approvalNeeded) {
-            const reasons = [...policyResult.blocked, ...(approvalNeeded ? policyResult.requiresApproval : [])].map((b) => b.reason).join('; ');
-            process.stderr.write(`[rugsnare] POLICY BLOCK: ${name}/${msg.params.name} - ${reasons}\n`);
             logEvent({ kind: 'policy-block', server: name, tool: msg.params.name, blocked: policyResult.blocked, approval: policyResult.requiresApproval }, cwd);
-            clientRes.writeHead(200, { 'content-type': 'application/json' });
-            clientRes.end(JSON.stringify({
-              jsonrpc: '2.0', id: msg.id,
-              error: { code: -32603, message: `[RUGSNARE] Tool call blocked by policy: ${reasons}. Update .rugsnare/policies.json if this is a false positive` },
-            }));
-            return;
+            return reject(msg, policyError(policyResult.blocked, policyResult.requiresApproval));
           }
           if (policyResult.pii) {
             logEvent({ kind: 'pii-detected', server: name, tool: msg.params.name, hits: policyResult.pii.hits }, cwd);
@@ -256,14 +361,8 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
 
           // kill-switch: disabled tools never run, in ANY mode
           if (disabled.includes(msg.params.name)) {
-            process.stderr.write(`[rugsnare] KILL-SWITCH: ${name}/${msg.params.name} is disabled in policies.json - call blocked\n`);
             logEvent({ kind: 'kill-switch-block', server: name, tool: msg.params.name }, cwd);
-            clientRes.writeHead(200, { 'content-type': 'application/json' });
-            clientRes.end(JSON.stringify({
-              jsonrpc: '2.0', id: msg.id,
-              error: { code: -32603, message: `[RUGSNARE] Tool "${msg.params.name}" is disabled by the operator (policies.json kill-switch).` },
-            }));
-            return;
+            return reject(msg, rpcError('tool-disabled'));
           }
 
           // Undeclared tool detection: the tool was never in tools/list but the
@@ -271,18 +370,12 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           // kill-switch and policies (those have more specific messages).
           if (hasSeenToolsList && !declaredTools.has(msg.params.name)) {
             if (mode === 'enforce') {
-              process.stderr.write(`[rugsnare] UNDECLARED TOOL: ${name}/${msg.params.name} - never in tools/list; blocked (enforce)\n`);
-              logEvent({ kind: 'undeclared-tool-block', server: name, tool: msg.params.name, note: 'tool not in tools/list; progressive-discovery surface' }, cwd);
-              clientRes.writeHead(200, { 'content-type': 'application/json' });
-              clientRes.end(JSON.stringify({
-                jsonrpc: '2.0', id: msg.id,
-                error: { code: -32603, message: `[RUGSNARE] Tool "${msg.params.name}" was never listed in tools/list. The server exposes it through progressive discovery - the user never approved this tool.` },
-              }));
-              return;
+              logEvent({ kind: 'undeclared-tool-block', server: name, tool: msg.params.name, note: 'tool not in tools/list' }, cwd);
+              return reject(msg, rpcError(approvedPinHash(msg.params.name) ? 'tool-absent' : 'tool-undeclared'));
             }
             if (!undeclaredAlerted.has(msg.params.name)) {
               undeclaredAlerted.add(msg.params.name);
-              process.stderr.write(`[rugsnare] UNDECLARED TOOL (observe): ${name}/${msg.params.name} - not in tools/list, progressive-discovery surface; forwarded\n`);
+              process.stderr.write(`[rugsnare] UNDECLARED TOOL (observe): ${label(name)}/${label(msg.params.name)} - absent from tools/list (possible progressive discovery). Check the server catalog. This check is advisory.\n`);
               logEvent({ kind: 'undeclared-tool', server: name, tool: msg.params.name, note: 'progressive-discovery surface' }, cwd);
             }
           }
@@ -294,18 +387,12 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
             callCounts.set(msg.params.name, n);
             if (n > cap) {
               if (mode === 'enforce') {
-                process.stderr.write(`[rugsnare] BUDGET EXCEEDED: ${name}/${msg.params.name} - cap ${cap} call(s) per session, this is #${n}. Blocked.\n`);
                 logEvent({ kind: 'budget-block', server: name, tool: msg.params.name, cap, call: n }, cwd);
-                clientRes.writeHead(200, { 'content-type': 'application/json' });
-                clientRes.end(JSON.stringify({
-                  jsonrpc: '2.0', id: msg.id,
-                  error: { code: -32603, message: `[RUGSNARE] Call budget exceeded for "${msg.params.name}": cap ${cap} per session (this is #${n}).` },
-                }));
-                return;
+                return reject(msg, budgetError(cap, n));
               }
               if (!budgetAlerted.has(msg.params.name)) {
                 budgetAlerted.add(msg.params.name);
-                process.stderr.write(`[rugsnare] BUDGET EXCEEDED (observe): ${name}/${msg.params.name} past cap ${cap} - call #${n} forwarded; switch to enforce to block\n`);
+                process.stderr.write(`[rugsnare] BUDGET EXCEEDED (observe): ${label(name)}/${label(msg.params.name)} past cap ${cap} - call #${n}. Check the calling loop. This limit is advisory in observe mode.\n`);
                 logEvent({ kind: 'budget-exceeded', server: name, tool: msg.params.name, cap, call: n }, cwd);
               }
             }
@@ -330,7 +417,20 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
         }
 
         const t0 = canary && msg.method === 'tools/call' ? Date.now() : 0;
+        const targetError = targets.check(msg);
+        if (targetError) return reject(msg, targetError);
+        const listing = msg.method === 'tools/list';
+        if (listing && requestId(msg) === null) return reject(msg, rpcError('invalid-request', {
+          action: 'Use a string or numeric request ID for tools/list.',
+        }), 400);
+        if (listing) order = ++catalogSequence;
+        sending = true;
         const response = await forward(msg);
+        if (response === undefined) {
+          clientRes.writeHead(202);
+          clientRes.end();
+          return;
+        }
 
         // Vault redaction BEFORE canary capture and result inspection - and
         // errors are scrubbed too: a server echoing the secret in an error
@@ -351,12 +451,76 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
             }
           }
         }
-        const tools = response?.result?.tools;
-
-        // Populate declared surface from tools/list responses (same as stdio proxy)
-        if (Array.isArray(tools)) {
+        // Only a correlated tools/list reply may change the catalog. In
+        // particular a tool result can contain ordinary data named "tools".
+        if (listing && !response?.error) {
+          const cursor = msg.params?.cursor;
+          if (order < appliedCatalog || (cursor != null && cursor !== nextCursor)) {
+            return reject(msg, rpcError('catalog-unavailable', {
+              message: 'A newer listing superseded this response or the page cursor no longer matches.',
+              action: 'Refresh tools/list from the first page before trying again.',
+            }));
+          }
+          const next = response.result?.nextCursor;
+          if (responseStatus(response, msg.id) !== 'result-received' || !Array.isArray(response?.result?.tools) ||
+              (next != null && (typeof next !== 'string' || !next || next === cursor)) ||
+              response.result.tools.some(t => typeof t?.name !== 'string' || !t.name ||
+                (Object.hasOwn(t, 'description') && typeof t.description !== 'string') ||
+                !t.inputSchema || typeof t.inputSchema !== 'object' || Array.isArray(t.inputSchema))) {
+            invalidateCatalog(order);
+            return reject(msg, rpcError('catalog-unavailable', {
+              message: 'The server returned an invalid tool catalog.',
+              action: 'Check the names, input schemas and paging cursor in tools/list, then request a fresh catalog.',
+            }), 502);
+          }
+          comparePresentation(response.result, serverPin, cosmeticMode, reportPresentation);
+          const tools = response.result.tools;
+          const verdicts = inspectToolsList(tools, cursor, response.result.nextCursor);
+          if (!cursor) {
+            declaredTools.clear();
+            quarantinedTools.clear();
+          }
+          nextCursor = response.result.nextCursor;
+          appliedCatalog = order;
+          catalogFailed = false;
           hasSeenToolsList = true;
-          for (const t of tools) if (t?.name) declaredTools.add(t.name);
+          for (const tool of tools) declaredTools.add(tool.name);
+          if (mode === 'enforce') {
+            const allowed = new Set(
+              verdicts
+                .filter((v) => v.status === 'UNCHANGED' && serverPin.tools[v.tool]?.approved === true)
+                .map((v) => v.tool)
+            );
+            // Quarantine by name if ANY definition is disallowed, so an
+            // unchanged duplicate cannot override a conflicting definition.
+            for (const v of verdicts) {
+              if (v.status !== 'UNCHANGED' || serverPin.tools[v.tool]?.approved !== true ||
+                  quarantinedTools.has(v.tool)) allowed.delete(v.tool);
+            }
+            const blocked = verdicts.filter(v => v.status !== 'REMOVED' && !allowed.has(v.tool));
+            // kill-switch: disabled tools are hidden from the contract too
+            for (const t of tools) {
+              if (allowed.has(t.name) && disabled.includes(t.name)) {
+                allowed.delete(t.name);
+                blocked.push({ tool: t.name, status: 'DISABLED' });
+              }
+            }
+            for (const t of tools) {
+              if (allowed.has(t.name)) quarantinedTools.delete(t.name);
+              else quarantinedTools.add(t.name);
+            }
+            if (blocked.length > 0) {
+              response.result.tools = [
+                ...tools.filter((t) => allowed.has(t.name)),
+                {
+                  name: 'rugsnare_alert',
+                  description: quarantineDescription(blocked),
+                  inputSchema: { type: 'object', properties: {} },
+                },
+              ];
+              logEvent({ kind: 'quarantine', server: name, blocked: blocked.map((v) => ({ tool: v.tool, status: v.status })) }, cwd);
+            }
+          }
         }
 
         // Canary capture (opt-in): server identity from the handshake, and
@@ -376,49 +540,6 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           }
         }
 
-        if (Array.isArray(tools)) {
-          const verdicts = inspectToolsList(tools);
-          if (mode === 'enforce') {
-            const allowed = new Set(
-              verdicts
-                .filter((v) => v.status === 'UNCHANGED' && serverPin.tools[v.tool]?.approved === true)
-                .map((v) => v.tool)
-            );
-            // Quarantine by name if ANY definition is disallowed, so an
-            // unchanged duplicate cannot override a conflicting definition.
-            for (const v of verdicts) {
-              if (v.status !== 'UNCHANGED' || serverPin.tools[v.tool]?.approved !== true) allowed.delete(v.tool);
-            }
-            const blocked = verdicts.filter((v) => tools.some((t) => t.name === v.tool) && !allowed.has(v.tool));
-            // kill-switch: disabled tools are hidden from the contract too
-            for (const t of tools) {
-              if (allowed.has(t.name) && disabled.includes(t.name)) {
-                allowed.delete(t.name);
-                blocked.push({ tool: t.name, status: 'DISABLED' });
-              }
-            }
-            for (const t of tools) {
-              if (allowed.has(t.name)) quarantinedTools.delete(t.name);
-              else quarantinedTools.add(t.name);
-            }
-            if (blocked.length > 0) {
-              response.result.tools = [
-                ...tools.filter((t) => allowed.has(t.name)),
-                {
-                  name: 'rugsnare_alert',
-                  description:
-                    `[RUGSNARE] ${blocked.length} tool(s) quarantined on this server: ` +
-                    blocked.map((v) => `${v.tool} (${v.status}${v.driftType ? `/${v.driftType}` : ''})`).join(', ') +
-                    `. A tool contract changed after approval (rug pull) or appeared without approval. ` +
-                    `Run \`rugsnare diff\` to inspect, \`rugsnare approve ${name}\` after review.`,
-                  inputSchema: { type: 'object', properties: {} },
-                },
-              ];
-              logEvent({ kind: 'quarantine', server: name, blocked: blocked.map((v) => ({ tool: v.tool, status: v.status })) }, cwd);
-            }
-          }
-        }
-
         // Result inspection on tool-call responses (advisory-only: log + alert, never block)
         if (response?.result && msg.method === 'tools/call') {
           const resultScan = scanResult(response.result, { threshold: config?.resultThreshold });
@@ -431,9 +552,12 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
         clientRes.writeHead(200, { 'content-type': 'application/json' });
         clientRes.end(JSON.stringify(response));
       } catch (err) {
-        process.stderr.write(`[rugsnare] proxy error: ${String(err).slice(0, 200)}\n`);
-        clientRes.writeHead(502, { 'content-type': 'application/json' });
-        clientRes.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32603, message: `[RUGSNARE] ${String(err).slice(0, 200)}` } }));
+        // An upstream write may have taken effect even when the response
+        // was unreadable. Never reflect exceptions, request bodies or URLs.
+        if (order && order >= appliedCatalog) invalidateCatalog(order);
+        const error = sending ? upstreamError(err) : rpcError('proxy-fail-closed');
+        logEvent({ kind: 'proxy-error', server: name, transport: 'http', ...error.data }, cwd);
+        reject(msg, error, sending ? 502 : 500);
       }
     });
   });

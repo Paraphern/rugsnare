@@ -62,6 +62,12 @@ export function fetchTools({ command, args = [], env = {}, cwd, timeoutMs = 1500
     });
 
     child.on('error', (err) => finish(reject, err));
+    // A server can close its input after sending initialize, before the next
+    // write. Node emits EPIPE on stdin (not on the ChildProcess); reject the
+    // scan rather than crashing the operator process or accepting a baseline.
+    child.stdin.on('error', err => finish(reject,
+      new Error(`MCP server exited early or closed stdin (${err.code ?? 'write error'})`)));
+
     child.on('exit', (code) => {
       if (!settled && pending.size > 0) {
         finish(reject, new Error(`MCP server exited early (code ${code})`));

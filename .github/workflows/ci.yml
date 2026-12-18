@@ -11,9 +11,10 @@ jobs:
   test:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        node: [18, 20, 22]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [18, 20, 22, 24]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -24,6 +25,33 @@ jobs:
       - name: Unit tests (zero deps, no install step by design)
         working-directory: product
         run: npm test
+      - name: Repeat the bulk disconnect test on macOS
+        if: matrix.os == 'macos-latest' && matrix.node == 22
+        working-directory: product
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Bulk disconnect check $attempt of 3"
+            node --test --test-name-pattern='stdio drains a burst' test/stdio-loss.test.js
+          done
+
+  runtime-evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Verify the recorded client sessions and replay the workspace fixture
+        run: |
+          bash repro/client-matrix/verify.sh
+          node --test repro/target-guard/guard.test.mjs
+          python3 repro/target-clients/replay.py
+          python3 repro/target-http/replay.py
+          node repro/runtime-load/verify.mjs
+          node repro/runtime-load/compare.mjs
 
   # The Go port (native/) has tests too - PR #15 arrived with 83 lines of
   # them and CI ran nothing. Never again: vet + test on every push/PR.

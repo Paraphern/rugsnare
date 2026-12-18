@@ -55,13 +55,13 @@ function findConfigFile(serverName) {
   for (const c of candidates) {
     try {
       const json = readJsonFile(c.file);
-      if (json.mcpServers && json.mcpServers[serverName]) return c;
+      if (json.mcpServers && Object.hasOwn(json.mcpServers, serverName) && json.mcpServers[serverName]) return c;
     } catch { /* not found or unparseable */ }
   }
   return null;
 }
 
-export async function wrapServer(serverName) {
+export async function wrapServer(serverName, { validateRunArgs } = {}) {
   const found = findConfigFile(serverName);
   if (!found) return { error: `Server "${serverName}" not found in any MCP config. Run \`rugsnare init\` to see discovered configs.` };
 
@@ -70,13 +70,27 @@ export async function wrapServer(serverName) {
 
   if (entry[WRAP_MARKER]) return { error: `Server "${serverName}" is already wrapped. Run \`rugsnare unwrap ${serverName}\` first.` };
 
+  // Check the generated launch before making a backup or changing the client.
+  const http = typeof entry.url === 'string';
+  if (!http && (typeof entry.command !== 'string' || !entry.command)) {
+    return { error: `Server "${serverName}" has no command to wrap.` };
+  }
+  if (!http && entry.args != null && (!Array.isArray(entry.args) || entry.args.some(a => typeof a !== 'string'))) {
+    return { error: 'Server arguments must be an array of strings. Check the MCP configuration before wrapping.' };
+  }
+  const runArgs = ['--name', serverName, ...(http ? ['--url', entry.url] : ['--', entry.command, ...(entry.args ?? [])])];
+  try { validateRunArgs?.(runArgs); }
+  catch (err) {
+    return { error: `Cannot wrap this launch. ${err.message} Use rugsnare run directly. No configuration was changed.` };
+  }
+
   // backup on first wrap
   const bak = found.file + '.rugsnare.bak';
   if (!fs.existsSync(bak)) {
     fs.copyFileSync(found.file, bak);
   }
 
-  if (typeof entry.url === 'string') {
+  if (http) {
     // HTTP wrap: keep the entry HTTP, point it at the local proxy.
     // The remote auth (headers/auth) moves into the marker - `run` reads it
     // from there; sending it to localhost would be pointless (and noisy).
@@ -97,12 +111,11 @@ export async function wrapServer(serverName) {
     };
   }
 
-  if (typeof entry.command !== 'string') return { error: `Server "${serverName}" has no command to wrap.` };
-
-  const original = { command: entry.command, args: entry.args ?? [] };
+  const original = { command: entry.command };
+  if (Object.hasOwn(entry, 'args')) original.args = entry.args;
   entry[WRAP_MARKER] = original;
   entry.command = 'npx';
-  entry.args = ['-y', 'rugsnare', 'run', '--name', serverName, '--', original.command, ...original.args];
+  entry.args = ['-y', 'rugsnare', 'run', ...runArgs];
   if (entry.env) entry[WRAP_MARKER].env = entry.env;
 
   fs.writeFileSync(found.file, JSON.stringify(json, null, 2) + '\n');
@@ -126,7 +139,8 @@ export function unwrapServer(serverName) {
     if (original.auth) entry.auth = original.auth;
   } else {
     entry.command = original.command;
-    entry.args = original.args;
+    if (Object.hasOwn(original, 'args')) entry.args = original.args;
+    else delete entry.args;
     if (original.env) entry.env = original.env;
   }
 

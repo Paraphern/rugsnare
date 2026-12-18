@@ -97,6 +97,7 @@ test('proxy: mid-session annotation flip with identical hash alerts DRIFT (ANNOT
     };
     const err = [];
     createProxy({ name: 'fs', streams, mode: 'observe', config: {}, cwd: dir, writeOut: () => {}, writeErr: (s) => err.push(s) });
+    streams.clientIn.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }) + '\n');
     streams.server.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 2, result: { tools: [{ ...BASE, annotations: { readOnlyHint: false, destructiveHint: true } }] } }) + '\n');
     assert.ok(err.join('\n').includes('DRIFT: fs/fs_read (ANNOTATION)'), 'stderr must carry the annotation drift');
     assert.ok(readEvents(dir).some((e) => e.kind === 'rugsnare.alert' && e.driftType === 'ANNOTATION'));

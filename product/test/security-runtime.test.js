@@ -47,11 +47,14 @@ for (const transport of ['stdio','http']) for (const [label,mode,approved,live,r
   let received=0;
   if(transport==='stdio'){
     const clientIn=new PassThrough();const stdin=new PassThrough();const stdout=new PassThrough();
-    const out=[];stdin.on('data',()=>received++);
+    const out=[];stdin.on('data',data=>{if(JSON.parse(data).method==='tools/call')received++;});
     t.after(()=>{clientIn.end();stdin.end();stdout.end();});
     createProxy({name:'svc',mode,cwd,config:{},streams:{clientIn,server:{stdin,stdout,on:()=>{}}},writeOut:s=>out.push(JSON.parse(s)),writeErr:()=>{}});
-    const sendList=()=>stdout.write(JSON.stringify({jsonrpc:'2.0',id:1,result:{tools:[live]}})+'\n');
-    sendList();if(repeat)sendList();
+    const sendList=id=>{
+      clientIn.write(JSON.stringify({...list,id})+'\n');
+      stdout.write(JSON.stringify({jsonrpc:'2.0',id,result:{tools:[live]}})+'\n');
+    };
+    sendList(list.id);if(repeat)sendList(3);
     clientIn.write(JSON.stringify(call)+'\n');
     check(t,expected,received===0);
     assert.equal(Boolean(out.at(-1)?.error),expected);
@@ -119,6 +122,7 @@ test('ADV stdio: combined drift retains schema and annotation severity', t => {
         streams: { clientIn, server: { stdin, stdout, on: () => {} } },
         writeOut: () => {}, writeErr: message => alerts.push(message),
       });
+      clientIn.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) + '\n');
       stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { tools: [live] } }) + '\n');
       const actual = alerts.find(message => message.includes('DRIFT:'))?.match(/\(([^)]+)\)/)?.[1];
       t.diagnostic(JSON.stringify({ scenario: name, expected, actual }));
@@ -151,12 +155,13 @@ for (const transport of ['stdio', 'http']) test(`ADV ${transport}: conflicting d
         const stdout = new PassThrough();
         streams = [clientIn, stdin, stdout];
         const output = [];
-        stdin.on('data', () => received++);
+        stdin.on('data', data => { if (JSON.parse(data).method === 'tools/call') received++; });
         createProxy({
           name: 'svc', mode: 'enforce', cwd, config: {},
           streams: { clientIn, server: { stdin, stdout, on: () => {} } },
           writeOut: message => output.push(JSON.parse(message)), writeErr: () => {},
         });
+        clientIn.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }) + '\n');
         stdout.write(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { tools } }) + '\n');
         listed = output[0];
         clientIn.write(JSON.stringify(call) + '\n');

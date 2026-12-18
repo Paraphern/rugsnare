@@ -2,7 +2,7 @@
   "mcpServers": {
     "rugsnare": {
       "command": "npx",
-      "args": ["rugsnare@1.7.3", "mcp"]
+      "args": ["rugsnare@1.8.0", "mcp"]
     }
   }
 }

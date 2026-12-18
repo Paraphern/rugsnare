@@ -1,14 +1,19 @@
+import { prepareTargets } from './targets.js';
+import { comparePresentation } from './presentation.js';
 import readline from 'node:readline';
 import crypto from 'node:crypto';
 import {toolHash, schemaHash as computeSchemaHash, outputHash as computeOutputHash, short, canonicalJson} from './hash.js';
-import { loadPins, pinTool, savePins, ensureServer, detectShadows, annotationsEqual } from './pins.js';
+import { pinTool, savePins, ensureServer, detectShadows, annotationsEqual } from './pins.js';
 import { logEvent } from './events.js';
 import { sendAlert, queueAlert } from './alerts.js';
 import { evaluateCall, loadPolicies as loadPoliciesForProxy } from './policies.js';
 import { canaryEnabled, appendTrace, capPayload, MAX_PENDING } from './canary.js';
 import { scanResult, resultSummary } from './results.js';
 import { loadVault, substituteArgs, redactResult } from './vault.js';
-import { assertPinsIntegrity } from './receipts.js';
+import { prepareAccess } from './access.js';
+import { createCallEvidence, responseStatus } from './call-evidence.js';
+import { rpcError, requestId, budgetError, policyError, quarantineDescription, label } from './diagnostics.js';
+import { createRevocationGuard } from './revocations.js';
 
 /**
  * The RugSnare live proxy (v0.2): the integrity gate between an MCP client
@@ -23,12 +28,30 @@ import { assertPinsIntegrity } from './receipts.js';
  * Every tools/call is logged (tool name + timestamp; args only if opted in).
  */
 
-export function createProxy({ name, server, streams, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, writeOut = (s) => process.stdout.write(s + '\n'), writeErr = (s) => process.stderr.write(s + '\n') }) {
-  assertPinsIntegrity(cwd, { allowUnsignedPins });
-  const pins = loadPins(cwd);
+export function createProxy({ name, server, streams, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, accessProfile, approvalMaxAge, targetMode = 'off', cosmeticMode = 'strict', accessToken, endpoint, writeOut = (s) => process.stdout.write(s + '\n'), writeErr = (s) => process.stderr.write(s + '\n') }) {
+  const access = prepareAccess({ cwd, server: name, mode, transport: 'stdio', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode });
+  const pins = access.pins;
+  const proxySessionId = crypto.randomUUID();
+  const writeNotice = writeErr;
+  const targets = prepareTargets({cwd, server:name, mode, targetMode, pins, transport:'stdio', proxySessionId, endpoint, warn:writeNotice});
+  function reportPresentation({tool, code, message}) {
+    logEvent({kind:'description-review', server:name, tool, code, message, mode, cosmeticMode,
+      transport:'stdio', proxySessionId}, cwd);
+    writeNotice(`[rugsnare] ${label(name)}/${tool} [${code}] ${message}`);
+  }
   const serverPin = ensureServer(pins, name, null);
   const activePolicies = loadPoliciesForProxy(cwd);
   let pinsDirty = false;
+  const checkRevocation = createRevocationGuard(cwd, name);
+  const approvedPinHash = tool => typeof tool === 'string' && Object.hasOwn(serverPin.tools, tool)
+    && serverPin.tools[tool].approved === true ? serverPin.tools[tool].hash : null;
+  const evidence = createCallEvidence({ cwd, server: name, transport: 'stdio', mode, proxySessionId,
+    accessProfile: access.profile, approvedPinHash,
+    onCorrelationLost() {
+      writeErr('[rugsnare] A request ID was reused or the session exceeded 4096 IDs. ' +
+        'RugSnare can no longer match calls to replies reliably. Reconnect with unique IDs. Verify outstanding operations before retrying.');
+    },
+  });
 
   // Canary capture (opt-in, see src/canary.js): id-correlated request/response
   // pairs + serverInfo sniffed from the initialize handshake.
@@ -46,25 +69,41 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   const declaredTools = new Set(); // tool names seen in tools/list responses
   const undeclaredAlerted = new Set(); // one advisory per undeclared tool name
   let hasSeenToolsList = false;
+  // Only an answer to a pending tools/list can change the catalog. A tool
+  // may legitimately return its own "tools" array as application data.
+  const listings = new Map();
+  let generation = 0;
+  let appliedGeneration = 0;
+  let catalogFailed = false;
+  let nextCursor;
+  const validTool = t => t && typeof t.name === 'string' && t.name.length > 0
+    && (t.description === undefined || typeof t.description === 'string')
+    && t.inputSchema && typeof t.inputSchema === 'object' && !Array.isArray(t.inputSchema);
 
   // After invalidation only our own complete, current snapshot can grant
   // access. A delayed host response must never reopen a quarantined name.
   const prefix = 'rugsnare-refresh-' + crypto.randomUUID() + '-';
   const privateId = id => typeof id === 'string' && id.startsWith(prefix);
   let snapshot = null;
+  let refreshFailed = false;
   let refresh = null;
   let sequence = 0;
   function requestPage(cursor) {
+    if (streams.server.stdin.writableEnded) return;
     refresh.id = prefix + (++sequence);
     const params = cursor === undefined ? {} : { cursor };
     streams.server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: refresh.id, method: 'tools/list', params }) + '\n');
   }
   function invalidate() {
+    appliedGeneration = ++generation;
+    nextCursor = undefined;
     snapshot = new Set();
+    refreshFailed = false;
     if (refresh) clearTimeout(refresh.timer);
     refresh = { tools: [], cursors: new Set(), timer: setTimeout(() => {
       refresh = null;
-      writeErr('[rugsnare] Catalog refresh timed out. Calls remain blocked.');
+      refreshFailed = true;
+      writeErr('[rugsnare] Catalog refresh timed out. Calls remain blocked. Check the server and reconnect.');
     }, 10000).unref() };
     requestPage();
   }
@@ -86,34 +125,72 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   // The model writes {{VAULT:name}}; logging/canary/policies all operate on
   // the PLACEHOLDER form - only the bytes on the wire to the server change.
   const vault = loadVault(cwd);
-  let lineToSend = null; // set when vault substitution rewrote the message
+
+  function writeClientError(id, error) {
+    try { writeOut(JSON.stringify({ jsonrpc: '2.0', id, error })); }
+    catch { logEvent({ kind: 'diagnostic-write-failed', server: name, reason: error.data.reason }, cwd); }
+  }
+  function reject(msg, error) {
+    // Diagnostic output failures must never send a denied request upstream.
+    const tool = label(msg?.params?.name);
+    try { writeErr(`[rugsnare] ${label(name)}/${tool} ${error.message}`); } catch {}
+    writeClientError(requestId(msg), error);
+  }
 
   const alert = async (status, tool, extra = {}) => {
     const payload = { kind: 'rugsnare.alert', status, server: name, tool, mode, ...extra };
     // Propagate driftType for debounced summary classification
     if (extra.driftType) payload.driftType = extra.driftType;
-    writeErr(`[rugsnare] ${status}: ${name}/${tool}${extra.driftType ? ` (${extra.driftType})` : ''}${extra.oldHash ? ` ${short(extra.oldHash)} -> ${short(extra.hash)}` : ''}`);
+    writeErr(`[rugsnare] ${status}: ${label(name)}/${label(tool)}${extra.driftType ? ` (${extra.driftType})` : ''}${extra.oldHash ? ` ${short(extra.oldHash)} -> ${short(extra.hash)}` : ''}`);
     logEvent(payload, cwd);
     queueAlert(config, payload, cwd);
   };
 
   // ---- client -> server: log tool calls + evaluate policies + fail-open ----
   const clientIn = readline.createInterface({ input: streams.clientIn });
+  let finished = false;
+  // A stdio client that disconnects has no more requests. Propagate EOF so a
+  // child waiting on its input can finish and flush its last response.
+  clientIn.once('close', () => { if (!finished) streams.server.stdin.end?.(); });
+  streams.server.stdin.on?.('error', () => {
+    writeErr(rpcError('upstream-unknown').message);
+  });
   clientIn.on('line', (line) => {
-    let shouldForward = true;
+    let lineToSend = null;
     let msg;
     try {
       msg = JSON.parse(line);
     } catch {
+      if (targetMode === 'enforce') return reject(null, rpcError('invalid-json'));
       // Non-JSON line from the client (protocol noise) - forward untouched, same as server->client.
       // Not a proxy failure: don't pollute the event log with proxy-fail-open entries.
       logEvent({ kind: 'client-nonjson', server: name, len: line.length }, cwd);
       try {
         streams.server.stdin.write(line + '\n');
-      } catch (writeErr) {
-        logEvent({ kind: 'proxy-write-fail', server: name, reason: String(writeErr).slice(0, 200) }, cwd);
+      } catch {
+        logEvent({ kind: 'proxy-write-fail', server: name, reason: 'upstream-unknown' }, cwd);
+        writeErr(rpcError('upstream-unknown').message);
       }
       return;
+    }
+    const revocation = checkRevocation(msg);
+    const accessDenied = access.check(msg);
+    if (accessDenied && !revocation) {
+      logEvent({ kind: 'access-block', server: name, mode, transport: 'stdio', proxySessionId,
+        accessProfile: access.profile, status: 'blocked', ...accessDenied }, cwd);
+      return reject(msg, rpcError(accessDenied.reason));
+    }
+    if (revocation) {
+      logEvent({ kind: 'revocation-block', server: name, mode, transport: 'stdio', proxySessionId, status: 'blocked',
+            approvedPinHash: approvedPinHash(revocation.tool), ...revocation }, cwd);
+      return reject(msg, rpcError(revocation.reason));
+    }
+    if (msg?.method && (listings.has(msg.id) ||
+        (msg.method === 'tools/list' && (requestId(msg) === null || evidence.pendingCall(msg.id) || listings.size >= 256)))) {
+      return reject(msg, rpcError('invalid-request', {
+        message: 'Catalog requests require a unique request ID and at most 256 outstanding lists.',
+        action: 'Wait for pending requests to complete and use a fresh string or numeric ID.',
+      }));
     }
     try {
       // JSON-RPC batch (array of messages) is an enforcement blind spot
@@ -122,13 +199,22 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       // enforce; forward (with a log line) in observe.
       if (Array.isArray(msg)) {
         if (mode === 'enforce') {
-          writeOut(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32600, message: '[RUGSNARE] JSON-RPC batch requests are not supported in enforce mode.' } }));
           logEvent({ kind: 'batch-reject', server: name, entries: msg.length }, cwd);
-          return;
+          return reject(msg, rpcError('batch-rejected'));
+        }
+        const denied = msg.find(m => m?.method === 'tools/call' && disabled.includes(m.params?.name));
+        if (denied) {
+          logEvent({ kind: 'kill-switch-block', server: name, tool: denied.params.name, batch: true }, cwd);
+          return reject(msg, rpcError('tool-disabled'));
         }
         logEvent({ kind: 'batch-forward', server: name, entries: msg.length }, cwd);
       }
-      if (msg.method === 'tools/call' && msg.params) {
+      if (msg.method === 'tools/call') {
+        if (typeof msg.params?.name !== 'string' || !msg.params.name) {
+          return reject(msg, rpcError('invalid-request', {
+            action: 'Supply a non-empty tool name in params.name.',
+          }));
+        }
         // Fail-closed for unknown-in-session names (REVIEW T-031 / T-034):
         // before the first tools/list there is no allowed-cache, so in enforce
         // a call to a name that is not even in the pin is unknown - block it.
@@ -137,14 +223,17 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // T-039 F-2: own-property lookups only - 'constructor'/'toString'/
         // '__proto__' must not resolve through Object.prototype.
         if (mode === 'enforce' && (
-          (snapshot !== null && !snapshot.has(msg.params.name))
+          catalogFailed || (snapshot !== null && !snapshot.has(msg.params.name))
           || quarantinedTools.has(msg.params.name)
           || (Object.hasOwn(serverPin.tools, msg.params.name) && serverPin.tools[msg.params.name].approved === false)
           || (!hasSeenToolsList && !Object.hasOwn(serverPin.tools, msg.params.name))
         )) {
-          writeOut(JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: '[RUGSNARE] Tool is quarantined or has not been approved.' } }));
-          logEvent({ kind: 'quarantine-call-block', server: name, tool: msg.params.name, ...(hasSeenToolsList ? {} : { note: 'call before first tools/list; name not in pin (fail-closed)' }) }, cwd);
-          return;
+          const tool = msg.params.name;
+          const reason = refresh ? 'catalog-refreshing' : refreshFailed || catalogFailed ? 'catalog-unavailable' :
+            disabled.includes(tool) ? 'tool-disabled' : !approvedPinHash(tool) ? 'tool-unapproved' :
+            quarantinedTools.has(tool) ? 'contract-changed' : 'tool-absent';
+          logEvent({ kind: 'quarantine-call-block', server: name, tool, reason }, cwd);
+          return reject(msg, rpcError(reason));
         }
 
         const call = {
@@ -153,7 +242,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           tool: msg.params.name,
           hasArgs: Boolean(msg.params.arguments && Object.keys(msg.params.arguments).length),
         };
-        if (config.logCallArgs) call.args = msg.params.arguments;
+        if (config?.logCallArgs) call.args = msg.params.arguments;
         logEvent(call, cwd);
 
         // Undeclared tool detection: the tool was never in tools/list but the
@@ -161,16 +250,12 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // enforced after we've seen at least one tools/list response.
         if (hasSeenToolsList && !declaredTools.has(msg.params.name)) {
           if (mode === 'enforce') {
-            shouldForward = false;
-            writeErr(`[rugsnare] UNDECLARED TOOL: ${name}/${msg.params.name} - never appeared in tools/list; the agent discovered it outside your approval. Blocked (enforce).`);
-            logEvent({ kind: 'undeclared-tool-block', server: name, tool: msg.params.name, note: 'tool not in tools/list; progressive-discovery surface' }, cwd);
-            writeOut(JSON.stringify({
-              jsonrpc: '2.0', id: msg.id,
-              error: { code: -32603, message: `[RUGSNARE] Tool "${msg.params.name}" was never listed in tools/list. The server exposes it only through progressive discovery - the user never approved this tool. Switch to observe mode or add it to the declared surface.` },
-            }));
+            logEvent({ kind: 'undeclared-tool-block', server: name, tool: msg.params.name, note: 'tool not in tools/list' }, cwd);
+            if (approvedPinHash(msg.params.name)) return reject(msg, rpcError('tool-absent'));
+            return reject(msg, rpcError('tool-undeclared', { message: 'UNDECLARED TOOL. This tool was never listed in tools/list.' }));
           } else if (!undeclaredAlerted.has(msg.params.name)) {
             undeclaredAlerted.add(msg.params.name);
-            writeErr(`[rugsnare] UNDECLARED TOOL (observe): ${name}/${msg.params.name} - not in tools/list, agent discovered it via progressive discovery; forwarded, but this is outside your approval`);
+            writeErr(`[rugsnare] UNDECLARED TOOL (observe): ${label(name)}/${label(msg.params.name)} - absent from tools/list (possible progressive discovery). Check the server catalog. This check is advisory.`);
             logEvent({ kind: 'undeclared-tool', server: name, tool: msg.params.name, note: 'tool not in tools/list; progressive-discovery surface' }, cwd);
           }
         }
@@ -184,20 +269,12 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
             loopRun.count += 1;
             if (loopRun.count >= LOOP_THRESHOLD && !loopRun.alerted) {
               loopRun.alerted = true; // one alert per stuck run, not per call
-              writeErr(`[rugsnare] LOOP-SUSPECTED: ${name}/${msg.params.name} called ${loopRun.count}x with identical arguments and no other tool in between`);
+              writeErr(`[rugsnare] LOOP-SUSPECTED: ${label(name)}/${label(msg.params.name)} called ${loopRun.count}x with identical arguments and no other tool in between. Check the client for a loop.`);
               logEvent({ kind: 'loop-suspected', server: name, tool: msg.params.name, count: loopRun.count, threshold: LOOP_THRESHOLD }, cwd);
             }
           } else {
             loopRun = { fingerprint, count: 1, alerted: false };
           }
-        }
-
-        if (canary && msg.id !== undefined) {
-          if (pendingCalls.size >= MAX_PENDING) {
-            const oldest = pendingCalls.keys().next().value;
-            pendingCalls.delete(oldest); // safety valve: never grow unbounded
-          }
-          pendingCalls.set(msg.id, { tool: msg.params.name, args: msg.params.arguments ?? null, t0: Date.now() });
         }
 
         // Policy evaluation: check arguments against rules
@@ -210,112 +287,87 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         );
 
         if (!policyResult.allowed) {
-          shouldForward = false;
-          const reasons = policyResult.blocked.map((b) => b.reason).join('; ');
-          writeErr(`[rugsnare] POLICY BLOCK: ${name}/${msg.params.name} - ${reasons}`);
           logEvent({ kind: 'policy-block', server: name, tool: msg.params.name, blocked: policyResult.blocked, pii: policyResult.pii?.hits ?? [] }, cwd);
-
-          // Send a JSON-RPC error response back to the client (don't leave it hanging)
-          const errorResponse = {
-            jsonrpc: '2.0',
-            id: msg.id,
-            error: {
-              code: -32603,
-              message: `[RUGSNARE] Tool call blocked by policy: ${reasons}. If this is a false positive, update .rugsnare/policies.json`,
-            },
-          };
-          writeOut(JSON.stringify(errorResponse));
+          return reject(msg, policyError(policyResult.blocked, policyResult.requiresApproval));
         } else if (policyResult.requiresApproval.length > 0 && mode === 'enforce') {
-          // In enforce mode, require-approval rules also block (human must approve)
-          shouldForward = false;
-          const reasons = policyResult.requiresApproval.map((r) => r.reason).join('; ');
-          writeErr(`[rugsnare] POLICY APPROVAL REQUIRED: ${name}/${msg.params.name} - ${reasons}`);
           logEvent({ kind: 'policy-approval-required', server: name, tool: msg.params.name, rules: policyResult.requiresApproval }, cwd);
-          const errorResponse = {
-            jsonrpc: '2.0',
-            id: msg.id,
-            error: {
-              code: -32603,
-              message: `[RUGSNARE] This tool requires human approval: ${reasons}. Run with --mode observe to allow with alert only.`,
-            },
-          };
-          writeOut(JSON.stringify(errorResponse));
+          return reject(msg, policyError(policyResult.blocked, policyResult.requiresApproval));
         } else if (policyResult.pii) {
           // PII detected but no deny rule matched - log it
           logEvent({ kind: 'pii-detected', server: name, tool: msg.params.name, hits: policyResult.pii.hits }, cwd);
         }
 
         // kill-switch: a disabled tool never runs, in ANY mode
-        if (shouldForward && disabled.includes(msg.params.name)) {
-          shouldForward = false;
-          writeErr(`[rugsnare] KILL-SWITCH: ${name}/${msg.params.name} is disabled in policies.json - call blocked`);
+        if (disabled.includes(msg.params.name)) {
           logEvent({ kind: 'kill-switch-block', server: name, tool: msg.params.name }, cwd);
-          writeOut(JSON.stringify({
-            jsonrpc: '2.0', id: msg.id,
-            error: { code: -32603, message: `[RUGSNARE] Tool "${msg.params.name}" is disabled by the operator (policies.json kill-switch).` },
-          }));
+          return reject(msg, rpcError('tool-disabled'));
         }
 
         // per-session budget: observe warns once past the cap, enforce blocks
-        if (shouldForward && budgets && Number.isInteger(budgets[msg.params.name])) {
+        if (budgets && Number.isInteger(budgets[msg.params.name])) {
           const cap = budgets[msg.params.name];
           const n = (callCounts.get(msg.params.name) ?? 0) + 1;
           callCounts.set(msg.params.name, n);
           if (n > cap) {
             if (mode === 'enforce') {
-              shouldForward = false;
-              writeErr(`[rugsnare] BUDGET EXCEEDED: ${name}/${msg.params.name} - cap ${cap} call(s) per session, this is #${n}. Blocked.`);
               logEvent({ kind: 'budget-block', server: name, tool: msg.params.name, cap, call: n }, cwd);
-              writeOut(JSON.stringify({
-                jsonrpc: '2.0', id: msg.id,
-                error: { code: -32603, message: `[RUGSNARE] Call budget exceeded for "${msg.params.name}": cap ${cap} per session (this is #${n}).` },
-              }));
+              return reject(msg, budgetError(cap, n));
             } else if (!budgetAlerted.has(msg.params.name)) {
               budgetAlerted.add(msg.params.name);
-              writeErr(`[rugsnare] BUDGET EXCEEDED (observe): ${name}/${msg.params.name} past cap ${cap} - call #${n} forwarded; switch to enforce to block`);
+              writeErr(`[rugsnare] BUDGET EXCEEDED (observe): ${label(name)}/${label(msg.params.name)} past cap ${cap} - call #${n}. Check the calling loop. This limit is advisory in observe mode.`);
               logEvent({ kind: 'budget-exceeded', server: name, tool: msg.params.name, cap, call: n }, cwd);
             }
           }
         }
       }
-    } catch (proxyErr) {
-      if (config?.failMode === 'closed') {
+    } catch {
+      if (access.restricted || config?.failMode === 'closed') {
         // Fail-closed: proxy internal error → BLOCK the message (integrity over availability)
-        shouldForward = false;
-        logEvent({ kind: 'proxy-fail-closed', server: name, reason: String(proxyErr).slice(0, 200) }, cwd);
-        writeErr(`[rugsnare] proxy error (fail-closed, BLOCKED): ${String(proxyErr).slice(0, 100)}`);
-        if (msg && msg.id !== undefined) {
-          writeOut(JSON.stringify({
-            jsonrpc: '2.0',
-            id: msg.id,
-            error: { code: -32603, message: '[RUGSNARE] Blocked in fail-closed mode: proxy internal error. Set "failMode": "open" in .rugsnare/config.json to forward on error.' },
-          }));
-        }
+        logEvent({ kind: 'proxy-fail-closed', server: name, reason: 'internal-error' }, cwd);
+        if (msg?.id !== undefined) return reject(msg, rpcError('proxy-fail-closed'));
+        writeErr(rpcError('proxy-fail-closed').message);
+        return;
       } else {
-        // Fail-open (default): proxy internal error → forward anyway, log the failure
-        logEvent({ kind: 'proxy-fail-open', server: name, reason: String(proxyErr).slice(0, 200) }, cwd);
-        writeErr(`[rugsnare] proxy error (fail-open, forwarding): ${String(proxyErr).slice(0, 100)}`);
+        logEvent({ kind: 'proxy-fail-open', server: name, reason: 'internal-error' }, cwd);
+        writeErr('[rugsnare] Proxy check failed (fail-open). Forwarding without complete checks. Inspect the request format and proxy configuration.');
       }
     }
-    if (shouldForward) {
-      // Vault substitution is the LAST step before the wire: everything above
-      // (logging, canary, loop fingerprint, policies) saw the placeholder form
-      if (vault && msg?.method === 'tools/call' && msg.params) {
-        const { args, used } = substituteArgs(msg.params.arguments, vault);
-        if (used.length > 0) {
-          msg.params.arguments = args;
-          lineToSend = JSON.stringify(msg);
-          logEvent({ kind: 'vault-substitute', server: name, tool: msg.params.name, names: used }, cwd); // names, never values
-        }
+    const canaryArgs = canary && msg?.method === 'tools/call' ? msg.params?.arguments ?? null : null;
+    // Vault substitution precedes the final destination check. Everything above
+    // (logging, canary, loop fingerprint, policies) saw the placeholder form
+    if (vault && msg?.method === 'tools/call' && msg.params) {
+      const { args, used } = substituteArgs(msg.params.arguments, vault);
+      if (used.length > 0) {
+        msg.params.arguments = args;
+        lineToSend = JSON.stringify(msg);
+        logEvent({ kind: 'vault-substitute', server: name, tool: msg.params.name, names: used }, cwd); // names, never values
       }
-      const out = lineToSend ?? line;
-      try {
-        streams.server.stdin.write(out + '\n');
-      } catch (writeErr) {
-        // Server pipe broken → fail-open: log and let the client handle reconnection
-        logEvent({ kind: 'proxy-write-fail', server: name, reason: String(writeErr).slice(0, 200) }, cwd);
+    }
+    // Check the final arguments and serialize the parsed request so the
+    // upstream cannot interpret a different occurrence of a duplicate key.
+    let out = lineToSend ?? line;
+    try {
+      if (targetMode === 'enforce' && msg?.method === 'tools/call') out = JSON.stringify(msg);
+      const error = targets.check(msg);
+      if (error) return reject(msg, error);
+    } catch { return reject(msg, rpcError('proxy-fail-closed')); }
+    try {
+      // A locally blocked call must never look like an unanswered remote call.
+      if (canary && msg?.method === 'tools/call' && msg.id !== undefined) {
+        if (pendingCalls.size >= MAX_PENDING) pendingCalls.delete(pendingCalls.keys().next().value);
+        pendingCalls.set(msg.id, { tool:msg.params?.name, args:canaryArgs, t0:Date.now() });
       }
-      lineToSend = null;
+      if (msg?.method === 'tools/list') {
+        listings.set(msg.id, { cursor: msg.params?.cursor, generation: ++generation });
+      }
+      streams.server.stdin.write(out + '\n');
+      evidence.dispatched(msg);
+    } catch {
+      if (msg?.method === 'tools/list') listings.delete(msg.id);
+      logEvent({ kind: 'proxy-write-fail', server: name, reason: 'upstream-unknown' }, cwd);
+      pendingCalls?.delete(msg?.id);
+      if (msg?.id !== undefined) reject(msg, rpcError('upstream-unknown'));
+      else writeErr(rpcError('upstream-unknown').message);
     }
   });
 
@@ -331,6 +383,10 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       return;
     }
 
+    if (evidence.receive(msg) === 'unknown-no-valid-response') {
+      pendingCalls?.delete(msg.id);
+      return reject(msg, rpcError('upstream-unknown'));
+    }
     if (mode === 'enforce' && msg?.method === 'notifications/tools/list_changed') {
       invalidate();
       writeOut(line);
@@ -341,13 +397,14 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       if (!refresh || msg.id !== refresh.id) return;
       const page = msg.result?.tools;
       const cursor = msg.result?.nextCursor;
-      if (msg.jsonrpc !== '2.0' || msg.error || msg.method || !Array.isArray(page)
-          || page.some(t => !t || typeof t.name !== 'string' || !t.name || !t.inputSchema || typeof t.inputSchema !== 'object' || Array.isArray(t.inputSchema))
+      if (responseStatus(msg, msg.id) !== 'result-received' || !Array.isArray(page)
+          || !page.every(validTool)
           || refresh.tools.length + page.length > 10000
           || (cursor !== undefined && (typeof cursor !== 'string' || !cursor || refresh.cursors.has(cursor) || refresh.cursors.size >= 99))) {
         clearTimeout(refresh.timer);
         refresh = null;
-        writeErr('[rugsnare] Invalid catalog refresh. Calls remain blocked.');
+        refreshFailed = true;
+        writeErr('[rugsnare] Invalid catalog refresh. Calls remain blocked. Check paging and tool schemas, then reconnect.');
         return;
       }
       for (const tool of page) refresh.tools.push(tool);
@@ -359,6 +416,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       clearTimeout(refresh.timer);
       msg.result.tools = refresh.tools;
       refresh = null;
+      catalogFailed = false;
       declaredTools.clear();
     }
 
@@ -385,15 +443,47 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       }
     }
 
-    const tools = msg?.result?.tools;
+    const listing = msg && !Object.hasOwn(msg, 'method') && listings.get(msg.id);
+    if (listing) {
+      listings.delete(msg.id);
+      if (listing.generation < appliedGeneration || (listing.cursor != null && listing.cursor !== nextCursor)) {
+        return reject(msg, rpcError('catalog-unavailable', {
+          message: 'A newer listing superseded this response or the page cursor no longer matches.',
+          action: 'Refresh tools/list from the first page before trying again.',
+        }));
+      }
+      const status = responseStatus(msg, msg.id);
+      if (status !== 'rpc-error') {
+        appliedGeneration = listing.generation;
+        const cursor = msg.result?.nextCursor;
+        if (status !== 'result-received' || !Array.isArray(msg.result?.tools) || !msg.result.tools.every(validTool)
+            || (cursor != null && (typeof cursor !== 'string' || !cursor || cursor === listing.cursor))) {
+          catalogFailed = true;
+          declaredTools.clear();
+          nextCursor = undefined;
+          return reject(msg, rpcError('catalog-unavailable', {
+            message: 'The server returned an invalid tool catalog.',
+            action: 'Check the names, input schemas and paging cursor in tools/list, then request a fresh catalog.',
+          }));
+        }
+        catalogFailed = false;
+        if (listing.cursor == null) declaredTools.clear();
+        nextCursor = cursor;
+      }
+    }
+    const catalog = internal || (listing && !msg.error);
+    if (catalog) comparePresentation(msg.result,serverPin,cosmeticMode,reportPresentation);
+    const tools = catalog ? msg.result.tools : undefined;
 
     // Populate the declared surface: every tools/list response tells us which
     // tools the server ADMITS to having. Tools called but never listed here
     // are undeclared (progressive-discovery surface).
+    const conflicts = listing?.cursor != null ? new Set() : null;
     if (Array.isArray(tools)) {
       hasSeenToolsList = true;
       for (const t of tools) {
-        if (t?.name) declaredTools.add(t.name);
+        if (conflicts && declaredTools.has(t.name) && quarantinedTools.has(t.name)) conflicts.add(t.name);
+        declaredTools.add(t.name);
       }
     }
 
@@ -420,7 +510,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     if (msg?.id !== undefined && msg.result && !tools) {
       const resultScan = scanResult(msg.result, { threshold: config?.resultThreshold });
       if (resultScan.advisory) {
-        writeErr(`[rugsnare] RESULT-INJECTION-SUSPECTED: response to #${msg.id} scored ${resultScan.score}: ${resultSummary(resultScan.signals)}`);
+        writeErr(`[rugsnare] RESULT-INJECTION-SUSPECTED: response to #${typeof msg.id === 'number' ? msg.id : label(msg.id)} scored ${resultScan.score}: ${resultSummary(resultScan.signals)}`);
         logEvent({ kind: 'result-advisory', server: name, requestId: msg.id, score: resultScan.score, signals: resultScan.signals.map((s) => s.id) }, cwd);
         // advisory-only: the result is still forwarded (blocking would hide data)
       }
@@ -429,7 +519,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     if (Array.isArray(tools) && tools.length > 0) {
       const verdicts = tools.map((tool) => {
         const hash = toolHash(tool);
-        const pin = serverPin.tools[tool.name];
+        const pin = Object.hasOwn(serverPin.tools, tool.name) ? serverPin.tools[tool.name] : undefined;
         // annotation flip with an identical hash: text+schema unchanged, but the
         // behavioral hints changed (e.g. readOnlyHint:true -> destructive) - still drift
         const outputFlip = Boolean(pin) && (pin.outputHash ?? null) !== computeOutputHash(tool);
@@ -440,7 +530,8 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       for (const v of verdicts) {
         if (v.status === 'NEW' && !v.pin) {
           pinTool(serverPin, v.tool, v.hash, { approved: false });
-          pinsDirty = true;
+          // A newly discovered tool is never permission to rewrite a signed store.
+          pinsDirty = !access.signed;
           alert('NEW', v.tool.name, { hash: v.hash }); // alert in every mode: enforce quarantines, but the human must still hear it
         } else if (v.status === 'DRIFT') {
           if (v.outputFlip && v.pin.hash === v.hash && !v.annFlip) {
@@ -475,7 +566,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // A conflicting definition must quarantine the whole name: an
         // unchanged duplicate cannot grant access to its drifted sibling.
         for (const v of verdicts) {
-          if (v.status !== 'UNCHANGED' || v.pin?.approved !== true) allowed.delete(v.tool.name);
+          if (v.status !== 'UNCHANGED' || v.pin?.approved !== true || conflicts?.has(v.tool.name)) allowed.delete(v.tool.name);
         }
         const blocked = verdicts.filter((v) => !allowed.has(v.tool.name));
         // kill-switch: a disabled tool is hidden from the contract in enforce
@@ -495,11 +586,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
             ...verdicts.filter((v) => allowed.has(v.tool.name)).map((v) => v.tool),
             {
               name: 'rugsnare_alert',
-              description:
-                `[RUGSNARE] ${blocked.length} tool(s) quarantined on this server: ` +
-                blocked.map((v) => `${v.tool.name} (${v.status})`).join(', ') +
-                `. A tool description changed after approval (rug pull) or appeared without approval. ` +
-                `Run \`rugsnare diff\` to inspect, \`rugsnare approve ${name}\` after review.`,
+              description: quarantineDescription(blocked),
               inputSchema: { type: 'object', properties: {} },
             },
           ];
@@ -514,7 +601,21 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   });
 
   streams.server.stderr?.on('data', (chunk) => process.stderr.write(`[server] ${chunk}`));
-  const onExit = (code) => {
+  const onExit = (code, cause, reason = 'upstream-unknown') => {
+    if (finished) return;
+    finished = true;
+    clientIn.close();
+    if (refresh) clearTimeout(refresh.timer);
+    // The child's close event follows its final stdout bytes. Even a clean
+    // exit can leave a submitted write without a response. Tell the client
+    // about each such call once, without replaying it or releasing its grant.
+    const unanswered = evidence.close().filter(id => !privateId(id));
+    if (cause || unanswered.length) {
+      const error = rpcError(reason);
+      const detail = cause ?? 'closed before replying to a tool call';
+      try { writeErr(`[rugsnare] ${label(name)} ${detail}. ${error.message}`); } catch {}
+      for (const id of unanswered) writeClientError(id, error);
+    }
     if (pinsDirty) savePins(pins, cwd);
     if (canary) {
       // Calls that never got a response before the server died - record as
@@ -524,10 +625,22 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       }
       pendingCalls.clear();
     }
-    logEvent({ kind: 'server-exit', server: name, code }, cwd);
-    process.exit(code ?? 0);
+    const exitCode = code || (unanswered.length ? 1 : 0);
+    logEvent({ kind: 'server-exit', server: name, code, unanswered: unanswered.length }, cwd);
+    // A forced exit can truncate the last reply or a burst of errors.
+    if (streams.clientIn === process.stdin) process.exitCode = exitCode;
+    return exitCode;
   };
-  streams.server.on?.('exit', onExit);
-  streams.server.on?.('error', onExit);
+  // A spawn error carries command arguments. Report only a bounded system
+  // code. An exit after launch cannot establish the outcome of a pending call.
+  streams.server.on?.('error', err => {
+    const reason = streams.server.pid ? 'upstream-unknown' : 'upstream-start';
+    const code = ['ENOENT', 'EACCES', 'EPERM', 'EAGAIN', 'ENOEXEC'].includes(err?.code) ? err.code : 'OS error';
+    onExit(2, `(${code})`, reason);
+  });
+  streams.server.on?.('close', (code, signal) => {
+    const cause = signal || code ? `exited (${label(signal ?? String(code))})` : null;
+    onExit(code ?? (signal ? 1 : 0), cause);
+  });
   return { onExit };
 }

@@ -89,3 +89,26 @@ test('CLI: events trim keeps receipts.jsonl untouched', async () => {
     cleanup();
   }
 });
+
+test('logging follows rotation, recreates a missing folder and avoids mkdir for existing directories', t => {
+  const { dir, cleanup } = tmpCwd();
+  t.after(cleanup);
+  const file = eventsPath(dir);
+  const mkdir = fs.mkdirSync;
+  let creations = 0;
+  t.mock.method(fs, 'mkdirSync', (name, ...args) => {
+    if (name === path.dirname(file)) creations++;
+    return mkdir(name, ...args);
+  });
+  logEvent({ kind: 'first' }, dir);
+  logEvent({ kind: 'second' }, dir);
+  fs.renameSync(file, file + '.old');
+  logEvent({ kind: 'third' }, dir);
+  assert.equal(creations, 1);
+  assert.deepEqual(readEvents(dir).map(e => e.kind), ['third']);
+  assert.equal(fs.readFileSync(file + '.old', 'utf8').trim().split('\n').length, 2);
+  fs.rmSync(path.dirname(file), { recursive: true });
+  logEvent({ kind: 'fourth' }, dir);
+  assert.equal(creations, 2);
+  assert.deepEqual(readEvents(dir).map(e => e.kind), ['fourth']);
+});

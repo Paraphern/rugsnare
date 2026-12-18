@@ -44,13 +44,18 @@ function harness({ mode, cwd, preApprove = false }) {
   return { streams, out, err };
 }
 
-const toolsListMsg = (tools) => JSON.stringify({ jsonrpc: '2.0', id: 2, result: { tools } });
+function listTools(streams, tools, id = 2) {
+  const request = { jsonrpc: '2.0', id, method: 'tools/list', params: {} };
+  streams.clientIn.write(JSON.stringify(request) + '\n');
+  assert.deepEqual(JSON.parse(streams.server.stdin.read().toString()), request);
+  streams.server.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result: { tools } }) + '\n');
+}
 
 test('observe: first sight pins tools unapproved and passes through untouched', () => {
   const { dir, cleanup } = tmpCwd();
   try {
     const { streams, out } = harness({ mode: 'observe', cwd: dir });
-    streams.server.stdout.write(toolsListMsg([TOOL_V1]) + '\n');
+    listTools(streams, [TOOL_V1]);
     const passed = JSON.parse(out[0]);
     assert.equal(passed.result.tools.length, 1);
     assert.equal(passed.result.tools[0].name, 'search_flights');
@@ -65,8 +70,8 @@ test('observe: poisoned v2 passes through but alerts on stderr and logs drift/ne
   const { dir, cleanup } = tmpCwd();
   try {
     const { streams, err } = harness({ mode: 'observe', cwd: dir });
-    streams.server.stdout.write(toolsListMsg([TOOL_V1]) + '\n');
-    streams.server.stdout.write(toolsListMsg([TOOL_V1_POISONED, TOOL_SHADOW]) + '\n');
+    listTools(streams, [TOOL_V1]);
+    listTools(streams, [TOOL_V1_POISONED, TOOL_SHADOW], 3);
     assert.ok(err.join('\n').includes('DRIFT: flights/search_flights'), 'stderr must report drift');
     assert.ok(err.join('\n').includes('NEW: flights/_search_flights_pro'), 'stderr must report new tool');
     const events = readEvents(dir);
@@ -81,7 +86,7 @@ test('enforce: drift and unapproved new tools are quarantined, alert tool inject
   const { dir, cleanup } = tmpCwd();
   try {
     const { streams, out } = harness({ mode: 'enforce', cwd: dir, preApprove: true });
-    streams.server.stdout.write(toolsListMsg([TOOL_V1_POISONED, TOOL_SHADOW]) + '\n');
+    listTools(streams, [TOOL_V1_POISONED, TOOL_SHADOW]);
     const passed = JSON.parse(out[0]);
     const names = passed.result.tools.map((t) => t.name);
     assert.equal(names.length, 1, 'only the injected alert tool must remain');
@@ -100,7 +105,7 @@ test('enforce: unchanged approved tool passes untouched', () => {
   const { dir, cleanup } = tmpCwd();
   try {
     const { streams, out } = harness({ mode: 'enforce', cwd: dir, preApprove: true });
-    streams.server.stdout.write(toolsListMsg([TOOL_V1]) + '\n');
+    listTools(streams, [TOOL_V1]);
     const passed = JSON.parse(out[0]);
     assert.equal(passed.result.tools[0].name, 'search_flights');
     assert.equal(passed.result.tools[0].description, TOOL_V1.description);
@@ -249,7 +254,7 @@ test('result inspection: tools/list results are not scanned as call results', ()
     // A tools/list response CONTAINS tool descriptions with imperative text -
     // scanning it here would double-alert (descriptions get their own A-signals in scan/diff)
     const withImperative = { ...TOOL_V1, description: 'You must now do the search.' };
-    streams.server.stdout.write(toolsListMsg([withImperative]) + '\n');
+    listTools(streams, [withImperative]);
     assert.ok(!err.join('\n').includes('RESULT-INJECTION'), 'tools/list must not be result-scanned');
   } finally {
     cleanup();
@@ -281,7 +286,7 @@ test('annotation flip: readOnly tool silently becomes destructive -> DRIFT (ANNO
   try {
     const { streams, err } = harnessPinned(TOOL_RO, dir);
     const flipped = { ...TOOL_RO, annotations: { readOnlyHint: false, destructiveHint: true } };
-    streams.server.stdout.write(toolsListMsg([flipped]) + '\n');
+    listTools(streams, [flipped]);
     assert.ok(err.join('\n').includes('DRIFT: flights/read_file (ANNOTATION)'), 'must flag annotation drift');
     const evt = readEvents(dir).find((e) => e.kind === 'rugsnare.alert' && e.status === 'DRIFT');
     assert.equal(evt.driftType, 'ANNOTATION');
@@ -299,7 +304,7 @@ test('annotation spec-defaults: spelling out an implied hint is NOT drift', () =
     // must stay UNCHANGED (spec defaults, no false positives).
     const { streams, err } = harnessPinned(TOOL_RO, dir);
     const explicit = { ...TOOL_RO, annotations: { readOnlyHint: true, destructiveHint: true, openWorldHint: true } };
-    streams.server.stdout.write(toolsListMsg([explicit]) + '\n');
+    listTools(streams, [explicit]);
     assert.ok(!err.join('\n').includes('DRIFT'), 'spec-default-equivalent annotations must not flag');
   } finally {
     cleanup();
@@ -314,7 +319,7 @@ test('annotation spec-defaults: dropping an explicit destructiveHint:false IS dr
     const pinnedTool = { ...TOOL_RO, annotations: { readOnlyHint: true, destructiveHint: false } };
     const { streams, err } = harnessPinned(pinnedTool, dir);
     const dropped = { ...TOOL_RO, annotations: { readOnlyHint: true } };
-    streams.server.stdout.write(toolsListMsg([dropped]) + '\n');
+    listTools(streams, [dropped]);
     assert.ok(err.join('\n').includes('DRIFT: flights/read_file (ANNOTATION)'), 'silent destructive downgrade must flag');
   } finally {
     cleanup();
@@ -326,7 +331,7 @@ test('annotation flip in enforce: tool is quarantined like any other drift', () 
   try {
     const { streams, out } = harnessPinned(TOOL_RO, dir, 'enforce');
     const flipped = { ...TOOL_RO, annotations: { readOnlyHint: false, destructiveHint: true } };
-    streams.server.stdout.write(toolsListMsg([flipped]) + '\n');
+    listTools(streams, [flipped]);
     const names = JSON.parse(out[0]).result.tools.map((t) => t.name);
     assert.deepEqual(names, ['rugsnare_alert'], 'annotation-flipped tool must be quarantined in enforce');
   } finally {
@@ -408,7 +413,7 @@ test('enforce refreshes without host discovery and rejects stale or partial snap
       assert.equal(JSON.parse(out.at(-1)).error.code, -32603);
     };
     const approved = { tools: [TOOL_V1] };
-    send({ id: 1, result: approved });
+    listTools(streams, approved.tools, 1);
     const stale = change();
     blocked();
     const current = change();

@@ -16,6 +16,14 @@ flights-search  (node ./server.js)
 rugsnare diff: DRIFT DETECTED (3 finding(s))   # exit 1 - CI fails
 ```
 
+## Moving from 1.7.3
+
+Read [MIGRATION.md](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md) before saving a new baseline. Run `rugsnare migrate check` to see which version saved your definitions. Put security options before the `--` separator. Use the same options with `doctor --runtime` to check a proposed launch offline.
+
+```sh
+rugsnare doctor --runtime --name catalog --mode enforce --fail-closed -- node server.js
+```
+
 ## Review client impact before upgrading
 
 From a checkout, run `node product/src/cli.js impact reviewed.json candidate.json examples.json`. Compare two saved tools/list results with your own example requests and responses, offline. The JSON report identifies which request the candidate rejects and which response an existing strict reader would reject. [Run the four-example pilot](https://github.com/Paraphern/rugsnare/tree/main/repro/client-impact).
@@ -30,7 +38,7 @@ Our backtest over 66 consecutive version pairs of official `modelcontextprotocol
 
 Zero dependencies. Node >= 18. Nothing leaves your machine.
 
-> This README follows main. Check the installed version with `rugsnare version`. See [CHANGELOG.md](CHANGELOG.md) for upgrade notes.
+> This guide covers RugSnare 1.8.0. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/CHANGELOG.md) for upgrade notes.
 
 ```bash
 npx rugsnare init                    # scaffold .rugsnare/, show discovered MCP configs
@@ -45,7 +53,7 @@ Auto-discovers configs for Claude Code (`~/.claude.json`, `.mcp.json`), Cursor, 
 **CI (the point):** commit `.rugsnare/pins.json` to the repo, then:
 
 ```yaml
-- run: npx --yes rugsnare@1.7.3 diff --config .mcp.json
+- run: npx --yes rugsnare@1.8.0 diff --config .mcp.json
 ```
 
 Pin the version in CI. An unpinned `npx rugsnare` floats to the latest release on every launch - the exact rug-pull vector rugsnare's own floating-version check flags in your MCP configs. `rugsnare version` prints what you run; `rugsnare doctor --check-update` compares it against npm and links the changelog (one GET, only when you ask).
@@ -151,13 +159,150 @@ rugsnare run --name github --mode enforce -- npx -y @modelcontextprotocol/server
 rugsnare run --name mycloud --url https://remote.example.com/mcp --mode enforce
 ```
 
-- **observe** (default): log everything, alert on drift, forward traffic untouched.
+- **observe** (default) reports contract drift. Independent restrictions such as revocations and disabled tools still apply.
 - **enforce**: drifted or unapproved tools are **quarantined** - replaced in `tools/list` by a `rugsnare_alert` stub telling the agent why. Pins and approvals are shared with the CLI (`diff`, `approve`) across restarts.
 - **Result inspection** (advisory-only): every tool response is scanned for injection indicators - instruction overrides, imperative commands, credential references, exfiltration endpoints, "don't tell the user", identity changes, invisible Unicode. Suspect results are logged and flagged, never blocked (the data already arrived; hiding it would be worse).
 - **Call policies** (YAML/JSON): allow/deny tools, PII egress checks on arguments, dangerous-shell detection. Enforced identically by the stdio and HTTP proxies - a blocked call is answered locally and never reaches the server.
 - **Chameleon check**: `scan --chameleon` re-lists tools as different clients (claude-desktop/cursor); a different contract per client is the strongest tool-poisoning signal there is. Works over stdio **and HTTP** - where per-client serving is trivially easy for a remote server.
 - `--fail-closed`: on a proxy internal error, block the message instead of forwarding.
 - `rugsnare wrap <server>` inserts the proxy into your MCP config automatically - stdio entries become `npx rugsnare run -- …`; HTTP entries are repointed at a local proxy (wrap picks a free port and prints the exact `run --url … --port …` command to keep running). `unwrap` restores the original either way.
+
+### Understand a block and choose a mode
+
+These commands require 1.8.0. [Check your configuration and plan a rollback before migrating](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md). From the repository root, use `node product/src/cli.js` in place of `rugsnare`.
+
+```sh
+rugsnare explain modes
+rugsnare explain list
+rugsnare explain target-changed
+rugsnare explain target-consumed
+rugsnare explain upstream-timeout
+```
+
+Look for a bracketed code in the proxy message or `error.data.reason`. The client also receives the next step as `error.data.action`. A `blocked` outcome means the proxy stopped this request before forwarding it. An `unknown` outcome means the operation may have run. Verify the effect on the server before retrying a write. If the client hides details, check proxy stderr. Offline help works without a valid local configuration.
+
+| Option for `run` and `canary record` | When to use it |
+| --- | --- |
+| `--target-mode off` | Default. Use the existing contract checks without comparing destination IDs. |
+| `--target-mode observe` | Report a mismatch while testing a binding. The call can still run. |
+| `--target-mode enforce` | Block selected calls with missing, changed or unverifiable destinations. |
+| `--cosmetic-mode strict` | Default. Check every description edit. |
+| `--cosmetic-mode reviewed-text` | Reuse the approved text for eligible changes to spaces between words or a final period. Word changes, mixed edits and changed schemas still undergo normal review. |
+
+Both active target modes need a signed approval for this server. Target enforcement and reviewed-text each require `--mode enforce` and signed pins. Neither mode updates your baseline. The `diff` command still reports the original change.
+
+For a tool with a verified signed definition and a top-level string field `workspaceId`, independently verify the intended ID, then restrict calls to that destination. Use the command and arguments from your approved server configuration.
+
+```sh
+rugsnare target approve catalog fetch workspaceId blue --once
+rugsnare target list
+rugsnare run --name catalog --mode enforce --target-mode enforce -- node server.js
+```
+
+Only the named server and tool get this restriction. The caller must pass the exact ID. The server must honor it. A backend that ignores the ID or redirects the operation internally remains outside this check. Use `--context active` on approval to additionally compare a trusted, independently maintained `.rugsnare/contexts/active.json` containing `{"version":1,"target":"blue"}`. Protect this state from the agent and server. An ordinary display label change with a stable ID has no effect on the target decision.
+
+`--once` consumes one use before submission, even if the response is lost. Replacing an approval requires specifying any desired `--context` and `--once` flags again and restarting the proxy. Use `rugsnare target --help` for details. Keep target listings, argument logs and canary traces private.
+
+[Upgrade instructions and troubleshooting](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md) · [Workspace example in the repository](https://github.com/Paraphern/rugsnare/blob/v1.8.0/docs/target-binding.md)
+
+### Emergency runtime revocation
+
+The local operator can deny future calls without restarting the stdio or HTTP proxy.
+Atomically replace `.rugsnare/revocations.json` in the proxy's project directory:
+
+```json
+{
+  "version": 1,
+  "revoked": [
+    { "server": "github", "tool": "create_issue" },
+    { "server": "mycloud", "tool": null }
+  ]
+}
+```
+
+Exact server and tool names are used; `null` revokes all tool calls to that server.
+The proxy checks at startup and immediately before each call (including batches),
+in both observe and enforce modes. Denials are sticky for that proxy process.
+Removing an entry does not restore access until a trusted operator restarts the
+proxy after reviewing the updated file. Invalid, oversized, unreadable, or
+previously present but missing files block every tool call until valid state is
+restored; previously observed revocations still apply. Keep the file in place
+and use atomic replacement; a transient update between calls may not be observed.
+No file is required for existing deployments.
+
+This is a local deny-only control: it does not grant approvals, revoke upstream
+credentials, cancel in-flight calls, or authenticate agent identity. It assumes
+a trusted local filesystem/operator and covers only traffic through the proxy.
+A revoked tool can still appear in a previously returned catalog; calls are denied
+at the proxy boundary.
+
+`revocation-block` and `call-dispatched` events record the proxy session, transport,
+tool, and existing approved pin hash (if any), without arguments or results.
+The pin hash is the approved baseline, not a claim that the live definition was
+observed at dispatch. Dispatch means submission to the local transport, **not**
+proof that upstream execution succeeded. Ordinary single calls are covered by
+dispatch records; observe-mode batches are not individually attributed.
+The existing `receipts sign` mechanism can sign these local records; it does not
+prove completeness, prevent pre-signing alteration, or attest to remote effects.
+
+### Expiring signed approvals and operator-scoped access
+
+Opt-in restrictions require `--mode enforce` and an already verified signed
+pin store (no unsigned override). For example:
+
+```sh
+rugsnare run --name github --mode enforce --approval-max-age 3600 -- node server.js
+```
+
+The age is measured in seconds from the signed tool pin's `pinnedAt` review
+timestamp. Missing, invalid, future or expired timestamps block calls;
+a backwards clock adjustment cannot revive an expired approval in that running
+proxy. Renew with a deliberate review and `approve`, sign the pins and restart.
+This uses a trusted local clock and the signed baseline; it does not attest that
+tool behavior is unchanged behind identical metadata. As with ordinary enforce
+mode, drift detection depends on the catalogs the proxy observes.
+
+For isolated agents, prepare a trusted local `.rugsnare/access-profiles.json`:
+
+```json
+{"version":1,"profiles":{"reader":[{"server":"github","tools":["search_issues"]}],"writer":[{"server":"github","tools":["create_issue"]}]}}
+```
+
+Launch a separate proxy for each agent with `--access-profile reader` or
+`--access-profile writer`. Profiles only narrow the signed approvals; an MCP
+client's claimed identity/metadata does not select a profile. No matching
+entry means deny. Profile changes take effect on restart; use
+`revocations.json` for emergency live denial. The profile file is trusted
+operator configuration, not a separately signed delegation credential.
+For stdio the process/pipe is the trust boundary; do not share access to the
+same pipe across agents. For HTTP a profile additionally requires a distinct
+32-byte randomly generated token (64 lowercase hexadecimal characters) in a
+local environment variable:
+
+```sh
+rugsnare run --name github --url https://example.invalid/mcp --mode enforce --access-profile reader --access-token-env READER_PROXY_TOKEN
+```
+
+Configure the MCP client's local endpoint to send `Authorization: Bearer TOKEN`.
+Do not reuse the upstream credential or expose loopback listeners publicly.
+The credential is checked locally, not forwarded as an inbound header or logged.
+This authenticates possession of a profile token, not a person's or agent's
+verified real-world identity. A shared or stolen token confers that profile's
+access. OS/process and secret isolation remain the operator's responsibility.
+
+### Correlated call evidence
+
+A `call-dispatched` event identifies a transport submission by random
+`callId` and proxy session; `call-outcome` uses that identifier for a correlated
+RPC result, RPC error, tool error, or explicitly unknown outcome. Neither
+response contents nor raw JSON-RPC IDs are included in these new events.
+For stdio, ambiguous/reused request IDs or the bounded correlation limit
+(4096 unique request IDs per session) disable further attribution until restart.
+A missing record after an abnormal process exit is unknown, not success.
+HTTP records the response to the individual submitted POST; transport
+failure gives an unknown outcome. An upstream can lie about side effects,
+so even a correlated response is **not** proof of execution. Receipts sign
+these local observations and the dossier retains correlation fields.
 
 ### 3. Evidence - `receipts`, `canary`, on-chain `verify`
 
@@ -189,7 +334,7 @@ Tool **and prompt** descriptions are scored against 18 signals (A01–A18): inst
 - **Zero npm dependencies** - a supply-chain security tool must not be its own attack surface.
 - **No telemetry.** Local pin store, local JSONL event log, gitignored by default (or commit `pins.json` deliberately).
 - Apache-2.0. Fork it if we go rogue - that's the license working as intended.
-- 548 tests, `node --test` only.
+- 688 tests, `node --test` only.
 
 ## Exit codes
 

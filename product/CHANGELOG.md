@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.8.0] - 2026-12-18
+
+- Check the exact signed bytes used by the proxy and refuse changes to a signed baseline without the matching signer. Verify the configured HTTP endpoint before sending stored credentials.
+- Both transports accept catalog changes only from matching discovery replies. Stale pages and ordinary tool output cannot release a quarantined tool. A disabled tool stops a whole batch even in observe mode.
+- Reduce work per request by avoiding redundant directory creation and repeated parsing of signed timestamps. The proxy still reads revocations and applicable destination state for each call and records individual events.
+
+- Read [the migration guide](MIGRATION.md) before upgrading. Inspect, back up and restore local tool definitions with `migrate`. Only a complete successful scan can advance an old policy. A failed or conflicting scan leaves the previous definitions and signature intact. JSON and SARIF now report the policy mismatch before comparison.
+- Use `doctor --runtime` to inspect proposed settings, profile restrictions and destination status offline. Invalid runtime settings and unsupported wrapper options stop before launch or configuration changes.
+- If a stdio server closes with outstanding tracked calls, the proxy reports an unknown outcome. Check the effect before retrying. Stdio output streams without retaining the entire session.
+
+- Restrict selected stdio and HTTP calls to a signed explicit destination. Optional context and single-use checks complement revocation, expiring signed tool approvals and access profiles. Destination checks are off by default.
+- Keep strict description checks by default. Opt into the previously reviewed text for eligible spacing or final period changes without refreshing pins.
+- Explain proxy blocks, warnings and unknown outcomes with reason codes, actions and local help in English and Russian. Run `rugsnare explain modes` for a guide to the defaults and recovery steps.
+- Improve stdio shutdown and startup diagnostics, HTTP response handling, and credential separation. Place proxy options before `--` and all stdio command arguments after it. Ambiguous options cause a startup error.
+- Record dispatch and correlated response evidence separately. A matching destination and a successful response do not prove the actual remote effect.
+
 ## [1.7.3] - 2026-12-17
 
 - In stdio enforce mode, independently revalidate the catalog on tools/list_changed. Calls remain blocked during refresh and on failure. Review verifier POLICY changes before refreshing stored pins.

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { rugsnareDir } from './pins.js';
+import { pinsPath, rugsnareDir, stableStringify } from './pins.js';
 import { canonicalJson } from './hash.js';
 
 /**
@@ -54,7 +54,7 @@ export function keyFingerprint(publicPem) {
 /** Load the existing public key WITHOUT generating one (verify must not mint keys). Null if absent. */
 export function loadPublicKey(cwd = process.cwd()) {
   const pubPath = path.join(rugsnareDir(cwd), 'keys', 'ed25519.pub.pem');
-  if (!fs.existsSync(pubPath)) return null;
+  if (!fs.lstatSync(pubPath, { throwIfNoEntry: false })) return null;
   const pem = fs.readFileSync(pubPath, 'utf8');
   return { publicKey: crypto.createPublicKey(pem), fingerprint: keyFingerprint(pem) };
 }
@@ -91,19 +91,19 @@ export function pinsPubPath(cwd = process.cwd()) {
 }
 
 /** Sign the current pins.json bytes. Returns true when signed, false when no key exists (nothing surprising happens on machines that never ran `receipts sign`). */
-export function signPinsFile(cwd = process.cwd()) {
-  const privateKey = loadPrivateKey(cwd);
+export function signPinsFile(cwd = process.cwd(), { signingCwd = cwd } = {}) {
+  const privateKey = loadPrivateKey(signingCwd);
   const pinsFile = path.join(rugsnareDir(cwd), 'pins.json');
   if (!privateKey || !fs.existsSync(pinsFile)) return false;
   const bytes = fs.readFileSync(pinsFile);
   const hash = crypto.createHash('sha256').update(bytes).digest('hex');
-  const pub = loadPublicKey(cwd);
+  const pub = loadPublicKey(signingCwd);
   const sig = crypto.sign(null, Buffer.from(hash, 'hex'), privateKey).toString('hex');
   const payload = { algo: 'sha256+ed25519', hash, sig, keyFingerprint: pub.fingerprint, signedAt: new Date().toISOString() };
   fs.writeFileSync(pinsSigPath(cwd), JSON.stringify(payload, null, 2) + '\n');
   // publish the verification key next to the signature (same 0600 attempt for
   // consistency; it is a PUBLIC key, secrecy is not required)
-  fs.writeFileSync(pinsPubPath(cwd), fs.readFileSync(path.join(rugsnareDir(cwd), 'keys', 'ed25519.pub.pem')));
+  fs.writeFileSync(pinsPubPath(cwd), fs.readFileSync(path.join(rugsnareDir(signingCwd), 'keys', 'ed25519.pub.pem')));
   return true;
 }
 
@@ -115,7 +115,7 @@ function resolveVerifyKey(cwd) {
   } catch (err) {
     // An absent committed key may use the legacy local fallback. A present
     // but unreadable/invalid key must not silently change the trust source.
-    if (err?.code !== 'ENOENT') throw err;
+    if (err?.code !== 'ENOENT' || fs.lstatSync(pinsPubPath(cwd), { throwIfNoEntry: false })) throw err;
   }
   const local = loadPublicKey(cwd);
   return local ? { ...local, source: 'local' } : null;
@@ -131,11 +131,11 @@ function resolveVerifyKey(cwd) {
  *   nokey       - no pins.sig and no key anywhere: pre-0.9 / never signed - OK
  *   nopins      - no pins.json at all (caller handles its own "run scan first")
  */
-export function verifyPinsFile(cwd = process.cwd()) {
+export function verifyPinsFile(cwd = process.cwd(), { bytes: suppliedBytes } = {}) {
   const pinsFile = path.join(rugsnareDir(cwd), 'pins.json');
   let bytes;
   try {
-    bytes = fs.readFileSync(pinsFile);
+    bytes = suppliedBytes ?? fs.readFileSync(pinsFile);
   } catch (err) {
     if (err?.code === 'ENOENT') return { status: 'nopins' };
     return { status: 'tampered', reason: 'pins.json cannot be read for verification' };
@@ -151,7 +151,13 @@ export function verifyPinsFile(cwd = process.cwd()) {
   try {
     signatureText = fs.readFileSync(sigFile, 'utf8');
   } catch (err) {
-    if (err?.code === 'ENOENT') return key ? { status: 'unsigned' } : { status: 'nokey' };
+    if (err?.code === 'ENOENT') {
+      try {
+        if (!fs.lstatSync(sigFile, { throwIfNoEntry: false })) return key
+          ? { status: 'unsigned', keySource: key.source, fingerprint: key.fingerprint }
+          : { status: 'nokey' };
+      } catch { /* an uninspectable path is not a missing signature */ }
+    }
     return { status: 'tampered', reason: 'pins.sig cannot be read' };
   }
   let payload;
@@ -187,15 +193,64 @@ export function verifyPinsFile(cwd = process.cwd()) {
 }
 
 /** Reject compromised stores before runtime startup; unsigned override is explicit. */
-export function assertPinsIntegrity(cwd = process.cwd(), { allowUnsignedPins = false } = {}) {
-  const verdict = verifyPinsFile(cwd);
+export function assertPinsIntegrity(cwd = process.cwd(), { allowUnsignedPins = false, bytes, bootstrap = false } = {}) {
+  const verdict = verifyPinsFile(cwd, { bytes });
   if (verdict.status === 'tampered') {
-    throw new Error(`pins.sig TAMPERED - ${verdict.reason}. Refusing to use an unverified pin store.`);
+    throw new Error(`pins.sig TAMPERED - ${verdict.reason}. Restore the reviewed pins, signature and trusted public key together before retrying.`);
   }
-  if (verdict.status === 'unsigned' && !allowUnsignedPins) {
-    throw new Error('pins.json is unsigned while a verification key exists. Re-sign the store before continuing.');
+  if (verdict.status === 'unsigned' && !allowUnsignedPins && !(bootstrap && verdict.keySource === 'local')) {
+    throw new Error('pins.json is unsigned while a verification key exists. Restore the matching signature or review the original configuration on the trusted signing machine.');
   }
   return verdict;
+}
+
+// Commands that use pinned definitions or commands must parse the same bytes
+// they verified. A second read could observe a different baseline.
+export function readVerifiedPins(cwd = process.cwd(), options = {}) {
+  let bytes;
+  try { bytes = fs.readFileSync(pinsPath(cwd)); }
+  catch (err) {
+    if (err?.code !== 'ENOENT') throw new Error('Cannot read pins.json. Check permissions and restore the reviewed baseline.');
+    if (fs.lstatSync(pinsSigPath(cwd), { throwIfNoEntry: false }) ||
+        fs.lstatSync(pinsPubPath(cwd), { throwIfNoEntry: false }) ||
+        fs.lstatSync(pinsPath(cwd), { throwIfNoEntry: false })) {
+      throw new Error('Missing pins.json for an existing baseline. Restore the matching pins and signature before continuing.');
+    }
+    return { pins: { version: 1, servers: {} }, verdict: { status: 'nopins' }, bytes };
+  }
+  const verdict = assertPinsIntegrity(cwd, { ...options, bytes });
+  let pins;
+  try { pins = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, '')); } catch { /* do not print raw file contents */ }
+  if (!pins || !pins.servers || typeof pins.servers !== 'object' || Array.isArray(pins.servers)) {
+    throw new Error('pins.json unreadable or corrupt. Restore the reviewed baseline before continuing.');
+  }
+  return { pins, verdict, bytes };
+}
+
+// Recheck the original snapshot after asynchronous discovery, before any
+// save or re-sign. The local signer cannot silently rotate the trusted key.
+export function checkPinUpdate(initial, cwd = process.cwd()) {
+  const { bytes, verdict } = readVerifiedPins(cwd, { bootstrap: true });
+  if (verdict.status !== initial.verdict.status || verdict.fingerprint !== initial.verdict.fingerprint ||
+      verdict.keySource !== initial.verdict.keySource || (bytes && !bytes.equals(initial.bytes))) {
+    throw new Error('The baseline or key changed during discovery. Stop other writers and review the current baseline before retrying.');
+  }
+  if (verdict.fingerprint) {
+    const secret = loadPrivateKey(cwd);
+    if (!secret) {
+      // The writer edits initial.pins in memory. Compare exactly what
+      // savePins would write, including the final newline, before replacing
+      // anything. A verifier-only machine may still scan an unchanged store.
+      if (verdict.status === 'ok' && !bytes.equals(Buffer.from(stableStringify(initial.pins, 2) + '\n'))) {
+        throw new Error('This change requires the matching private signing key. The signed baseline was left unchanged. Repeat the reviewed update on the signing machine.');
+      }
+      return;
+    }
+    const pub = loadPublicKey(cwd);
+    if (!pub || pub.fingerprint !== verdict.fingerprint || !crypto.createPublicKey(secret).equals(pub.publicKey)) {
+      throw new Error('The signing key does not match the reviewed baseline. Restore the matching key pair on the trusted signing machine.');
+    }
+  }
 }
 
 export function receiptsPath(cwd = process.cwd()) {
@@ -284,6 +339,11 @@ export function exportDossier(receipts, { fingerprint } = {}) {
       action: e.kind === 'call' ? `tool_call:${e.tool}` : String(e.kind),       // AAT: action classification
       outcome: e.ok !== undefined ? (e.ok ? 'success' : 'failure') : e.status ?? e.code ?? 'recorded', // AAT: outcome
       receipt_hash: r.entryHash,
+      ...(e.proxySessionId && { proxy_session_id: e.proxySessionId }),
+      ...(e.callId && { call_id: e.callId }),
+      ...(e.transport && { transport: e.transport }),
+      ...(Object.hasOwn(e, 'accessProfile') && { access_profile: e.accessProfile }),
+      ...(Object.hasOwn(e, 'approvedPinHash') && { approved_pin_hash: e.approvedPinHash }),
     };
   });
   const json = {

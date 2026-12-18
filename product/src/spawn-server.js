@@ -1,12 +1,10 @@
-import { execFile } from 'node:child_process';
+import { spawn } from 'node:child_process';
 
 /**
- * The ONLY place RugSnare starts a process.
- * execFile(command, args) never involves a shell - no string is
- * ever interpreted as a command line. Args are validated to be
- * plain strings; anything else is refused. Commands originate
- * exclusively from the user's own MCP client config or the local
- * pin store - never from network or proxied tool-call traffic.
+ * Start the configured stdio server without a shell. Stream its output to
+ * the proxy or replay harness without accumulating the entire session in
+ * a subprocess output buffer. Commands come from the trusted launch
+ * configuration, never from proxied tool calls.
  */
 
 export function spawnServer({ command, args = [], env = {}, cwd, onStdout, onStderr, onExit }) {
@@ -17,16 +15,15 @@ export function spawnServer({ command, args = [], env = {}, cwd, onStdout, onStd
     throw new Error('rugsnare: refused to spawn - args must be an array of strings');
   }
 
-  const child = execFile(
+  const child = spawn(
     command,
     args,
     {
       cwd,
       env: { ...process.env, ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
+      shell: false,
       windowsHide: true,
-      timeout: 0,
-      maxBuffer: Infinity,
     }
   );
 

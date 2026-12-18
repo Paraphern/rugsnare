@@ -10,6 +10,8 @@ Chrome DevTools MCP 1.13.0 and 1.14.0 both listed 33 tools. Three input schemas 
 
 [Browse public scan reports](https://rugsnare.com/scans) or [run the two-server demo](repro/1mcp/README.md). If a report helped you review an upgrade, star RugSnare on GitHub to find it again.
 
+**[Version 1.8.0](https://github.com/Paraphern/rugsnare/releases/tag/v1.8.0)** · [Upgrade and rollback guide](product/MIGRATION.md) · Restrict a tool to a verified workspace ID, see why a call stopped and decide when it is safe to retry. Target checks are off by default. A separate opt-in mode keeps approved wording for narrow spacing or final period edits. [Setup and troubleshooting](docs/target-binding.md) · [Upgrade checks and test results](repro/upgrade-180/README.md)
+
 **Version 1.7.3** · In stdio enforce mode, RugSnare now refreshes the tool catalog after a list change notification even if the client does not. Calls stay blocked until validation succeeds. [Release notes](https://github.com/Paraphern/rugsnare/releases/tag/v1.7.3)
 
 **Version 1.7.0** records the upstream server and tool identity supplied by 1MCP. If two upstream servers both expose `echo`, the report identifies which one changed. The stdio and HTTP readers also reject incomplete tool listings before saving a baseline or reporting removals. [Changelog](product/CHANGELOG.md) · [Reproduce the two-server example](repro/1mcp/README.md)
@@ -20,7 +22,7 @@ Reviewing an upgrade? Share the public repository or npm package and the two ver
 
 ## Review client impact before upgrading
 
-Run `npx --yes rugsnare@1.7.3 impact reviewed.json candidate.json examples.json`. Compare two saved tools/list results with your own example requests and responses, offline. The JSON report identifies which request the candidate rejects and which response an existing strict reader would reject. [Run the four-example pilot](repro/client-impact).
+Run `npx --yes rugsnare@1.8.0 impact reviewed.json candidate.json examples.json`. Compare two saved tools/list results with your own example requests and responses, offline. The JSON report identifies which request the candidate rejects and which response an existing strict reader would reject. [Run the four-example pilot](repro/client-impact).
 
 ## Install with Homebrew
 
@@ -38,13 +40,13 @@ Run `rugsnare scan` and `rugsnare diff` from your project. Homebrew installs Nod
 Use Node.js 18 or newer. From a project with a trusted MCP configuration, run the following commands. Replace `.mcp.json` with the path to your client's configuration. For a local stdio entry, scanning starts the server command in that file.
 
 ```sh
-npx --yes rugsnare@1.7.3 scan --config .mcp.json
-npx --yes rugsnare@1.7.3 diff --config .mcp.json
+npx --yes rugsnare@1.8.0 scan --config .mcp.json
+npx --yes rugsnare@1.8.0 diff --config .mcp.json
 ```
 
 Run the first command once you have reviewed the server. Commit the generated `.rugsnare/pins.json`, `.rugsnare/pins.sig` and `.rugsnare/pins.pub.pem` together. Keep the private key local. Use the second command for subsequent checks. An unchanged listing exits with code 0. A detected change exits with code 1. If the change is intentional, review the diff before approving the updated baseline.
 
-When upgrading from 1.7.2, review the server with the old verifier first. Version 1.7.3 reports POLICY until you scan the trusted build again.
+When upgrading from 1.7.3, compare with the previous CLI first. Version 1.8.0 reports POLICY until you review the server and migrate the baseline. Follow the [upgrade and rollback guide](product/MIGRATION.md).
 
 For a first run without configuring a third-party service, the [control fixtures](corpus/atr-static/README.md) demonstrate two cases. Making a calendar argument mandatory and removing an allowed value triggers drift. Reordering JSON object keys in the notes tool stays clean.
 
@@ -58,14 +60,14 @@ steps:
   - uses: Paraphern/rugsnare/.github/actions/diff@5337f0625ccf6b60141a1661fea6f7c577ca0b7a
     with:
       config: .mcp.json
-      version: '1.7.3'
+      version: '1.8.0'
 ```
 
 The `version` input selects the npm CLI. See the [Action definition](.github/actions/diff/action.yml) for filtering, SARIF output and badge options.
 
 ## Use RugSnare from an MCP client
 
-Desktop clients with MCPB support can install the [RugSnare 1.7.3 extension](https://github.com/Paraphern/rugsnare/releases/download/v1.7.3/rugsnare-1.7.3.mcpb). Its SHA-256 is `fa08debd92a9b452ada8c63a2582cc5b998c6fc2606e7146558d07ffc0a7c733`.
+Desktop clients with MCPB support can install the [RugSnare 1.8.0 extension](https://github.com/Paraphern/rugsnare/releases/download/v1.8.0/rugsnare-1.8.0.mcpb). Its SHA-256 is `6dfc6b35f8ff0442670bb81a26412c02c9816fbbe709900ccf0f69a591767851`.
 
 For a client that supports stdio MCP servers, add this entry.
 
@@ -74,7 +76,7 @@ For a client that supports stdio MCP servers, add this entry.
   "mcpServers": {
     "rugsnare": {
       "command": "npx",
-      "args": ["--yes", "rugsnare@1.7.3", "mcp"]
+      "args": ["--yes", "rugsnare@1.8.0", "mcp"]
     }
   }
 }
@@ -106,12 +108,12 @@ A diff identifies a change in the contract exposed to the client. For example, a
 [Verify 1.7.3](https://rugsnare.com/pin173) · [Earlier Base record for 1.7.2](docs/release-verification-1.7.2.md).
 
 ```sh
-npm pack rugsnare@1.7.3
-sha256sum rugsnare-1.7.3.tgz
+npm pack rugsnare@1.8.0
+sha256sum rugsnare-1.8.0.tgz
 ```
 
-The published SHA-256 is `45cb45e3b44f34e1899573871479fa2756b96c6538a8ebeb5009ebbaa033bcba`. The [build attestation](https://search.sigstore.dev/?logIndex=4451289707) identifies source commit `1c398a4cff59eec01e5280af65f14d938934c43c`.
+The expected SHA-256 for 1.8.0 is `30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca`.
 
-RugSnare has zero npm runtime dependencies. The 1.7.3 test suite contains 550 tests. To run it from a checkout, use `cd product && npm test`.
+RugSnare has zero npm runtime dependencies. The 1.8.0 suite contains 688 package tests. To run it from a checkout, use `cd product && npm test`.
 
 [Security policy](SECURITY.md) · [Release procedure](DEPLOY.md) · [Installation in Chinese](llms-install.zh.md) · [Installation in Japanese](llms-install.ja.md) · [Apache 2.0 license](LICENSE)
