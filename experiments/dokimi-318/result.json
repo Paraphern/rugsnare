@@ -1,0 +1,73 @@
+{
+  "version": "1.8.0",
+  "from": "9994c3034fa00cd0b219b9afc2a49703736e8bd2",
+  "to": "f1496751560890b364c5bba4a31f9a8524c0076b",
+  "observed": [
+    {
+      "server": "context7-hosted",
+      "tool": "resolve-library-id",
+      "scope": {
+        "transport": "http",
+        "locator": "https://mcp.context7.com/mcp"
+      },
+      "version": "hosted",
+      "state": "recheck",
+      "descriptionChanged": true,
+      "oldHash": "0eb8beaf2eaa94d3838c8caef7c0ad16c16140e3b46cd1353f136cecee462200",
+      "newHash": "c7147a626192c5ee633a6dcd27d05fcdf9d4f55b26d25a21722491c0fbae4bde"
+    },
+    {
+      "server": "context7-hosted",
+      "tool": "query-docs",
+      "scope": {
+        "transport": "http",
+        "locator": "https://mcp.context7.com/mcp"
+      },
+      "version": "hosted",
+      "state": "recheck",
+      "descriptionChanged": true,
+      "oldHash": "826f4583902e91c29c0aeb16c044f9ee2c2e932e7739182dd230cb65bc6bb648",
+      "newHash": "2eeee2164fd8ca96907eda73c04dbea87ce3e00a5ad50eb9079b3a2753feb933"
+    },
+    {
+      "server": "server-memory",
+      "tool": "create_relations",
+      "scope": {
+        "transport": "stdio",
+        "locator": "@modelcontextprotocol/server-memory"
+      },
+      "version": "2.2.3",
+      "state": "same-observed-digest",
+      "descriptionChanged": false,
+      "oldHash": "6dc4d6aea50833e3b5821d0185dacbab8e329e69364ef507536f7d3563923e1c",
+      "newHash": "6dc4d6aea50833e3b5821d0185dacbab8e329e69364ef507536f7d3563923e1c"
+    }
+  ],
+  "controls": [
+    {
+      "label": "unchanged",
+      "state": "same-observed-digest"
+    },
+    {
+      "label": "list order",
+      "state": "same-observed-digest"
+    },
+    {
+      "label": "missing server",
+      "state": "unknown"
+    },
+    {
+      "label": "duplicate tool",
+      "state": "unknown"
+    },
+    {
+      "label": "other endpoint",
+      "state": "unknown"
+    },
+    {
+      "label": "other package version",
+      "state": "unknown"
+    }
+  ],
+  "syntheticHashControls": "2 passed"
+}
