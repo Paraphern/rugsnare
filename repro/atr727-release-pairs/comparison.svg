@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="510" viewBox="0 0 1160 510" role="img" aria-labelledby="t d">
+<title id="t">Two change checks agreed on all 260 release comparisons</title>
+<desc id="d">Both checks flagged 168 of 260 comparisons. Across seven of them, tool names differed. Both flagged 2690 tool comparisons, RugSnare alone flagged 34 and S1 alone flagged 23.</desc>
+<rect width="1160" height="510" rx="18" fill="#0a2931"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f3f6eb">
+<text x="50" y="52" font-size="18" letter-spacing="2.4" fill="#a5cecc">RUGSNARE 1.8.0   /   S1 ANY MANIFEST DRIFT</text>
+<text x="48" y="115" font-weight="bold" font-size="39">Same releases, different tool lists</text>
+<text x="50" y="162" font-size="21">Both checks agreed on whether each release pair changed.</text>
+<rect x="50" y="191" width="1060" height="63" rx="7" fill="#27505a"/>
+<path d="M57 191 H735 V254 H57 Q50 254 50 247 V198 Q50 191 57 191" fill="#87e5c4"/>
+<g font-size="23" font-weight="bold">
+<text x="71" y="231" fill="#0c333a">168 pairs with changes</text>
+<text x="757" y="231">92 without findings</text>
+</g>
+<text x="50" y="314" font-size="22">In 7 of those 168 pairs, the checks flagged different sets of tools.</text>
+<path d="M50 341 H1110 M405 362 V451 M750 362 V451" stroke="#487179" stroke-width="2"/>
+<g font-size="42" font-weight="bold">
+<text x="50" y="403">2,690</text>
+<text x="444" y="403" fill="#ffd392">34</text>
+<text x="791" y="403" fill="#b9c9ff">23</text>
+</g>
+<g font-size="21"><text x="50" y="443">Both checks</text><text x="444" y="443">RugSnare only</text><text x="791" y="443">S1 only</text></g>
+<text x="50" y="483" font-size="16" fill="#a5cecc">Unit below the bar   /   One tool name in one comparison. Includes nine cross-arm repeats.</text>
+</g></svg>

@@ -1,0 +1,194 @@
+[
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_map"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "alexandria_library_read"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_save_skill"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_check_crawl_status"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_agent"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_agent_status"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_interact_stop"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_parse"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_monitor_create"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_monitor_list"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_monitor_get"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_monitor_update"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_monitor_delete"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_monitor_run"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_monitor_checks"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_monitor_check"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_research_lookup_protein"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_developer_search"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_gov_search"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "jobs_search"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.42.0->3.43.0",
+    "tool": "firecrawl_credit_usage"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_scrape"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_map"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "alexandria_library_search"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_save_skill"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_crawl"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_check_crawl_status"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_agent"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_agent_status"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_interact"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_interact_stop"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_parse"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_monitor_create"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_monitor_list"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_monitor_get"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_monitor_update"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_monitor_delete"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_monitor_run"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_monitor_checks"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_monitor_check"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_job_export"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_research_search_papers"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_research_inspect_paper"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_research_related_papers"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_research_read_paper"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_research_lookup_protein"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_developer_search"
+  },
+  {
+    "pair_id": "consecutive:firecrawl:3.43.1->3.44.0",
+    "tool": "firecrawl_credit_usage"
+  }
+]

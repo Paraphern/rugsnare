@@ -1,0 +1,15 @@
+{
+  "tool_comparisons": 48,
+  "distinct_names": 30,
+  "fields_by_type": {
+    "string": 287,
+    "boolean": 58,
+    "number": 60
+  },
+  "locations": 405,
+  "values_per_location": 13,
+  "comparisons": 5265,
+  "both_accept": 1335,
+  "both_reject": 3930,
+  "disagree": 0
+}
