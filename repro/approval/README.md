@@ -1,5 +1,7 @@
 # Does an MCP host request approval again after rediscovery?
 
+[Measurements on the npm 1.8.0 release](results-1.8.0/) include per-client traces, prompt counts, refetch order and independent destination checks.
+
 Run one isolated stdio process per observation with Node 18+ and a disposable host profile. No install or credentials required. From the repository root run `node --test repro/approval/host.test.mjs` for synthetic protocol tests. These do not measure real clients.
 
 Configure a local MCP server with command `node` and arguments as in this example. Substitute an absolute path, the case ID, actual client and version, and how the first call was permitted (`standing-name`, `interactive`, `other` or `unknown`). Capture this process's stderr alone in a fresh file per run.

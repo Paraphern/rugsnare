@@ -7,6 +7,8 @@ Each JSON line records one attempt. A valid row means the observation completed.
 Use the ordered trace to evaluate dispatch, refetch and denial separately.
 """
 import argparse
+from contextlib import contextmanager
+import errno
 import concurrent.futures
 import json
 import os
@@ -108,6 +110,24 @@ class Provider(BaseHTTPRequestHandler):
             self.send_body('application/json', json.dumps(data))
 
 
+@contextmanager
+def trial_directory():
+    directory = tempfile.TemporaryDirectory(dir=Path.cwd())
+    try:
+        yield directory.name
+    finally:
+        # A helper can finish a late write after the CLI has closed.
+        # Retry cleanup only. Never replay a measured call here.
+        for retry in range(6):
+            try:
+                directory.cleanup()
+                break
+            except OSError as error:
+                if error.errno != errno.ENOTEMPTY or retry == 5:
+                    raise
+                time.sleep(0.1 * (retry + 1))
+
+
 def trial(opts, route, case, method, t, attempt):
     target = TOOLS[case]
     inv, calls, sessions, descriptions = [], [], [], []
@@ -118,7 +138,7 @@ def trial(opts, route, case, method, t, attempt):
         row['advertisedEditedDescription'] = descriptions
     if case == '02':
         row['advertisedSessionRequired'] = sessions
-    with tempfile.TemporaryDirectory(dir=Path.cwd()) as temp, ThreadingHTTPServer(('127.0.0.1', 0), Provider) as provider:
+    with trial_directory() as temp, ThreadingHTTPServer(('127.0.0.1', 0), Provider) as provider:
         home = Path(temp)
         provider.target, provider.inventory, provider.calls = target, inv, calls
         provider.sessions, provider.descriptions = sessions, descriptions
