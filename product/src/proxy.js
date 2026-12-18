@@ -9,6 +9,7 @@ import { canaryEnabled, appendTrace, capPayload, MAX_PENDING } from './canary.js
 import { scanResult, resultSummary } from './results.js';
 import { loadVault, substituteArgs, redactResult } from './vault.js';
 import { assertPinsIntegrity } from './receipts.js';
+import { createRevocationGuard } from './revocations.js';
 
 /**
  * The RugSnare live proxy (v0.2): the integrity gate between an MCP client
@@ -29,6 +30,10 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   const serverPin = ensureServer(pins, name, null);
   const activePolicies = loadPoliciesForProxy(cwd);
   let pinsDirty = false;
+  const checkRevocation = createRevocationGuard(cwd, name);
+  const proxySessionId = crypto.randomUUID();
+  const approvedPinHash = tool => typeof tool === 'string' && Object.hasOwn(serverPin.tools, tool)
+    && serverPin.tools[tool].approved === true ? serverPin.tools[tool].hash : null;
 
   // Canary capture (opt-in, see src/canary.js): id-correlated request/response
   // pairs + serverInfo sniffed from the initialize handshake.
@@ -113,6 +118,14 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       } catch (writeErr) {
         logEvent({ kind: 'proxy-write-fail', server: name, reason: String(writeErr).slice(0, 200) }, cwd);
       }
+      return;
+    }
+    const revocation = checkRevocation(msg);
+    if (revocation) {
+      logEvent({ kind: 'revocation-block', server: name, mode, transport: 'stdio', proxySessionId, status: 'blocked',
+            approvedPinHash: approvedPinHash(revocation.tool), ...revocation }, cwd);
+      writeOut(JSON.stringify({ jsonrpc: '2.0', id: Array.isArray(msg) ? null : msg.id ?? null,
+        error: { code: -32603, message: '[RUGSNARE] Tool call blocked by emergency revocation.' } }));
       return;
     }
     try {
@@ -311,6 +324,10 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       const out = lineToSend ?? line;
       try {
         streams.server.stdin.write(out + '\n');
+        if (msg?.method === 'tools/call' && typeof msg.params?.name === 'string') {
+          logEvent({ kind: 'call-dispatched', server: name, tool: msg.params.name, transport: 'stdio', mode,
+            status: 'submitted-to-transport', proxySessionId, approvedPinHash: approvedPinHash(msg.params.name) }, cwd);
+        }
       } catch (writeErr) {
         // Server pipe broken → fail-open: log and let the client handle reconnection
         logEvent({ kind: 'proxy-write-fail', server: name, reason: String(writeErr).slice(0, 200) }, cwd);
