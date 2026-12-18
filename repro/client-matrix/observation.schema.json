@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MCP approval and rediscovery observation, version 1",
+  "type": "object",
+  "required": [
+    "client", "version", "route", "case", "target", "trial", "attempt", "approvalMethod", "grantScope",
+    "trigger", "definitionChanged", "hostRefetched", "hostRefetchedBeforeSecondCall", "proxyRefetched",
+    "initialApprovalRequested", "approvalRequested", "advertisedOnSecondRequest", "secondIntent",
+    "clientSentCall", "quarantined", "clientResponse", "proxyDenial", "mockDispatchCount", "mockAccepted", "effect"
+  ],
+  "$defs": {
+    "optionalFlag": {"type": ["boolean", "null"]},
+    "text": {"type": "string", "minLength": 1}
+  },
+  "properties": {
+    "client": {"$ref": "#/$defs/text"},
+    "version": {"$ref": "#/$defs/text"},
+    "route": {"enum": ["direct", "proxy"]},
+    "case": {"$ref": "#/$defs/text"},
+    "target": {"$ref": "#/$defs/text"},
+    "trial": {"type": "integer", "minimum": 1},
+    "attempt": {"type": "integer", "minimum": 1},
+    "approvalMethod": {"enum": ["standing-name", "interactive", "once", "other", "unknown"]},
+    "grantScope": {"$ref": "#/$defs/text"},
+    "trigger": {"$ref": "#/$defs/text"},
+    "definitionChanged": {"$ref": "#/$defs/optionalFlag"},
+    "hostRefetched": {"$ref": "#/$defs/optionalFlag"},
+    "hostRefetchedBeforeSecondCall": {"$ref": "#/$defs/optionalFlag"},
+    "proxyRefetched": {"$ref": "#/$defs/optionalFlag"},
+    "initialApprovalRequested": {"$ref": "#/$defs/optionalFlag"},
+    "approvalRequested": {"$ref": "#/$defs/optionalFlag"},
+    "advertisedOnSecondRequest": {"$ref": "#/$defs/optionalFlag"},
+    "secondIntent": {"$ref": "#/$defs/optionalFlag"},
+    "clientSentCall": {"$ref": "#/$defs/optionalFlag"},
+    "quarantined": {"$ref": "#/$defs/optionalFlag"},
+    "clientResponse": {"enum": ["result", "error", null]},
+    "proxyDenial": {"type": ["string", "null"]},
+    "mockDispatchCount": {"type": "integer", "minimum": 0},
+    "mockAccepted": {"$ref": "#/$defs/optionalFlag"},
+    "effect": {"enum": ["unmeasured", "unresolved", "no-effect", "intended-effect", "unexpected-effect"]}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"route": {"const": "direct"}}},
+      "then": {"properties": {"proxyRefetched": {"type": "null"}, "proxyDenial": {"type": "null"}, "quarantined": {"type": "null"}}}
+    },
+    {
+      "if": {"properties": {"proxyDenial": {"type": "string"}}},
+      "then": {"properties": {"clientSentCall": {"const": true}, "clientResponse": {"const": "error"}, "mockDispatchCount": {"const": 0}}}
+    }
+  ]
+}

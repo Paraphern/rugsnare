@@ -10,7 +10,7 @@ Context: [2027 roadmap discussion](https://github.com/ossf/ai-ml-security/issues
 | Authorization | Signed pins, quarantined drift; stdio rediscovery after list-change notification | Preserve explicit denied states; prove a stale approval cannot transfer to a changed contract; evaluate optional approval lifetime in a separately reviewed signed format. |
 | Intervention | Static disabled list, budgets, fail-closed option | Deny the next call without restart for an exact server/tool or an entire named server, including observe-mode batches. No silent restore in the same process. |
 | Evidence | Local events and signed receipt chains | Distinguish blocked requests, transport submission, correlated upstream responses and unknown outcomes. Never claim transport submission proves execution. No argument or result required for control evidence. |
-| Cross-client evaluation | [270 rediscovery trials](../repro/approval/results-1.7.3/README.md) | Extend to revocation during a live session on Claude Code, Copilot CLI and Codex CLI; ten runs per changed/control condition and route. Measure actual mock dispatches and reasons separately. |
+| Cross-client evaluation | [270 rediscovery trials](../repro/approval/results-1.7.3/README.md) | [Completed on three clients](../repro/client-matrix/README.md) with ten trials per condition. Extend to independent host configurations and transports. |
 | Multi-agent scope | Server identity from configuration and upstream attribution in snapshots | Bind to trustworthy authenticated agent identity before providing per-agent delegation; test isolation across agents. A self-asserted or server name is not an authenticated agent identity. |
 | Provenance | Signed contract baselines, artifact verification | Define portable receipt evidence for tool approval and denial; preserve compatibility and document trust roots. |
 
@@ -45,7 +45,25 @@ a matching RPC result is not proof of an executed side effect.
 
 Local regression: 561/561 package tests. The combined access/revocation suite
 plus the two real RugSnare CLI smoke tests were repeated ten times: 130/130 passed (13 tests per run). The independent CLI smoke fixture is in
-[repro/access](../repro/access/README.md). The real-client release gate remains
-open: the installed Codex CLI 0.172.0-alpha.2 could not initialize its sandbox,
-and Claude Code and Copilot CLI were unavailable on this host. Prior 1.7.3
-results must not be attributed to the development branch.
+[repro/access](../repro/access/README.md).
+
+## Cross-client follow-up on the development branch
+
+The [replay report](../repro/client-matrix/README.md) records 540 valid CLI
+sessions on [2e37674](https://github.com/Paraphern/rugsnare/tree/2e37674a8f0cc4b962aba22923993310fd241d03).
+The new series covers approval by name, remembered grants, independent proxy
+rediscovery and in-session revocation. Each of the 90 revocation cases produced
+an explicit proxy denial, and the 90 paired controls reached the mock twice.
+Scripted providers exercise the clients' permission interfaces and MCP
+transports. The [earlier release data](../repro/approval/results-1.7.3/README.md)
+remain separate.
+
+The [resolved-target comparison](../repro/target-binding/README.md) documents a
+remaining limitation. With an unchanged tool contract and identical arguments,
+the current proxy forwarded all ten synthetic requests after an invisible
+workspace switch. A trusted resolver and a way to bind the reviewed destination
+at execution are prerequisites for claiming that protection. The comparison
+policy has that information. RugSnare does not.
+
+Before release, review the access policy, evidence model, CI and platform
+coverage independently. This report does not change a release or registry.

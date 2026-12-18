@@ -27,8 +27,9 @@ absence of a second server call with a proxy denial: the host may not attempt
 the tool. The expected upstream counts for a valid two-attempt trial are one
 for revoke and two for control. Run ten fresh sessions per condition.
 
-The prior 270 real-CLI trials tested rediscovery in 1.7.3, not this new feature.
-On the development host the available Codex CLI 0.172.0-alpha.2 failed
-before sending any model request or MCP calls because its filesystem sandbox
-helper could not create a NETLINK_ROUTE socket. Claude Code and Copilot CLI
-were not installed. Do not report those as completed client trials.
+The [development-branch measurements](../client-matrix/README.md#live-revocation)
+cover Claude Code 2.1.273, Copilot CLI 1.0.114 and Codex CLI 0.164.0 using
+scripted loopback providers, disposable profiles and the actual stdio proxy.
+The [replay runner](../client-matrix/replay.sh) includes the standing, remembered
+and one-time approval conditions. The earlier 270 trials covered rediscovery
+on 1.7.3 only.
