@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { canonicalJson } from './hash.js';
-import { pinsPath } from './pins.js';
+import { pinsPath, policyVersionFor } from './pins.js';
 import { keyFingerprint, loadPrivateKey, pinsPubPath, verifyPinsFile } from './receipts.js';
 import { logEvent } from './events.js';
 import { rpcError } from './diagnostics.js';
@@ -103,6 +103,7 @@ export function approveTarget({cwd=process.cwd(),server,tool,argument,target,con
     throw new Error('Invalid target approval. Use simple names, a stable non-secret string ID and an optional context name. See rugsnare target --help.');
   }
   const {key,pins} = reviewed(cwd);
+  if (pins.policyVersion !== policyVersionFor()) throw new Error('Target approval requires the current verifier policy. Run rugsnare migrate check and review the baseline first.');
   const digest = contract(pins,server,tool);
   if (!digest) throw new Error('No approved signed tool with that name on this server. Check rugsnare diff and review the tool before binding a target.');
   const fields = pins.servers[server].tools[tool].inputSchema?.properties;
@@ -196,6 +197,12 @@ function assess(cwd, row, args, stale, enforce) {
   return null;
 }
 
+// Read-only preflight for a row from listTargets(). Never reserve a use.
+export function inspectTarget(cwd, row) {
+  return assess(cwd, { ...row, once: false }, { [row.argument]: row.target }, row.stale, false)
+    ?? (row.used ? 'target-consumed' : null);
+}
+
 /** Instantiate before ensureServer can update the in-memory server metadata. */
 export function prepareTargets({cwd=process.cwd(),server,mode,targetMode,pins,transport,proxySessionId,endpoint,
                                 warn = s => process.stderr.write(s+'\n')}) {
@@ -204,6 +211,7 @@ export function prepareTargets({cwd=process.cwd(),server,mode,targetMode,pins,tr
   const enforce = setting === 'enforce';
   if (enforce && mode !== 'enforce') throw new Error('Target enforcement requires --mode enforce. Check both runtime settings.');
   const trusted = reviewed(cwd);
+  if (trusted.pins.policyVersion !== policyVersionFor()) throw new Error('Target checks require the current verifier policy. Run rugsnare migrate check and review the baseline first.');
   const snapshot = readStore(cwd,trusted.key);
   const rules = new Map(snapshot.bindings.filter(b => b.server === server).map(b=>[b.tool,b]));
   if (!rules.size) throw new Error('No target approvals for this server. Check the server name. ' + setup);

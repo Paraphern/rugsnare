@@ -16,6 +16,14 @@ flights-search  (node ./server.js)
 rugsnare diff: DRIFT DETECTED (3 finding(s))   # exit 1 - CI fails
 ```
 
+## Moving from 1.7.3
+
+Read [MIGRATION.md](MIGRATION.md) before saving a new baseline. Run `rugsnare migrate check` to see which version saved your definitions. Put security options before the `--` separator. Use the same options with `doctor --runtime` to check a proposed launch offline.
+
+```sh
+rugsnare doctor --runtime --name catalog --mode enforce --fail-closed -- node server.js
+```
+
 ## Review client impact before upgrading
 
 From a checkout, run `node product/src/cli.js impact reviewed.json candidate.json examples.json`. Compare two saved tools/list results with your own example requests and responses, offline. The JSON report identifies which request the candidate rejects and which response an existing strict reader would reject. [Run the four-example pilot](https://github.com/Paraphern/rugsnare/tree/main/repro/client-impact).
@@ -159,9 +167,9 @@ rugsnare run --name mycloud --url https://remote.example.com/mcp --mode enforce
 - `--fail-closed`: on a proxy internal error, block the message instead of forwarding.
 - `rugsnare wrap <server>` inserts the proxy into your MCP config automatically - stdio entries become `npx rugsnare run -- …`; HTTP entries are repointed at a local proxy (wrap picks a free port and prints the exact `run --url … --port …` command to keep running). `unwrap` restores the original either way.
 
-### Understand a block and choose a mode (development branch)
+### Understand a block and choose a mode
 
-These commands are in the development checkout. The published 1.7.3 package does not include them. From the repository root, use `node product/src/cli.js` in place of `rugsnare`.
+These commands require 1.8.0. [Check your configuration and plan a rollback before migrating](MIGRATION.md). From the repository root, use `node product/src/cli.js` in place of `rugsnare`.
 
 ```sh
 rugsnare explain modes
@@ -195,9 +203,9 @@ Only the named server and tool get this restriction. The caller must pass the ex
 
 `--once` consumes one use before submission, even if the response is lost. Replacing an approval requires specifying any desired `--context` and `--once` flags again and restarting the proxy. Use `rugsnare target --help` for details. Keep target listings, argument logs and canary traces private.
 
-[Setup, worked example and troubleshooting](../docs/target-binding.md)
+[Upgrade instructions and troubleshooting](MIGRATION.md) · [Workspace example in the repository](../docs/target-binding.md)
 
-### Emergency runtime revocation (development branch)
+### Emergency runtime revocation
 
 The local operator can deny future calls without restarting the stdio or HTTP proxy.
 Atomically replace `.rugsnare/revocations.json` in the proxy's project directory:
@@ -237,7 +245,7 @@ dispatch records; observe-mode batches are not individually attributed.
 The existing `receipts sign` mechanism can sign these local records; it does not
 prove completeness, prevent pre-signing alteration, or attest to remote effects.
 
-### Expiring signed approvals and operator-scoped access (development branch)
+### Expiring signed approvals and operator-scoped access
 
 Opt-in restrictions require `--mode enforce` and an already verified signed
 pin store (no unsigned override). For example:
@@ -282,7 +290,7 @@ This authenticates possession of a profile token, not a person's or agent's
 verified real-world identity. A shared or stolen token confers that profile's
 access. OS/process and secret isolation remain the operator's responsibility.
 
-### Correlated call evidence (development branch)
+### Correlated call evidence
 
 A `call-dispatched` event identifies a transport submission by random
 `callId` and proxy session; `call-outcome` uses that identifier for a correlated
@@ -326,7 +334,7 @@ Tool **and prompt** descriptions are scored against 18 signals (A01–A18): inst
 - **Zero npm dependencies** - a supply-chain security tool must not be its own attack surface.
 - **No telemetry.** Local pin store, local JSONL event log, gitignored by default (or commit `pins.json` deliberately).
 - Apache-2.0. Fork it if we go rogue - that's the license working as intended.
-- 548 tests, `node --test` only.
+- 656 tests, `node --test` only.
 
 ## Exit codes
 

@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased (planned 1.8.0)
+## 1.8.0 release candidate
+
+- Read [the migration guide](MIGRATION.md) before upgrading. Inspect, back up and restore local tool definitions with `migrate`. Only a complete successful scan can advance an old policy. A failed or conflicting scan leaves the previous definitions and signature intact. JSON and SARIF now report the policy mismatch before comparison.
+- Use `doctor --runtime` to inspect proposed settings, profile restrictions and destination status offline. Invalid runtime settings and unsupported wrapper options stop before launch or configuration changes.
+- If a stdio server closes with outstanding tracked calls, the proxy reports an unknown outcome. Check the effect before retrying. Stdio output streams without retaining the entire session.
 
 - Restrict selected stdio and HTTP calls to a signed explicit destination. Optional context and single-use checks complement revocation, expiring signed tool approvals and access profiles. Destination checks are off by default.
 - Keep strict description checks by default. Opt into the previously reviewed text for eligible spacing or final period changes without refreshing pins.

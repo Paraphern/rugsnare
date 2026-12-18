@@ -14,7 +14,7 @@ function responseStatus(msg, id) {
 
 const validId = id => typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
 
-export function createCallEvidence({ cwd, server, transport, mode, proxySessionId, accessProfile, approvedPinHash }) {
+export function createCallEvidence({ cwd, server, transport, mode, proxySessionId, accessProfile, approvedPinHash, onCorrelationLost }) {
   const pending = new Map();
   let correlationDisabled = false;
   const seenIds = new Set();
@@ -33,6 +33,9 @@ export function createCallEvidence({ cwd, server, transport, mode, proxySessionI
           for (const p of pending.values()) log('call-outcome', p, 'unknown-correlation');
           pending.clear();
           seenIds.clear();
+          // Even without a safe reply ID, the operator should know that
+          // future outcomes and disconnects cannot be attributed reliably.
+          try { onCorrelationLost?.(); } catch { /* diagnostics are best effort */ }
           break;
         }
         seenIds.add(request.id);
@@ -67,14 +70,27 @@ export function createCallEvidence({ cwd, server, transport, mode, proxySessionI
   function receive(msg) {
     if (!msg || !pending.has(msg.id)) return;
     const status = responseStatus(msg, msg.id);
-    if (!status) return;
     const entry = pending.get(msg.id);
+    if (!status) {
+      // A server-initiated request may use the same id in the other direction.
+      // A malformed reply, however, has already occupied the client's reply
+      // slot. Do not send a second response for that id at disconnect.
+      if (!Object.hasOwn(msg, 'method')) entry.replySeen = true;
+      return;
+    }
     pending.delete(msg.id);
     log('call-outcome', entry, status);
   }
   function close() {
-    for (const p of pending.values()) log('call-outcome', p, 'unknown-session-ended');
+    // Reuse the bounded evidence map. Never synthesize a reply for a
+    // notification, private discovery request or ambiguous/reused ID.
+    const unanswered = [];
+    for (const [id, entry] of pending) {
+      log('call-outcome', entry, 'unknown-session-ended');
+      if (!entry.replySeen) unanswered.push(id);
+    }
     pending.clear();
+    return unanswered;
   }
   return { dispatched, finish, receive, close };
 }

@@ -13,11 +13,18 @@ import { readJsonFile } from './jsonfile.js';
 
 const DEFAULT_CONFIG = { mode: 'observe', alertWebhook: null, logCallArgs: false, failMode: 'open', canaryRecord: false };
 
-export function loadConfig(cwd = process.cwd()) {
+export function loadConfig(cwd = process.cwd(), { strict = false } = {}) {
+  const file = path.join(rugsnareDir(cwd), 'config.json');
   try {
-    const raw = readJsonFile(path.join(rugsnareDir(cwd), 'config.json'));
+    const raw = readJsonFile(file);
+    if (strict && (!raw || typeof raw !== 'object' || Array.isArray(raw))) throw new Error();
     return { ...DEFAULT_CONFIG, ...raw };
-  } catch {
+  } catch (error) {
+    // A missing file selects defaults. A broken runtime configuration must
+    // never silently switch a live proxy to observe or fail-open.
+    if (strict && (error.code !== 'ENOENT' || fs.lstatSync(file, { throwIfNoEntry: false }))) {
+      throw new Error('Cannot read .rugsnare/config.json as a JSON object. Check its syntax and file permissions before starting the proxy.');
+    }
     return { ...DEFAULT_CONFIG };
   }
 }

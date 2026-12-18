@@ -1,0 +1,82 @@
+# Upgrading from RugSnare 1.7.3 to 1.8.0
+
+**Start with the old CLI and the server configuration you already reviewed.** A scan saves approved definitions. Running it just to clear a warning could accept changes you have not inspected.
+
+Use a separate test directory first. The examples below use Bash, two local CLI installations and a file named `servers.json` containing the original servers. Replace the example paths. Use the same project directory throughout. The proxy uses that directory's `.rugsnare` state.
+
+## 1. Review and back up
+
+Stop the proxies and other processes that can write the same files. Keep the 1.7.3 installation and the reviewed client configuration available for recovery.
+
+```sh
+OLD=/path/to/old/node_modules/.bin/rugsnare
+NEW=/path/to/candidate/node_modules/.bin/rugsnare
+"$OLD" --version
+"$NEW" --version
+"$OLD" diff --config servers.json
+```
+
+Stop if that comparison reports an unexpected change, invalid signature or unreachable server. Investigate with the old CLI before continuing. Use a trusted environment. The comparison can start the configured servers.
+
+```sh
+"$NEW" migrate check
+"$NEW" migrate backup
+```
+
+These two commands work locally. The first reports the versions, number of servers and signature status. It cannot verify live server behavior. The second saves the exact pin file and its signature, if present, in `.rugsnare/backups/`. Keep the printed 64-character SHA-256 digest separately. Protect the original verification key, credentials and client configuration independently. The backup excludes those files.
+
+If a key exists but the old pins are unsigned, verify their origin and re-sign the reviewed definitions with the previous CLI first. Use the original signing machine for signed upgrades. A machine with only the public key can verify the baseline but cannot sign the replacement.
+
+## 2. Check launch options
+
+Place every proxy option **before** `--`. Older versions could consume proxy options from the server's arguments. Version 1.8.0 stops ambiguous launches and names the option to move. A missing runtime configuration uses the defaults. An unreadable or malformed configuration stops startup.
+
+```sh
+"$NEW" doctor
+"$NEW" doctor --runtime --name catalog --mode enforce --fail-closed -- node server.js
+```
+
+This checks local defaults and a proposed launch. It does not start a child, open an HTTP port, contact the model, use a single-use approval or inspect an already running process. For HTTP, replace the separator and server command with `--url` and the reviewed URL. A warning can indicate a valid configuration in which particular calls will be denied. Resolve problems marked `[PROBLEM]` before launching.
+
+- If the server itself needs an option with the same name, add `--pass-server-options` before `--` only after confirming the intent. Set the proxy's own protections separately.
+- `wrap SERVER` and `unwrap SERVER` take only a server name. For custom checks, configure `run` directly. Keep the original, unwrapped configuration for `scan`, `diff` and `approve`. A wrapper points at a proxy and does not identify the original server for review.
+- `--mode observe` reports contract changes. Use `--mode enforce` to quarantine changes. Destination checks default to `off`. Description checks default to `strict`. Review the choices with `explain modes`. Revocations and disabled tools still apply.
+
+## 3. Migrate the complete baseline
+
+The first comparison with a different CLI version returns exit 1 and a single `POLICY` finding. The server comparison has not yet run. JSON preserves the policy versions. SARIF uses rule `RS005`. The output is suitable for a CI review step. Do not ignore other errors or automatically replace the pins in CI.
+
+Run these commands only after the previous comparison and a review of the exact server builds and launch settings. Include all previously pinned servers. Avoid changing the working directory or the upstream builds between review and scan.
+
+```sh
+"$NEW" scan --config servers.json
+"$NEW" diff --config servers.json
+"$NEW" doctor
+```
+
+A complete scan with a changed verifier version also saves the previous baseline and prints its rollback digest. A failed, incomplete or conflicting scan leaves the prior baseline unchanged. A change to the verifier does not by itself renew an existing approval's timestamp. The optional target and access checks require a current signed baseline. Recheck grants with `target list` and use `doctor --runtime` with the actual production options before switching the client to the new CLI. Keep target IDs out of tickets and public logs.
+
+## 4. Check a block before retrying
+
+```sh
+"$NEW" explain list
+"$NEW" explain target-changed
+"$NEW" explain upstream-unknown
+```
+
+- `blocked` means the proxy stopped this request locally. Check the reason, the named argument and the recommended action.
+- `unknown` means an operation may already have run. Verify its effect independently before retrying. A one-use approval is spent before submission and remains spent after restart.
+- For stdio, keep request IDs unique. After a reused ID or more than 4,096 distinct IDs, the proxy warns that response matching is unreliable. Start a fresh session. The proxy avoids attributing a lost response to an ambiguous ID.
+
+## 5. Restore the previous baseline if needed
+
+Stop all writers. Verify the saved digest against the independent copy. Replace `SAVED_SHA256` with the digest from step 1.
+
+```sh
+"$NEW" migrate rollback SAVED_SHA256 --confirm
+"$OLD" diff --config servers.json
+```
+
+Rollback first saves the current baseline. It checks the backup's digest and signature requirements, then restores the original pin bytes and signature. It refuses to revive removed or unapproved tools. If recovery is refused, keep the proxies stopped, verify the trusted key and use your independently reviewed backup procedure. Do not delete the signature or the usage records.
+
+The command does not change installed software, client commands, keys, revocations, context, target approvals, usage records or audit logs. Restore the previous client configuration separately. **1.7.3 lacks the new runtime restrictions.** If the deployment relies on those restrictions, keep it stopped until equivalent protection is in place. Restoring pins cannot undo an operation on a remote server.

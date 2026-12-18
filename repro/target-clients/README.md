@@ -1,6 +1,6 @@
 # Destination checks on three CLI clients
 
-This experiment uses the development stdio proxy, real CLI binaries, scripted loopback model providers and one synthetic read-only tool. Each fresh session starts with the same signed approval for `get_booking(reference="ABC123")` on server `fixture`. The client allows this tool by name. Both the proxy and its destination check run in `enforce` mode. No live accounts, human decisions or hosted model behavior were tested.
+This experiment uses the 1.8.0 candidate stdio proxy, real CLI binaries, scripted loopback model providers and one synthetic read-only tool. Each fresh session starts with the same signed approval for `get_booking(reference="ABC123")` on server `fixture`. The client allows this tool by name. Both the proxy and its destination check run in `enforce` mode. No live accounts, human decisions or hosted model behavior were tested.
 
 | Client | Stable, second call accepted | Context switched, explicit denial | Period edit, second call accepted |
 | --- | ---: | ---: | ---: |
@@ -8,7 +8,7 @@ This experiment uses the development stdio proxy, real CLI binaries, scripted lo
 | Copilot CLI 1.0.114 | 10/10 | 10/10 | 10/10 |
 | Codex CLI 0.164.0 | 10/10 | 10/10 | 10/10 |
 
-The [recording](observations.jsonl) contains 90 valid sessions on the final implementation, with no excluded attempts. [Nine initial smoke tests](pilot.jsonl) and four earlier development runs of 90 sessions each are separate. The development runs agreed on the call outcomes, although a Copilot catalog refresh could finish after the second dispatch. Every client issued both requests. The mock only reads the explicit reference. It has no default destination.
+The [recording](observations.jsonl) contains 90 valid sessions on the source tree verified byte-for-byte against the installed 1.8.0 candidate modules, with no excluded attempts. [Nine initial smoke tests](pilot.jsonl) and earlier development runs are separate. The [previous recording](https://github.com/Paraphern/rugsnare/blob/5a8f4f898a9aabf02015a1b7331ef4c8b1eb5292/repro/target-clients/observations.jsonl) is preserved in Git history. See the [package and upgrade checks](../upgrade-180/README.md) and [Streamable HTTP results](../target-http/README.md). The development runs agreed on the call outcomes, although a Copilot catalog refresh could finish after the second dispatch. Every client issued both requests. The mock only reads the explicit reference. It has no default destination.
 
 - **Stable** keeps the signed destination and operator context unchanged.
 - **Changed** switches the trusted context to `XYZ456` after the mock accepts the first call and before it replies. The tool, signed approval and request arguments stay fixed. All 30 second calls returned a `target-changed` error without reaching the mock. The bridge records `actionable` only if the outgoing wire error specifies a blocked outcome, names the checked argument, includes guidance on approving a verified destination and omits both test IDs. A client may render or hide parts of that error.

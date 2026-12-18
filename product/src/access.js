@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { validateCosmeticMode } from './presentation.js';
 import { validateTargetMode } from './targets.js';
 import { performance } from 'node:perf_hooks';
-import { pinsPath, loadPins } from './pins.js';
+import { pinsPath, loadPins, policyVersionFor } from './pins.js';
 import { assertPinsIntegrity, verifyPinsFile } from './receipts.js';
 
 const own = (o, k) => o != null && Object.hasOwn(o, k);
@@ -31,6 +31,9 @@ export function prepareAccess({ cwd, server, mode, transport, accessProfile, app
   if (verifyPinsFile(cwd, { bytes }).status !== 'ok') throw new Error(pinError);
   // Parse the exact bytes that were verified, not a second read of pins.json.
   const pins = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
+  if (pins.policyVersion !== policyVersionFor()) {
+    throw new Error('Access restrictions require the current verifier policy. Run rugsnare migrate check and review the baseline first.');
+  }
   let ttl;
   if (approvalMaxAge !== undefined) {
     if (!Number.isSafeInteger(approvalMaxAge) || approvalMaxAge < 1 || approvalMaxAge > 31536000)

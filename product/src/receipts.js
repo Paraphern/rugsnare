@@ -91,19 +91,19 @@ export function pinsPubPath(cwd = process.cwd()) {
 }
 
 /** Sign the current pins.json bytes. Returns true when signed, false when no key exists (nothing surprising happens on machines that never ran `receipts sign`). */
-export function signPinsFile(cwd = process.cwd()) {
-  const privateKey = loadPrivateKey(cwd);
+export function signPinsFile(cwd = process.cwd(), { signingCwd = cwd } = {}) {
+  const privateKey = loadPrivateKey(signingCwd);
   const pinsFile = path.join(rugsnareDir(cwd), 'pins.json');
   if (!privateKey || !fs.existsSync(pinsFile)) return false;
   const bytes = fs.readFileSync(pinsFile);
   const hash = crypto.createHash('sha256').update(bytes).digest('hex');
-  const pub = loadPublicKey(cwd);
+  const pub = loadPublicKey(signingCwd);
   const sig = crypto.sign(null, Buffer.from(hash, 'hex'), privateKey).toString('hex');
   const payload = { algo: 'sha256+ed25519', hash, sig, keyFingerprint: pub.fingerprint, signedAt: new Date().toISOString() };
   fs.writeFileSync(pinsSigPath(cwd), JSON.stringify(payload, null, 2) + '\n');
   // publish the verification key next to the signature (same 0600 attempt for
   // consistency; it is a PUBLIC key, secrecy is not required)
-  fs.writeFileSync(pinsPubPath(cwd), fs.readFileSync(path.join(rugsnareDir(cwd), 'keys', 'ed25519.pub.pem')));
+  fs.writeFileSync(pinsPubPath(cwd), fs.readFileSync(path.join(rugsnareDir(signingCwd), 'keys', 'ed25519.pub.pem')));
   return true;
 }
 

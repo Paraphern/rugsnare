@@ -208,14 +208,14 @@ test('v1.1 acceptance: pins from an older policy -> POLICY, not a silent re-grad
     const r = await run(process.execPath, [CLI, 'diff', '--config', cfg], { cwd: dir, timeout: 60000 }).catch((e) => e);
     const out = String((r.stdout ?? '') + (r.stderr ?? '') + (r.message ?? ''));
     assert.match(out, /POLICY/);
-    assert.match(out, /re-graded under a newer verifier policy/);
+    assert.match(out, /Verification policy changed.*server has not been compared/);
     assert.equal(r.code ?? r.exitCode, 1, 'POLICY is a finding: exit 1');
     // §3.1 stop-rule: POLICY is the ONLY finding - no tool classes follow
     assert.match(out, /1 finding/, 'exactly 1 finding (the POLICY)');
     // no tool-level DRIFT/NEW/GONE for actual tools (the POLICY entry itself
     // uses [DRIFT] status but its tool field is "(policy)", not a real tool name)
     assert.doesNotMatch(out, /\[(DRIFT|NEW |GONE)\] (?!\(policy\))/, 'no tool-level classes after POLICY');
-    assert.match(out, /re-run after .rugsnare scan/, 'hint to re-pin');
+    assert.match(out, /rugsnare migrate check.*previous version/, 'review before re-pinning');
   } finally {
     cleanup(dir);
   }

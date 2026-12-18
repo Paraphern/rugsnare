@@ -6,7 +6,7 @@ import { toolHash, surfaceHash, short } from './hash.js';
 import { discoverConfigs, discoverZCodePlugins, serverCommand } from './discovery.js';
 import { fetchTools } from './rpc.js';
 import {
-  loadPins, savePins, ensureServer, pinTool, compareToolSnapshot, commandDisplay, detectShadows, summarizeVerdicts,
+  loadPins, savePins, policyVersionFor, pinsPath, ensureServer, pinTool, compareToolSnapshot, commandDisplay, detectShadows, summarizeVerdicts,
 } from './pins.js';
 import { loadConfig, saveConfig } from './alerts.js';
 import { logEvent, eventsPath } from './events.js';
@@ -17,6 +17,7 @@ import { validateCosmeticMode } from './presentation.js';
 import { assertPinsIntegrity } from './receipts.js';
 import { readJsonFile } from './jsonfile.js';
 import { buildSarif } from './sarif.js';
+import { label as safeLabel } from './diagnostics.js';
 import { scanToolsForAdvisories, scanToolDescription, atrRuleIds } from './advisory.js';
 import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -75,7 +76,11 @@ Usage:
   rugsnare verify <file> --version <v> --contract <0x...> [--chain base|base-sepolia] [--rpc <url>]
   rugsnare report [--live] [--json]   fleet inventory (never exits 1)
   rugsnare version                   print the running version (doctor compares it to npm)
-  rugsnare doctor                    self-diagnosis: configs, pins, approvals, receipts chain
+  rugsnare doctor                    inspect settings, approvals and local audit records offline
+  rugsnare doctor --runtime <run options>  check a proposed launch without starting a server
+  rugsnare migrate check              review the local baseline before an upgrade
+  rugsnare migrate backup             save the baseline and its signature for rollback
+  rugsnare migrate --help             inspect the recovery procedure
                                                          --check-update: also compare your version against npm (one GET)
   rugsnare events [count]            event log size (append-only; local)
   rugsnare events trim --keep-last <n>   shrink the log (receipts stay intact)
@@ -106,6 +111,7 @@ Usage:
   run/canary: --allow-unsigned-pins                        only where signed pins are optional. Tampered signatures always fail.
   rugsnare wrap <server-name>                            insert the RugSnare proxy into your MCP config
   rugsnare unwrap <server-name>                          restore the original (undo wrap)
+  rugsnare wrap --help                                  choose between wrapping and custom run options
   rugsnare receipts sign                                 Ed25519 hash-chain over the event log
   rugsnare receipts verify [--pub <pem>]                 check the chain; exit 1 = tampered
   rugsnare receipts export                               auditor dossier (md + json, AAT -05 fields)
@@ -127,9 +133,19 @@ const RUNTIME_HELP = `Live proxies
   rugsnare canary record accepts the same options and stores local call traces.
   Protect these traces and any argument logs as they can include target IDs.
   Put RugSnare options before -- and pass each value as a separate argument.
+  HTTP requires an http:// or https:// URL. Port 0 selects a free port.
+
+Upgrading from 1.7.3
+  Move proxy settings such as --mode enforce and --fail-closed before --.
+  For example, use rugsnare run --name svc --mode enforce --fail-closed -- node server.js
+  Arguments after -- go to the server unchanged. If a security option there
+  really belongs to the server, add --pass-server-options before -- to
+  acknowledge this. Set the proxy's own protections separately.
 
 Contract checks
   --mode observe|enforce          Use config.json or default to observe.
+    An absent .rugsnare/config.json selects defaults. An invalid or
+    unreadable file stops startup. Check the file before retrying.
   --fail-closed                   Block on internal proxy errors.
   --cosmetic-mode strict|reviewed-text
     strict (default) checks every description edit. reviewed-text keeps the
@@ -158,6 +174,16 @@ Troubleshooting
   Copy the reason in brackets or error.data.reason. For example, run
   rugsnare explain target-changed to see what to check before retrying.
   An unknown result means the operation may have run. Check before retrying.`;
+
+const WRAP_HELP = `Client configuration
+  rugsnare wrap SERVER
+  rugsnare unwrap SERVER
+
+  Both commands accept only the server name. Wrapping uses the proxy
+  defaults and the operator's saved mode. It does not enable target checks.
+  For custom checks use rugsnare run --name SERVER [options] -- COMMAND [args...]
+  or rugsnare run --name SERVER [options] --url URL [--port NUMBER].
+  See rugsnare run --help for the available checks.`;
 
 const TARGET_HELP = `Local target approvals
   rugsnare target approve SERVER TOOL ARGUMENT ID [--context NAME] [--once]
@@ -355,7 +381,7 @@ function printVerdict(server, verdicts, json) {
       console.log(`      the surface is served by a different build/path than approved (${moved})`);
     }
     if (v.driftType === 'POLICY') {
-      console.log(`      re-graded under a newer verifier policy; re-pin to accept (pins from ${v.pinnedUnder ?? 'pre-1.4'}, this binary ${v.currentPolicy}) - not server drift`);
+      console.log(`      Verification policy changed (pins from ${safeLabel(v.pinnedUnder ?? 'pre-1.4')}, this binary ${v.currentPolicy}). The server has not been compared.`);
     }
     // human-readable schema changes ("added required parameter 'mode'" not just "schema changed")
     if (v.schemaChanges && v.schemaChanges.length > 0) {
@@ -424,18 +450,48 @@ function badVerdicts(verdicts, flags) {
   return bad;
 }
 
+function requireOriginalServer(entry) {
+  if (entry && Object.hasOwn(entry, '__rugsnare_original_command')) {
+    throw new Error('This configuration points at the RugSnare proxy. Use --config with the reviewed original server configuration before wrapping. No hidden command will be started.');
+  }
+}
+
+function signedDate(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value) ? value.slice(0, 10) : '?';
+}
+
 async function cmdScan(flags) {
   const { source, servers } = collectServers(flags);
   const pins = loadPins();
   const names = flags.server ? [flags.server] : Object.keys(servers);
   if (names.length === 0) { console.error('No MCP servers found. Pass --config <file> or run `rugsnare init`.'); process.exit(2); }
+  const previous = Object.keys(pins.servers);
+  const upgrading = previous.length > 0 && pins.policyVersion !== policyVersionFor();
+  // Check before starting any child, including when falling back to pinned commands.
+  for (const name of names) requireOriginalServer(servers[name]);
+  let original;
+  if (upgrading) {
+    if (previous.some(n => !names.includes(n))) {
+      throw new Error('Verifier policy changed. Scan all previously pinned servers together using their reviewed original configuration. The baseline was left unchanged. Run rugsnare migrate check.');
+    }
+    const trust = assertPinsIntegrity();
+    if (trust.status === 'ok' && !(await import('./receipts.js')).loadPrivateKey()) {
+      throw new Error('The previous baseline is signed. Migrate on the trusted signing machine with the matching private key.');
+    }
+    original = fs.readFileSync(pinsPath());
+  }
   if (!flags.json) console.log(`Scanning ${names.length} server(s) from: ${source}`);
   const report = []; // --json: machine-readable baseline inventory
   let failed = 0;
   let chameleonCount = 0;
   for (const name of names) {
     const entry = servers[name];
-    if (!entry) { console.error(`  Server not found in sources: ${name}`); failed++; continue; }
+    if (!entry) {
+      console.error(`  Server not found in sources: ${safeLabel(name)}`);
+      report.push({ server: name, error: 'Server not found in the selected configuration.' });
+      failed++;
+      continue;
+    }
     try {
       let tools, prompts, resources;
       let serverCmd;
@@ -466,6 +522,14 @@ async function cmdScan(flags) {
         serverCmd = { command, args };
       }
 
+      // A policy transition must not carry forward approvals for tools
+      // that the server no longer advertises. Keep the prior file for rollback.
+      if (upgrading && Object.hasOwn(pins.servers, name)) {
+        const listed = new Set(tools.map(t => t.name));
+        for (const oldName of Object.keys(pins.servers[name].tools ?? {})) {
+          if (!listed.has(oldName)) delete pins.servers[name].tools[oldName];
+        }
+      }
       const serverPin = ensureServer(pins, name, serverCmd);
       for (const tool of tools) pinTool(serverPin, tool, toolHash(tool), { approved: true });
       // PIN-SPEC §3.2: interop hash over the whole captured surface
@@ -532,8 +596,6 @@ async function cmdScan(flags) {
         }
       }
 
-      if (!flags.json) console.log(`  pinned ${name}: ${tools.length} tool(s) -> ${tools.map((t) => t.name).join(', ')}`);
-      logEvent({ kind: 'scan', server: name, tools: tools.length });
 
       // chameleon check (opt-in): does this server serve a different contract
       // when it thinks a real client is asking? Bait-and-switch per client.
@@ -579,16 +641,33 @@ async function cmdScan(flags) {
       failed++;
     }
   }
-  const storeRewritten = savePins(pins);
-  // pins signing happens at the human-review points (scan/approve/unpin);
-  // best-effort: machines without a receipts key simply skip the signature
-  const { signPinsFile, pinsSigPath } = await import('./receipts.js');
-  const signedNow = signPinsFile();
-  // S-3/F-6: warn only when this scan ACTUALLY rewrote the store bytes - a
-  // byte-identical re-scan hits the savePins skip-branch, the file on disk
-  // is untouched and the committed pins.sig still covers it
-  if (storeRewritten && !signedNow && fs.existsSync(pinsSigPath())) {
-    console.error('  [WARN] pins.sig will go stale: no local signing key, but this scan rewrote the pin store - re-sign on the key machine (`rugsnare scan` there) before the next diff');
+  const committed = failed === 0 && chameleonCount === 0;
+  let backup;
+  if (!committed) {
+    console.error('Scan incomplete or conflicting. No definitions or signatures were saved. Resolve the findings and run the complete scan again.');
+  } else {
+    pins.policyVersion = policyVersionFor();
+    if (upgrading) {
+      if (!original.equals(fs.readFileSync(pinsPath()))) {
+        throw new Error('The baseline changed during discovery. Stop other writers and review again before migrating.');
+      }
+      const { commitMigration } = await import('./migration.js');
+      const migrated = commitMigration(process.cwd(), pins);
+      backup = migrated.backup;
+      if (!migrated.signed) console.error('This baseline has no signing key. The migrated definitions remain unsigned. Verify their origin independently.');
+      console.error(`Saved the prior baseline. Keep this rollback digest separately: ${backup}`);
+    } else {
+      const storeRewritten = savePins(pins);
+      const { signPinsFile, pinsSigPath } = await import('./receipts.js');
+      const signedNow = signPinsFile();
+      if (storeRewritten && !signedNow && fs.existsSync(pinsSigPath())) {
+        console.error('  [WARN] pins.sig will go stale. Review and sign the baseline on the signing machine before the next diff.');
+      }
+    }
+    for (const row of report) {
+      if (!flags.json) console.log(`  pinned ${safeLabel(row.server)}: ${row.tools.length} tool(s) -> ${row.tools.map(safeLabel).join(', ')}`);
+      logEvent({ kind: 'scan', server: row.server, tools: row.tools.length });
+    }
   }
   const shadows = detectShadows(pins);
   for (const s of shadows) {
@@ -615,7 +694,7 @@ async function cmdScan(flags) {
   if (flags.json) {
     // machine-readable baseline inventory; exit semantics identical to human mode
     console.log(JSON.stringify({
-      scanned: names.length,
+      scanned: names.length, committed, ...(backup ? { backup } : {}),
       failed,
       chameleonCount,
       servers: report,
@@ -634,7 +713,7 @@ async function cmdScan(flags) {
   if (failed === names.length) {
     console.log('  ❌ All servers failed - no pins created. Check your config paths and server commands.');
   } else if (failed > 0) {
-    console.log(`  ⚠️ Partially pinned: ${names.length - failed}/${names.length} succeeded, ${failed} failed.`);
+    console.log(`  Checked ${names.length - failed}/${names.length} servers. ${failed} failed. No changes were saved.`);
   } else {
     console.log('  ✅ Pinned. Next steps:');
     console.log('     1. Commit .rugsnare/pins.json to your repo (this is your baseline)');
@@ -661,7 +740,7 @@ async function cmdDiff(flags) {
     process.exit(2);
   }
   if (pinsVerdict.status === 'ok' && !flags.json && !flags.sarif) {
-    console.error(`pins: signature ok (${(pinsVerdict.signedAt ?? '').slice(0, 10) || '?'})`);
+    console.error(`pins: signature ok (${signedDate(pinsVerdict.signedAt)})`);
   }
   // With --config, check what the client would run RIGHT NOW (path/version
   // swaps included). Without it, check the pinned command itself (the
@@ -676,7 +755,9 @@ async function cmdDiff(flags) {
 
   let driftCount = 0;
   let infraErrorCount = 0; // exit 3: server unreachable/timeout (not drift)
-  const shadows = detectShadows(pins).filter((s) => !flags.server || s.servers.includes(flags.server));
+  const currentPolicy = policyVersionFor();
+  const policyMismatch = (pins.policyVersion ?? null) !== currentPolicy;
+  const shadows = policyMismatch ? [] : detectShadows(pins).filter((s) => !flags.server || s.servers.includes(flags.server));
   driftCount += shadows.length;
   for (const s of shadows) {
     logEvent({ kind: 'shadow', tool: s.tool, servers: s.servers });
@@ -688,9 +769,6 @@ async function cmdDiff(flags) {
   // because each would look like ordinary drift to anyone who scrolled past
   // the POLICY line. Exit 1 with exactly one finding; re-pin to grade under
   // the current policy.
-  const { policyVersionFor } = await import('./pins.js');
-  const currentPolicy = policyVersionFor();
-  const policyMismatch = (pins.policyVersion ?? null) !== currentPolicy;
   if (policyMismatch) {
     driftCount++;
     logEvent({ kind: 'policy', pinnedUnder: pins.policyVersion ?? null, currentPolicy });
@@ -701,7 +779,9 @@ async function cmdDiff(flags) {
     if (!flags.json && !flags.sarif) {
       console.log(`(policy)`);
       printVerdict('(policy)', [{ tool: '(policy)', status: 'DRIFT', driftType: 'POLICY', pinnedUnder: pins.policyVersion ?? null, currentPolicy }], false);
-      console.log(`  re-run after \`rugsnare scan\` to grade under the current policy`);
+      console.log('  Run rugsnare migrate check. Review the servers with the previous version before scanning the trusted configuration.');
+    } else {
+      console.log(JSON.stringify(flags.sarif ? buildSarif(report) : report, null, 2));
     }
     // §3.1: POLICY STOPS here - exit 1, no tool classes follow
     console.error(`rugsnare diff: DRIFT DETECTED (${driftCount} finding(s))`);
@@ -713,6 +793,7 @@ async function cmdDiff(flags) {
   for (const name of names) {
     const sp = pins.servers[name];
     const configEntry = configServers?.[name];
+    requireOriginalServer(configEntry);
     const isHttp = Boolean(configEntry?.url || sp.cmd?.url);
     const httpUrl = configEntry?.url ?? sp.cmd?.url;
     const stdioCmd = !isHttp ? (configEntry ? serverCommand(configEntry) : { command: sp.cmd.command, args: sp.cmd.args, env: {} }) : null;
@@ -863,6 +944,10 @@ async function cmdApprove(flags, serverName) {
   const configServers = flags.config ? readServersFromConfigFile(flags.config) : null;
   let configEntry = configServers?.[serverName] ?? null;
   if (adhoc && flags.server === serverName) configEntry = adhoc;
+  requireOriginalServer(configEntry);
+  if (Object.keys(pins.servers).length && pins.policyVersion !== policyVersionFor()) {
+    throw new Error('Verifier policy changed. Run rugsnare migrate check and review the full baseline before approving one server.');
+  }
   if (!sp?.cmd && !configEntry) { console.error(`No pinned server named "${serverName}". Run \`rugsnare scan\` first.`); process.exit(2); }
 
   const isHttp = Boolean(configEntry?.url || sp.cmd?.url);
@@ -1028,6 +1113,7 @@ function parseRuntimeArgs(argv) {
     '--fail-closed': 'failClosed', '--allow-unsigned-pins': 'allowUnsignedPins',
     '--access-profile': 'accessProfile', '--approval-max-age': 'approvalMaxAge',
     '--access-token-env': 'accessTokenEnv', '--target-mode': 'targetMode', '--cosmetic-mode': 'cosmeticMode',
+    '--pass-server-options': 'passServerOptions',
   };
   const flags = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -1047,15 +1133,46 @@ function parseRuntimeArgs(argv) {
     }
     const key = options[option];
     if (Object.hasOwn(flags, key)) throw new Error(`Duplicate option ${option}`);
-    if (key === 'failClosed' || key === 'allowUnsignedPins') flags[key] = true;
+    if (key === 'failClosed' || key === 'allowUnsignedPins' || key === 'passServerOptions') flags[key] = true;
     else {
       const value = argv[++i];
       if (!value || value.startsWith('--')) throw new Error(`${option} requires a value`);
+      if (key === 'port' && (!/^\d+$/.test(value) || Number(value) > 65535)) {
+        throw new Error('--port requires an integer from 0 to 65535. Use 0 to choose a free port.');
+      }
       flags[key] = key === 'port' || key === 'approvalMaxAge' ? Number(value) : value;
     }
   }
   if (!flags.name || (!flags.url && !flags._[0]) || (flags.url && flags._.length)) {
     throw new Error('Specify --name SERVER and either -- COMMAND or --url URL. See rugsnare run --help.');
+  }
+  if (flags.port !== undefined && !flags.url) throw new Error('--port requires --url. Put server arguments after -- COMMAND.');
+  if (flags.passServerOptions && (flags.url || !argv.includes('--'))) {
+    throw new Error('--pass-server-options requires a stdio command after --. See rugsnare run --help.');
+  }
+  if (flags.url) {
+    let url;
+    try { url = new URL(flags.url); } catch { /* Do not echo credentials from a malformed URL. */ }
+    if (!url?.hostname || !/^https?:\/\/[^/\\\s]/i.test(flags.url) || /[\\\s]/.test(flags.url)) {
+      throw new Error('--url requires an absolute http:// or https:// server URL. Check the host and port.');
+    }
+  }
+  // 1.7.3 consumed proxy flags even after "--". Refuse a silent downgrade
+  // while keeping the server argv intact, including its own --mode values.
+  if (!flags.passServerOptions) {
+    const protections = new Set(['--mode', '--fail-closed', '--target-mode', '--cosmetic-mode',
+      '--access-profile', '--access-token-env', '--approval-max-age', '--allow-unsigned-pins']);
+    for (let i = 1; i < flags._.length; i++) {
+      const [option, inline] = flags._[i].split('=', 2);
+      if (!protections.has(option)) continue;
+      const value = inline ?? flags._[i + 1];
+      if (option === '--mode') {
+        if (value !== 'enforce' || flags.mode === 'enforce') continue;
+      } else if (option === '--target-mode') {
+        if (value === 'off' || flags.targetMode === 'enforce' || (value && value === flags.targetMode)) continue;
+      } else if (Object.hasOwn(flags, options[option])) continue;
+      throw new Error(`Move ${option} before -- to apply it to RugSnare. If it belongs to the server, add --pass-server-options before --. See rugsnare run --help.`);
+    }
   }
   return flags;
 }
@@ -1063,7 +1180,10 @@ function parseRuntimeArgs(argv) {
 // Validate the full launch policy before starting a child or opening a local
 // listener. Constructors repeat these checks for callers outside the CLI.
 async function runtimeOptions(flags, { canaryRecord = false } = {}) {
-  const config = loadConfig();
+  const config = loadConfig(process.cwd(), { strict: true });
+  if (!['open', 'closed'].includes(config.failMode)) {
+    throw new Error('Invalid failMode in .rugsnare/config.json. Choose open or closed.');
+  }
   const mode = flags.mode !== undefined ? flags.mode : config.mode;
   if (!['observe', 'enforce'].includes(mode)) {
     throw new Error('Invalid runtime mode: expected observe or enforce');
@@ -1698,15 +1818,21 @@ async function cmdDoctor(flags) {
   if (configs.length === 0) warn('no MCP configs discovered - pass --config explicitly');
 
   let pins = null;
-  try { pins = loadPins(); } catch (e) { problems.push(`pins.json unreadable: ${e.message}`); }
+  try {
+    pins = loadPins();
+    if (!pins?.servers || typeof pins.servers !== 'object' || Array.isArray(pins.servers)) throw new Error();
+  } catch {
+    pins = null;
+    problems.push('pins.json unreadable or malformed. Restore a verified baseline and check file permissions.');
+  }
   if (pins) {
     const servers = Object.keys(pins.servers ?? {});
     let toolCount = 0;
     const unapproved = [];
     for (const [name, sp] of Object.entries(pins.servers ?? {})) {
-      for (const [tool, pin] of Object.entries(sp.tools ?? {})) {
+      for (const [tool, pin] of Object.entries(sp?.tools ?? {})) {
         toolCount += 1;
-        if (!pin.approved) unapproved.push(`${name}/${tool}`);
+        if (!pin?.approved) unapproved.push(`${safeLabel(name)}/${safeLabel(tool)}`);
       }
     }
     console.log(`\npins: ${servers.length} server(s), ${toolCount} tool(s)`);
@@ -1720,16 +1846,24 @@ async function cmdDoctor(flags) {
   }
 
   const config = loadConfig();
-  console.log(`\nmode: ${config.mode}, failMode: ${config.failMode}, webhook: ${config.alertWebhook ? 'configured' : 'none'}`);
+  console.log(`\nconfig defaults | mode: ${['enforce','observe'].includes(config.mode) ? config.mode : 'invalid'}, failMode: ${['closed','open'].includes(config.failMode) ? config.failMode : 'invalid'}, webhook: ${config.alertWebhook ? 'configured' : 'none'}`);
+  if (flags.runtime?.url) {
+    try { flags.runtimeAuth = await httpAuthConfig(flags.runtime.name, flags.runtime); }
+    catch { problems.push('Cannot read the HTTP server configuration. Check --config and the working directory.'); }
+  }
+  const { runtimeDoctor } = await import('./runtime-doctor.js');
+  await runtimeDoctor({ config, pins, configs, flags, warn, problems, parseRuntimeArgs });
 
   const policyFile = path.join(process.cwd(), '.rugsnare', 'policies.json');
   if (fs.existsSync(policyFile)) {
     try {
       const { validate: validatePolicies } = await import('./policies.js');
-      validatePolicies(readJsonFile(policyFile));
+      const doc = readJsonFile(policyFile);
+      if (!Array.isArray(doc?.rules)) throw new Error('Missing rules');
+      validatePolicies(doc);
       console.log('policies: valid');
     } catch (e) {
-      warn(`policies.json invalid (${e.message}) - the live proxy falls back to built-in defaults`);
+      warn('policies.json invalid. Check the rules array and file syntax. The live proxy falls back to built-in defaults.');
     }
   } else {
     console.log('policies: built-in defaults (no policies.json)');
@@ -1737,12 +1871,14 @@ async function cmdDoctor(flags) {
 
   const { loadPublicKey, readReceipts, verifyReceipts, verifyPinsFile } = await import('./receipts.js');
   const pinsSig = verifyPinsFile();
-  if (pinsSig.status === 'ok') console.log(`pins signature: ok (${(pinsSig.signedAt ?? '').slice(0, 10) || '?'}, key: ${pinsSig.keySource ?? 'local'})`);
+  if (pinsSig.status === 'ok') console.log(`pins signature: ok (${signedDate(pinsSig.signedAt)}, key: ${pinsSig.keySource ?? 'local'})`);
   else if (pinsSig.status === 'tampered') problems.push(`pins.sig TAMPERED: ${pinsSig.reason} - \`rugsnare diff\` will refuse these pins`);
   else if (pinsSig.status === 'unsigned') warn('pins.json unsigned while a verification key exists - run `rugsnare scan` to re-pin and sign');
   else if (pinsSig.status === 'nokey' && pinsSig.note) warn(pinsSig.note);
   // nokey without note: normal pre-signature state, silent
-  const pub = loadPublicKey();
+  let pub;
+  try { pub = loadPublicKey(); }
+  catch { problems.push('Local public key is unreadable. Restore the trusted verification key.'); }
   if (!pub) {
     console.log('receipts: no signing key (`rugsnare receipts sign` creates one)');
   } else {
@@ -2074,6 +2210,30 @@ async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   if (cmd === 'explain') return (await import('./explain.js')).cmdExplain(rest);
   if (cmd === 'target') return cmdTarget(rest);
+  if (cmd === 'migrate') return (await import('./migration.js')).cmdMigrate(rest);
+  if (cmd === 'doctor') {
+    if (rest[0] === '--runtime') return cmdDoctor({ runtime: parseRuntimeArgs(rest.slice(1)) });
+    if (rest.length === 1 && ['--help', '-h'].includes(rest[0])) {
+      console.log(`rugsnare doctor [--check-update]
+  Inspect local defaults, pins, policies and receipts. Only --check-update contacts npm.
+rugsnare doctor --runtime --name SERVER [options] -- COMMAND [args...]
+rugsnare doctor --runtime --name SERVER [options] --url URL
+  Use the same options as rugsnare run. This checks a proposed configuration
+  without launching the server, reserving a use or inspecting a running proxy.
+  Run rugsnare run --help for the available settings.`);
+      return;
+    }
+    if (rest.length && (rest.length !== 1 || rest[0] !== '--check-update')) {
+      throw new Error('Use rugsnare doctor --runtime followed by the run options. See rugsnare doctor --help.');
+    }
+  }
+  if (cmd === 'wrap' || cmd === 'unwrap') {
+    if (rest.length === 1 && ['--help', '-h'].includes(rest[0])) return console.log(WRAP_HELP);
+    // Validate the original argv before the generic parser consumes options.
+    if (rest.length !== 1 || !rest[0] || rest[0].startsWith('-')) {
+      throw new Error(`${cmd} accepts only a server name. For custom checks use rugsnare run --help. No configuration was changed.`);
+    }
+  }
   if (cmd === 'run' || (cmd === 'canary' && rest[0] === 'record')) {
     const argv = cmd === 'run' ? rest : rest.slice(1);
     if (argv.length === 1 && ['--help', '-h'].includes(argv[0])) {
@@ -2124,13 +2284,12 @@ async function main() {
     }
     case 'mcp': return cmdMcp();
     case 'wrap': {
-      const name = flags._[0];
-      if (!name) { console.error('Usage: rugsnare wrap <server-name>'); process.exit(2); }
       const { wrapServer } = await import('./wrap.js');
-      const r = await wrapServer(name);
+      const r = await wrapServer(rest[0], { validateRunArgs: parseRuntimeArgs });
       if (r.error) { console.error(r.error); process.exit(2); }
       console.log(`wrapped "${r.server}" in ${r.file}`);
       console.log(`backup: ${r.backup}`);
+      console.log('Wrapping uses the saved proxy mode or defaults to observe. For target checks see rugsnare run --help.');
       if (r.runCommand) {
         console.log(`HTTP mode: start the proxy and keep it running:`);
         console.log(`  ${r.runCommand}`);
@@ -2140,10 +2299,8 @@ async function main() {
       return;
     }
     case 'unwrap': {
-      const name = flags._[0];
-      if (!name) { console.error('Usage: rugsnare unwrap <server-name>'); process.exit(2); }
       const { unwrapServer } = await import('./wrap.js');
-      const r = unwrapServer(name);
+      const r = unwrapServer(rest[0]);
       if (r.error) { console.error(r.error); process.exit(2); }
       console.log(`unwrapped "${r.server}" in ${r.file} - restored original command`);
       console.log(`restart your MCP client to apply.`);

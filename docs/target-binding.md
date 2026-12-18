@@ -1,6 +1,6 @@
 # Check where a tool call goes and troubleshoot blocked requests
 
-**Development branch only.** This feature is unreleased and absent from RugSnare 1.7.3. Use the CLI in this checkout for the example.
+**1.8.0 release candidate.** This feature is absent from RugSnare 1.7.3. Use the CLI in this checkout for the example. Read the [upgrade and rollback guide](../product/MIGRATION.md) before changing an existing baseline.
 
 A tool description and schema can stay the same while a client switches workspaces. If the tool takes an explicit destination such as `workspaceId`, an operator can restrict calls to one verified ID. RugSnare checks the argument before dispatch and can also check the active workspace in a trusted local file. It never supplies or corrects the ID.
 
@@ -103,7 +103,7 @@ Both active target modes require a verified signed baseline and signed target ap
 
 ### Use an existing server
 
-First review the server configuration and run `rugsnare diff` against the baseline. A scan saves the current definitions. Avoid using it as a shortcut to clear a block. Use the same operator directory for approval and for the proxy.
+Run `rugsnare doctor` to check local settings. Replace `run` with `doctor --runtime` in a proposed launch command to inspect its options without starting a proxy. First review the server configuration and run `rugsnare diff` against the baseline. A scan saves the current definitions. Avoid using it as a shortcut to clear a block. Use the same operator directory for approval and for the proxy.
 
 For a server named `catalog` with a tool named `fetch`, the example below restricts the top-level field `workspaceId` to `blue`. A change to a display label leaves that ID intact. A change to the ID itself matters. This approval is reusable. Append `--once` to limit it to a single submission.
 

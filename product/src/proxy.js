@@ -45,7 +45,13 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   const checkRevocation = createRevocationGuard(cwd, name);
   const approvedPinHash = tool => typeof tool === 'string' && Object.hasOwn(serverPin.tools, tool)
     && serverPin.tools[tool].approved === true ? serverPin.tools[tool].hash : null;
-  const evidence = createCallEvidence({ cwd, server: name, transport: 'stdio', mode, proxySessionId, accessProfile: access.profile, approvedPinHash });
+  const evidence = createCallEvidence({ cwd, server: name, transport: 'stdio', mode, proxySessionId,
+    accessProfile: access.profile, approvedPinHash,
+    onCorrelationLost() {
+      writeErr('[rugsnare] A request ID was reused or the session exceeded 4096 IDs. ' +
+        'RugSnare can no longer match calls to replies reliably. Reconnect with unique IDs. Verify outstanding operations before retrying.');
+    },
+  });
 
   // Canary capture (opt-in, see src/canary.js): id-correlated request/response
   // pairs + serverInfo sniffed from the initialize handshake.
@@ -108,13 +114,15 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   // the PLACEHOLDER form - only the bytes on the wire to the server change.
   const vault = loadVault(cwd);
 
+  function writeClientError(id, error) {
+    try { writeOut(JSON.stringify({ jsonrpc: '2.0', id, error })); }
+    catch { logEvent({ kind: 'diagnostic-write-failed', server: name, reason: error.data.reason }, cwd); }
+  }
   function reject(msg, error) {
     // Diagnostic output failures must never send a denied request upstream.
     const tool = label(msg?.params?.name);
     try { writeErr(`[rugsnare] ${label(name)}/${tool} ${error.message}`); } catch {}
-    try {
-      writeOut(JSON.stringify({ jsonrpc: '2.0', id: requestId(msg), error }));
-    } catch { logEvent({ kind: 'diagnostic-write-failed', server: name, reason: error.data.reason }, cwd); }
+    writeClientError(requestId(msg), error);
   }
 
   const alert = async (status, tool, extra = {}) => {
@@ -128,9 +136,10 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
 
   // ---- client -> server: log tool calls + evaluate policies + fail-open ----
   const clientIn = readline.createInterface({ input: streams.clientIn });
+  let finished = false;
   // A stdio client that disconnects has no more requests. Propagate EOF so a
   // child waiting on its input can finish and flush its last response.
-  clientIn.once('close', () => streams.server.stdin.end?.());
+  clientIn.once('close', () => { if (!finished) streams.server.stdin.end?.(); });
   streams.server.stdin.on?.('error', () => {
     writeErr(rpcError('upstream-unknown').message);
   });
@@ -523,8 +532,21 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   });
 
   streams.server.stderr?.on('data', (chunk) => process.stderr.write(`[server] ${chunk}`));
-  const onExit = (code) => {
-    evidence.close();
+  const onExit = (code, cause, reason = 'upstream-unknown') => {
+    if (finished) return;
+    finished = true;
+    clientIn.close();
+    if (refresh) clearTimeout(refresh.timer);
+    // The child's close event follows its final stdout bytes. Even a clean
+    // exit can leave a submitted write without a response. Tell the client
+    // about each such call once, without replaying it or releasing its grant.
+    const unanswered = evidence.close().filter(id => !privateId(id));
+    if (cause || unanswered.length) {
+      const error = rpcError(reason);
+      const detail = cause ?? 'closed before replying to a tool call';
+      try { writeErr(`[rugsnare] ${label(name)} ${detail}. ${error.message}`); } catch {}
+      for (const id of unanswered) writeClientError(id, error);
+    }
     if (pinsDirty) savePins(pins, cwd);
     if (canary) {
       // Calls that never got a response before the server died - record as
@@ -534,22 +556,22 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       }
       pendingCalls.clear();
     }
-    logEvent({ kind: 'server-exit', server: name, code }, cwd);
-    process.exit(code ?? 0);
+    const exitCode = code || (unanswered.length ? 1 : 0);
+    logEvent({ kind: 'server-exit', server: name, code, unanswered: unanswered.length }, cwd);
+    // A forced exit can truncate the last reply or a burst of errors.
+    if (streams.clientIn === process.stdin) process.exitCode = exitCode;
+    return exitCode;
   };
   // A spawn error carries command arguments. Report only a bounded system
   // code. An exit after launch cannot establish the outcome of a pending call.
   streams.server.on?.('error', err => {
     const reason = streams.server.pid ? 'upstream-unknown' : 'upstream-start';
     const code = ['ENOENT', 'EACCES', 'EPERM', 'EAGAIN', 'ENOEXEC'].includes(err?.code) ? err.code : 'OS error';
-    writeErr(`[rugsnare] ${label(name)} (${code}) ${rpcError(reason).message}`);
-    onExit(2);
+    onExit(2, `(${code})`, reason);
   });
   streams.server.on?.('close', (code, signal) => {
-    if (signal || code) {
-      writeErr(`[rugsnare] ${label(name)} exited (${label(signal ?? String(code))}). ${rpcError('upstream-unknown').message}`);
-    }
-    onExit(code ?? (signal ? 1 : 0));
+    const cause = signal || code ? `exited (${label(signal ?? String(code))})` : null;
+    onExit(code ?? (signal ? 1 : 0), cause);
   });
   return { onExit };
 }

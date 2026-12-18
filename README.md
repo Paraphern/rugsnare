@@ -10,7 +10,7 @@ Chrome DevTools MCP 1.13.0 and 1.14.0 both listed 33 tools. Three input schemas 
 
 [Browse public scan reports](https://rugsnare.com/scans) or [run the two-server demo](repro/1mcp/README.md). If a report helped you review an upgrade, star RugSnare on GitHub to find it again.
 
-**In development for 1.8.0** · Restrict a tool to a verified workspace ID, see why a call stopped and decide when it is safe to retry. Target checks are off by default. A separate opt-in mode keeps approved wording for narrow spacing or final period edits. [Setup and troubleshooting](docs/target-binding.md) · [Three-client results](repro/target-clients/README.md)
+**1.8.0 release candidate** · [Upgrade and rollback guide](product/MIGRATION.md) · Restrict a tool to a verified workspace ID, see why a call stopped and decide when it is safe to retry. Target checks are off by default. A separate opt-in mode keeps approved wording for narrow spacing or final period edits. [Setup and troubleshooting](docs/target-binding.md) · [Upgrade checks and test results](repro/upgrade-180/README.md)
 
 **Version 1.7.3** · In stdio enforce mode, RugSnare now refreshes the tool catalog after a list change notification even if the client does not. Calls stay blocked until validation succeeds. [Release notes](https://github.com/Paraphern/rugsnare/releases/tag/v1.7.3)
 
@@ -114,6 +114,6 @@ sha256sum rugsnare-1.7.3.tgz
 
 The published SHA-256 is `45cb45e3b44f34e1899573871479fa2756b96c6538a8ebeb5009ebbaa033bcba`. The [build attestation](https://search.sigstore.dev/?logIndex=4451289707) identifies source commit `1c398a4cff59eec01e5280af65f14d938934c43c`.
 
-RugSnare has zero npm runtime dependencies. The 1.7.3 test suite contains 550 tests. To run it from a checkout, use `cd product && npm test`.
+RugSnare has zero npm runtime dependencies. The 1.8.0 candidate contains 656 package tests. To run it from a checkout, use `cd product && npm test`.
 
 [Security policy](SECURITY.md) · [Release procedure](DEPLOY.md) · [Installation in Chinese](llms-install.zh.md) · [Installation in Japanese](llms-install.ja.md) · [Apache 2.0 license](LICENSE)
