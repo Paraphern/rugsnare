@@ -82,6 +82,7 @@ Usage:
   rugsnare mcp                        run rugsnare itself as a read-only MCP server (drift_feed_status, pins_report)
   rugsnare hook install               git pre-commit hook: block commits when contracts have drifted
   rugsnare run --name <server> [--mode observe|enforce] [--fail-closed] -- <command> [args...]
+  Runtime options: --approval-max-age <seconds> --access-profile <name> [--access-token-env <var> (HTTP)]
                                                          live stdio proxy (defaults: observe, fail-open)
   rugsnare run --name <server> --url <https://remote/mcp> [--mode observe|enforce] [--port <n>]
                                                          live HTTP reverse proxy on localhost (Streamable HTTP);
@@ -113,6 +114,7 @@ function parseArgs(argv) {
   const flags = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    if (a === '--') { flags._.push(...argv.slice(i)); break; }
     if (a === '--config') flags.config = argv[++i];
     else if (a === '--server') flags.server = argv[++i];
     else if (a === '--json') flags.json = true;
@@ -131,6 +133,13 @@ function parseArgs(argv) {
     else if (a === '--input') flags.input = argv[++i];
     else if (a === '--airgap') flags.airgap = true;
     else if (a === '--check-update') flags.checkUpdate = true;
+    else if (a === '--access-profile' || a === '--approval-max-age' || a === '--access-token-env') {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) throw new Error(a + ' requires a value');
+      if (a === '--access-profile') flags.accessProfile = value;
+      else if (a === '--approval-max-age') flags.approvalMaxAge = Number(value);
+      else flags.accessTokenEnv = value;
+    }
     else if (a === '--allow-unsigned-pins') flags.allowUnsignedPins = true;
     else if (a === '--timeout') flags.timeout = parseInt(argv[++i], 10) || 15000;
     else if (a === '--last') flags.last = argv[++i];
@@ -913,15 +922,19 @@ function runtimeOptions(flags, { canaryRecord = false } = {}) {
   }
   if (flags.failClosed) config.failMode = 'closed';
   if (canaryRecord) config.canaryRecord = true;
-  return { config, mode };
+  const accessToken = flags.accessTokenEnv === undefined ? undefined : process.env[flags.accessTokenEnv];
+  if (flags.accessTokenEnv !== undefined && accessToken === undefined) throw new Error('Local access token environment variable is missing');
+  const access = { accessProfile: flags.accessProfile, approvalMaxAge: flags.approvalMaxAge, accessToken };
+  return { config, mode, access };
 }
 
 async function cmdRun(flags) {
   const name = flags.name;
-  const { config, mode } = runtimeOptions(flags);
+  const { config, mode, access } = runtimeOptions(flags);
   // Reject untrusted pins before starting a child or opening a local listener.
   // Constructors also check, so callers outside this CLI get the same gate.
-  assertPinsIntegrity(process.cwd(), { allowUnsignedPins: Boolean(flags.allowUnsignedPins) });
+  const { prepareAccess } = await import('./access.js');
+  prepareAccess({ cwd: process.cwd(), server: name, mode, transport: flags.url ? 'http' : 'stdio', ...access, allowUnsignedPins: Boolean(flags.allowUnsignedPins) });
 
   // HTTP proxy mode: rugsnare run --name X --url https://remote/mcp
   if (flags.url) {
@@ -935,7 +948,7 @@ async function cmdRun(flags) {
     try {
       started = await startHttpProxy({
         name, targetUrl: flags.url, mode, config, cwd: process.cwd(), authConfig, port: flags.port,
-        allowUnsignedPins: Boolean(flags.allowUnsignedPins),
+        allowUnsignedPins: Boolean(flags.allowUnsignedPins), ...access,
       });
     } catch (startErr) {
       console.error(`[rugsnare] ${startErr.message}`);
@@ -973,7 +986,7 @@ async function cmdRun(flags) {
   // and exit/error handlers - the proxy consumes exactly that shape
   const streams = { clientIn: process.stdin, server: child };
   console.error(`[rugsnare] proxying "${name}" in ${mode} mode${config.failMode === 'closed' ? ' (fail-closed)' : ''} (Ctrl+C to stop)`);
-  createProxy({ name, streams, mode, config, cwd: process.cwd(), allowUnsignedPins: Boolean(flags.allowUnsignedPins) });
+  createProxy({ name, streams, mode, config, cwd: process.cwd(), allowUnsignedPins: Boolean(flags.allowUnsignedPins), ...access });
 }
 
 /**
@@ -986,8 +999,9 @@ async function cmdRun(flags) {
  */
 async function cmdCanaryRecord(flags) {
   const name = flags.name;
-  const { config, mode } = runtimeOptions(flags, { canaryRecord: true });
-  assertPinsIntegrity(process.cwd(), { allowUnsignedPins: Boolean(flags.allowUnsignedPins) });
+  const { config, mode, access } = runtimeOptions(flags, { canaryRecord: true });
+  const { prepareAccess } = await import('./access.js');
+  prepareAccess({ cwd: process.cwd(), server: name, mode, transport: flags.url ? 'http' : 'stdio', ...access, allowUnsignedPins: Boolean(flags.allowUnsignedPins) });
   const rest = flags._.slice(1); // drop the 'record' positional
   const dashdash = rest.indexOf('--');
   const argv = dashdash >= 0 ? rest.slice(dashdash + 1) : rest;
@@ -1003,7 +1017,7 @@ async function cmdCanaryRecord(flags) {
     let started;
     try {
       started = await startHttpProxy({ name, targetUrl: flags.url, mode, config, cwd: process.cwd(), authConfig, port: flags.port,
-        allowUnsignedPins: Boolean(flags.allowUnsignedPins) });
+        allowUnsignedPins: Boolean(flags.allowUnsignedPins), ...access });
     } catch (startErr) {
       console.error(`[rugsnare] ${startErr.message}`);
       process.exit(2);
@@ -1033,7 +1047,7 @@ async function cmdCanaryRecord(flags) {
   const streams = { clientIn: process.stdin, server: child };
   console.error(`[rugsnare] recording "${name}" to .rugsnare/canary/calls.jsonl (${mode} mode, Ctrl+C to stop)`);
   console.error('[rugsnare] the corpus stays on this machine - delete the file any time');
-  createProxy({ name, streams, mode, config, cwd: process.cwd(), allowUnsignedPins: Boolean(flags.allowUnsignedPins) });
+  createProxy({ name, streams, mode, config, cwd: process.cwd(), allowUnsignedPins: Boolean(flags.allowUnsignedPins), ...access });
 }
 
 /**
