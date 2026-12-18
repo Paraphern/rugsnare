@@ -3,12 +3,12 @@ on:
   push:
     tags: ['v*']
     branches: [main]
-    paths: ['.github/release-requests/docker-1.7.3']
+    paths: ['.github/release-requests/docker-1.8.0']
   pull_request:
     paths:
       - 'docker/**'
       - '.github/workflows/docker.yml'
-      - '.github/release-requests/docker-1.7.3'
+      - '.github/release-requests/docker-1.8.0'
       - 'product/src/**'
       - 'product/package.json'
   workflow_dispatch:
@@ -45,9 +45,9 @@ jobs:
               test "$REF_NAME" = "v$VERSION"
             elif [[ "$GITHUB_REF" == refs/heads/main ]]; then
               if [[ "$EVENT_NAME" == push ]]; then
-                test "$VERSION" = 1.7.3
-                test "$(cat .github/release-requests/docker-1.7.3)" = "$VERSION"
-                git diff --exit-code 1c398a4cff59eec01e5280af65f14d938934c43c HEAD -- product/src product/package.json
+                test "$VERSION" = 1.8.0
+                test "$(cat .github/release-requests/docker-1.8.0)" = "$VERSION"
+                git diff --exit-code 1ea7e05e8c9e744f06a55f6cb599998e3ac4baf0 HEAD -- product/src product/package.json docker
               fi
             else
               echo "Publishing is restricted to main or a matching release tag" >&2

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verify v1.8.0 · RugSnare</title>
+  <meta name="description" content="RugSnare 1.8.0 archive hash and npm build provenance.">
+  <link rel="canonical" href="https://rugsnare.com/pin180">
+  <link rel="icon" type="image/png" href="/assets/favicon-32.png">
+  <link rel="stylesheet" href="/pin.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <div class="frame mast-inner">
+    <a class="brand" href="/"><img src="/assets/logo-128.png" width="36" height="36" alt="">RugSnare</a>
+    <nav aria-label="Primary">
+      <a href="/#start">Quick start</a>
+      <a href="/#history">Scan a package</a>
+      <a href="/scans">Archive</a>
+      <a href="https://github.com/Paraphern/rugsnare">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="frame content">
+  <div class="crumb"><a href="/">RugSnare</a><span>/</span>Release verification</div>
+  <div class="intro">
+    <h1>Verify <span>v1.8.0</span></h1>
+    <p>Match the digest to the file you downloaded. If it differs, stop before installing and check the <a href="https://github.com/Paraphern/rugsnare/releases/tag/v1.8.0">release artifacts</a>.</p>
+  </div>
+  <div class="pin-layout">
+    <section class="panel pin-action">
+      <h2>Check the npm archive</h2>
+      <p>In an empty folder, download the published tarball and calculate its SHA-256 digest.</p>
+      <pre><code>npm pack rugsnare@1.8.0 --ignore-scripts --registry=https://registry.npmjs.org/
+sha256sum rugsnare-1.8.0.tgz</code></pre>
+      <p>On macOS, use <code>shasum -a 256</code> in place of <code>sha256sum</code>. In PowerShell, use <code>Get-FileHash rugsnare-1.8.0.tgz -Algorithm SHA256</code>.</p>
+      <dl class="facts">
+        <div><dt>rugsnare-1.8.0.tgz · SHA-256</dt><dd><code>30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca</code></dd></div>
+        <div><dt>Desktop extension · SHA-256</dt><dd><a href="/download/rugsnare-1.8.0.mcpb">rugsnare-1.8.0.mcpb</a><br><code>6dfc6b35f8ff0442670bb81a26412c02c9816fbbe709900ccf0f69a591767851</code></dd></div>
+      </dl>
+    </section>
+    <section class="panel">
+      <h2>Inspect the build</h2>
+      <dl class="facts">
+        <div><dt>Published package</dt><dd><a href="https://www.npmjs.com/package/rugsnare/v/1.8.0">rugsnare@1.8.0</a></dd></div>
+        <div><dt>npm provenance</dt><dd><a href="https://search.sigstore.dev/?logIndex=4460510488">Sigstore entry 4460510488</a></dd></div>
+        <div><dt>Source commit</dt><dd><a href="https://github.com/Paraphern/rugsnare/commit/1ea7e05e8c9e744f06a55f6cb599998e3ac4baf0"><code>1ea7e05e8c9e744f06a55f6cb599998e3ac4baf0</code></a></dd></div>
+        <div><dt>GitHub Actions</dt><dd><a href="https://github.com/Paraphern/rugsnare/actions/runs/50248439242">Publication log</a></dd></div>
+      </dl>
+    </section>
+  </div>
+</main>
+<footer class="foot"><div class="frame"><a href="/">RugSnare</a><a href="https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md">Upgrade and rollback</a><a href="https://github.com/Paraphern/rugsnare/blob/v1.8.0/docs/target-binding.md">Proxy guide</a><a href="/pin173">Verify 1.7.3</a></div></footer>
+</body>
+</html>

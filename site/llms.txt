@@ -2,7 +2,7 @@
 
 > RugSnare is a free, open-source security tool for Model Context Protocol (MCP) tool contract integrity. It pins approved tool definitions and compares later observed listings to identify drift before an upgrade is approved.
 
-RugSnare is maintained in the public Paraphern/rugsnare repository. The CLI is distributed as the npm package `rugsnare`, licensed under Apache-2.0, requires Node.js 18 or newer and has zero runtime npm dependencies. The release currently documented on the official website is 1.7.3.
+RugSnare is maintained in the public Paraphern/rugsnare repository. The CLI is distributed as the npm package `rugsnare`, licensed under Apache-2.0, requires Node.js 18 or newer and has zero runtime npm dependencies. The release currently documented on the official website is 1.8.0.
 
 ## Start here
 
@@ -11,18 +11,29 @@ RugSnare is maintained in the public Paraphern/rugsnare repository. The CLI is d
 - [FAQ](https://rugsnare.com/#faq): purpose, cost, use in CI and limitations.
 - [Source repository](https://github.com/Paraphern/rugsnare): project README, documentation, examples and issues.
 - [npm package](https://www.npmjs.com/package/rugsnare): install the CLI and check published versions.
-- [CLI guide](https://github.com/Paraphern/rugsnare/blob/main/product/README.md): configuration, transport support, commands, runtime proxy, replay and limitations.
+- [CLI guide](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/README.md): configuration, transport support, commands, runtime proxy, replay and limitations.
 - [License](https://github.com/Paraphern/rugsnare/blob/main/LICENSE): Apache License 2.0.
 
 ## How to use
 
-Start with a trusted MCP configuration. For the documented release, use:
+For an existing baseline, follow the [upgrade and rollback guide](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md) first. Check the trusted server with the previous CLI before upgrading. A POLICY finding means the verifier changed and the server comparison has yet to run.
+
+For a new project, review the MCP configuration and the server before scanning.
+
 ```sh
-npx --yes rugsnare@1.7.3 scan --config .mcp.json
-npx --yes rugsnare@1.7.3 diff --config .mcp.json
+npx --yes rugsnare@1.8.0 scan --config .mcp.json
+npx --yes rugsnare@1.8.0 diff --config .mcp.json
 ```
 
-The first command captures the baseline. After reviewing it, keep the generated pin file, signature and public key; keep the private key local. The second command compares the current tool listing. A clean comparison exits with status 0; detected drift exits with status 1. Review changes before approving a new baseline. A stdio configuration can launch local server processes, so do not scan untrusted configurations outside an appropriate isolated environment.
+The first command captures the baseline. Review and commit the saved pins, including the signature and public key if signed. Keep the private key local. The second command compares the current tool listing. A clean comparison exits with status 0. Drift or a policy change exits with status 1. Review changes before approving a new baseline. A stdio configuration can launch local server processes, so do not scan untrusted configurations outside an appropriate isolated environment.
+
+## Runtime decisions
+
+The local proxy reports tool contract changes by default. In enforce mode, it blocks changed or unapproved tools. Optional destination checks are off by default and apply only to selected tools with signed approvals. The server must honor the checked ID. Operators can revoke a tool or server during a session. A blocked call stopped locally. If the outcome is unknown, verify the result independently before retrying.
+
+- [Operator guide](https://github.com/Paraphern/rugsnare/blob/v1.8.0/docs/target-binding.md) covers single-use approvals, trusted context, eligible formatting changes and recovery steps.
+- Run `npx --yes rugsnare@1.8.0 explain modes` for the defaults and `npx --yes rugsnare@1.8.0 explain target-changed` for an example diagnostic.
+- [Candidate checks](https://github.com/Paraphern/rugsnare/blob/v1.8.0/repro/upgrade-180/README.md) include migration, rollback, performance and 180 CLI sessions with scripted local providers and synthetic MCP servers.
 
 ## Evidence and integrations
 
@@ -40,8 +51,8 @@ RugSnare detects changes to observed tool contracts, including names, descriptio
 
 ## Release verification and contact
 
-- [Release 1.7.3](https://github.com/Paraphern/rugsnare/releases/tag/v1.7.3): GitHub release artifacts and notes.
-- [Release integrity](https://rugsnare.com/pin173): published 1.7.3 archive hash and npm provenance.
+- [Release 1.8.0](https://github.com/Paraphern/rugsnare/releases/tag/v1.8.0): GitHub release artifacts and notes.
+- [Release integrity](https://rugsnare.com/pin180): published 1.8.0 archive hash and npm provenance.
 - [Changelog](https://github.com/Paraphern/rugsnare/blob/main/product/CHANGELOG.md): changes by release.
 - [Security policy](https://github.com/Paraphern/rugsnare/blob/main/SECURITY.md): vulnerability reporting and release signing.
 - [Issue tracker](https://github.com/Paraphern/rugsnare/issues): reproducible bug reports and feature requests.

@@ -105,14 +105,14 @@ A diff identifies a change in the contract exposed to the client. For example, a
 
 ## Verify the npm archive
 
-[Verify 1.7.3](https://rugsnare.com/pin173) · [Earlier Base record for 1.7.2](docs/release-verification-1.7.2.md).
+[Verify 1.8.0](https://rugsnare.com/pin180) · [Source and checksums](docs/release-verification-1.8.0.md) · [Verify 1.7.3](https://rugsnare.com/pin173) · [Earlier Base record for 1.7.2](docs/release-verification-1.7.2.md).
 
 ```sh
 npm pack rugsnare@1.8.0
 sha256sum rugsnare-1.8.0.tgz
 ```
 
-The expected SHA-256 for 1.8.0 is `30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca`.
+The npm archive for 1.8.0 has SHA-256 `30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca`. [Build provenance](https://search.sigstore.dev/?logIndex=4460510488) · [Source commit](https://github.com/Paraphern/rugsnare/commit/1ea7e05e8c9e744f06a55f6cb599998e3ac4baf0)
 
 RugSnare has zero npm runtime dependencies. The 1.8.0 suite contains 688 package tests. To run it from a checkout, use `cd product && npm test`.
 
