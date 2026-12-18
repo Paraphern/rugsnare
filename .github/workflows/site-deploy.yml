@@ -2,7 +2,7 @@ name: Deploy RugSnare website
 on:
   push:
     branches: [main]
-    paths: ['.github/release-requests/site-1.7.3']
+    paths: ['.github/release-requests/site-1.8.0']
   workflow_dispatch:
 
 permissions:
@@ -53,8 +53,10 @@ jobs:
         if: steps.authorization.outputs.ready == 'true'
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 4 https://rugsnare.com/pin173 -o /tmp/pin173.html
-          grep -F '45cb45e3b44f34e1899573871479fa2756b96c6538a8ebeb5009ebbaa033bcba' /tmp/pin173.html
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 4 https://rugsnare.com/pin180 -o /tmp/pin180.html
+          grep -F '30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca' /tmp/pin180.html
           curl --fail --silent --show-error --retry 3 https://rugsnare.com/ -o /tmp/home.html
-          grep -F 'v1.7.3' /tmp/home.html
+          grep -Fq 'v1.8.0' /tmp/home.html
+          curl -fsSL --retry 3 https://rugsnare.com/download/rugsnare-1.8.0.mcpb -o /tmp/rugsnare.mcpb
+          echo "6dfc6b35f8ff0442670bb81a26412c02c9816fbbe709900ccf0f69a591767851  /tmp/rugsnare.mcpb" | sha256sum -c -
           echo "PRODUCTION SITE VERIFIED"

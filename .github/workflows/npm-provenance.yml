@@ -1,8 +1,5 @@
 name: Publish npm with provenance
 on:
-  push:
-    branches: [main]
-    paths: [".github/release-requests/npm-1.8.0"]
   workflow_dispatch:
     inputs:
       version:
@@ -37,7 +34,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Check release version
         env:
-          EXPECTED_VERSION: ${{ github.event_name == 'push' && '1.8.0' || inputs.version }}
+          EXPECTED_VERSION: ${{ inputs.version }}
         run: |
           node --input-type=module -e '
             import fs from "node:fs";
@@ -62,45 +59,7 @@ jobs:
             const digest = crypto.createHash("sha256").update(fs.readFileSync(filename)).digest("hex");
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "Release tarball: " + filename + "\n\nSHA-256: " + digest + "\n");
           '
-      - name: Check registry before one-time publish
-        id: registry
-        if: github.event_name == 'push'
-        run: |
-          test "$(cat ../.github/release-requests/npm-1.8.0)" = 1.8.0
-          set -euo pipefail
-          echo "30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca  rugsnare-1.8.0.tgz" | sha256sum -c -
-          cmp ../server.json server.json
-          cmp ../server.json ../registry/rugsnare.server.json
-          test "$(git rev-parse HEAD:product/src)" = "36a3bfe55e60c9ac98ba8a0afe0ffe7ac0007837"
-          test "$(git rev-parse HEAD:product/package.json)" = "ef942b1152887179c64efc33de087e22c906c549"
-          status=$(curl -sS -o /dev/null -w '%{http_code}' https://registry.npmjs.org/rugsnare/1.8.0)
-          case "$status" in
-            404) test "$(curl -fsS --retry 3 https://registry.npmjs.org/rugsnare/latest | jq -r .version)" = '1.7.3'; echo "missing=yes" >> "$GITHUB_OUTPUT" ;;
-            200) echo "Version already exists" ;;
-            *) exit 1 ;;
-          esac
       - name: Publish with OIDC and provenance
-        if: github.event_name == 'workflow_dispatch' || steps.registry.outputs.missing == 'yes'
         env:
-          EXPECTED_VERSION: ${{ github.event_name == 'push' && '1.8.0' || inputs.version }}
+          EXPECTED_VERSION: ${{ inputs.version }}
         run: npm publish "./rugsnare-${EXPECTED_VERSION}.tgz" --access public --provenance
-      - name: Confirm 1.8.0 registry release from an empty npm cache
-        if: github.event_name == 'push'
-        run: |
-          set -euo pipefail
-          work="$(mktemp -d)"
-          cd "$work"
-          export npm_config_cache="$work/cache"
-          export npm_config_registry=https://registry.npmjs.org/
-          for attempt in 1 2 3 4 5; do
-            if curl -fsS https://registry.npmjs.org/rugsnare/latest -o latest.json && jq -e '.version=="1.8.0" and .name=="rugsnare"' latest.json; then break; fi
-            sleep 5
-          done
-          jq -e '.version=="1.8.0" and .name=="rugsnare"' latest.json
-          jq '{version,gitHead,dist:{integrity:.dist.integrity,attestations:.dist.attestations}}' latest.json
-          npm pack rugsnare@1.8.0 --ignore-scripts --prefer-online --fetch-retries=2
-          echo "30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca  rugsnare-1.8.0.tgz" | sha256sum -c -
-          test "sha512-$(openssl dgst -sha512 -binary rugsnare-1.8.0.tgz | openssl base64 -A)" = "$(jq -r '.dist.integrity' latest.json)"
-          npm install --ignore-scripts --offline --no-fund --no-audit ./rugsnare-1.8.0.tgz
-          node_modules/.bin/rugsnare --version | grep -Fx 'rugsnare 1.8.0'
-          echo 'Verified registry SHA-256 30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca'
