@@ -1,14 +1,15 @@
 import readline from 'node:readline';
 import crypto from 'node:crypto';
 import {toolHash, schemaHash as computeSchemaHash, outputHash as computeOutputHash, short, canonicalJson} from './hash.js';
-import { loadPins, pinTool, savePins, ensureServer, detectShadows, annotationsEqual } from './pins.js';
+import { pinTool, savePins, ensureServer, detectShadows, annotationsEqual } from './pins.js';
 import { logEvent } from './events.js';
 import { sendAlert, queueAlert } from './alerts.js';
 import { evaluateCall, loadPolicies as loadPoliciesForProxy } from './policies.js';
 import { canaryEnabled, appendTrace, capPayload, MAX_PENDING } from './canary.js';
 import { scanResult, resultSummary } from './results.js';
 import { loadVault, substituteArgs, redactResult } from './vault.js';
-import { assertPinsIntegrity } from './receipts.js';
+import { prepareAccess } from './access.js';
+import { createCallEvidence } from './call-evidence.js';
 import { createRevocationGuard } from './revocations.js';
 
 /**
@@ -24,9 +25,9 @@ import { createRevocationGuard } from './revocations.js';
  * Every tools/call is logged (tool name + timestamp; args only if opted in).
  */
 
-export function createProxy({ name, server, streams, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, writeOut = (s) => process.stdout.write(s + '\n'), writeErr = (s) => process.stderr.write(s + '\n') }) {
-  assertPinsIntegrity(cwd, { allowUnsignedPins });
-  const pins = loadPins(cwd);
+export function createProxy({ name, server, streams, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, accessProfile, approvalMaxAge, accessToken, writeOut = (s) => process.stdout.write(s + '\n'), writeErr = (s) => process.stderr.write(s + '\n') }) {
+  const access = prepareAccess({ cwd, server: name, mode, transport: 'stdio', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins });
+  const pins = access.pins;
   const serverPin = ensureServer(pins, name, null);
   const activePolicies = loadPoliciesForProxy(cwd);
   let pinsDirty = false;
@@ -34,6 +35,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   const proxySessionId = crypto.randomUUID();
   const approvedPinHash = tool => typeof tool === 'string' && Object.hasOwn(serverPin.tools, tool)
     && serverPin.tools[tool].approved === true ? serverPin.tools[tool].hash : null;
+  const evidence = createCallEvidence({ cwd, server: name, transport: 'stdio', mode, proxySessionId, accessProfile: access.profile, approvedPinHash });
 
   // Canary capture (opt-in, see src/canary.js): id-correlated request/response
   // pairs + serverInfo sniffed from the initialize handshake.
@@ -121,6 +123,14 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       return;
     }
     const revocation = checkRevocation(msg);
+    const accessDenied = access.check(msg);
+    if (accessDenied && !revocation) {
+      logEvent({ kind: 'access-block', server: name, mode, transport: 'stdio', proxySessionId,
+        accessProfile: access.profile, status: 'blocked', ...accessDenied }, cwd);
+      writeOut(JSON.stringify({ jsonrpc: '2.0', id: Array.isArray(msg) ? null : msg?.id ?? null,
+        error: { code: -32603, message: '[RUGSNARE] Tool call blocked by access restrictions.' } }));
+      return;
+    }
     if (revocation) {
       logEvent({ kind: 'revocation-block', server: name, mode, transport: 'stdio', proxySessionId, status: 'blocked',
             approvedPinHash: approvedPinHash(revocation.tool), ...revocation }, cwd);
@@ -292,7 +302,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         }
       }
     } catch (proxyErr) {
-      if (config?.failMode === 'closed') {
+      if (access.restricted || config?.failMode === 'closed') {
         // Fail-closed: proxy internal error → BLOCK the message (integrity over availability)
         shouldForward = false;
         logEvent({ kind: 'proxy-fail-closed', server: name, reason: String(proxyErr).slice(0, 200) }, cwd);
@@ -324,10 +334,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       const out = lineToSend ?? line;
       try {
         streams.server.stdin.write(out + '\n');
-        if (msg?.method === 'tools/call' && typeof msg.params?.name === 'string') {
-          logEvent({ kind: 'call-dispatched', server: name, tool: msg.params.name, transport: 'stdio', mode,
-            status: 'submitted-to-transport', proxySessionId, approvedPinHash: approvedPinHash(msg.params.name) }, cwd);
-        }
+        evidence.dispatched(msg);
       } catch (writeErr) {
         // Server pipe broken → fail-open: log and let the client handle reconnection
         logEvent({ kind: 'proxy-write-fail', server: name, reason: String(writeErr).slice(0, 200) }, cwd);
@@ -348,6 +355,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       return;
     }
 
+    evidence.receive(msg);
     if (mode === 'enforce' && msg?.method === 'notifications/tools/list_changed') {
       invalidate();
       writeOut(line);
@@ -532,6 +540,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
 
   streams.server.stderr?.on('data', (chunk) => process.stderr.write(`[server] ${chunk}`));
   const onExit = (code) => {
+    evidence.close();
     if (pinsDirty) savePins(pins, cwd);
     if (canary) {
       // Calls that never got a response before the server died - record as
