@@ -108,13 +108,14 @@ test('stdio responds on loss even if the client keeps stdin open', async t => {
 
 test('stdio drains a burst of final errors without duplicating valid results or RPC errors', async t => {
   const { cwd, flags } = setup(t, 'mixed');
-  // Drain both pipes while feeding the full burst. On macOS spawnSync can
-  // time out with a large stdin and stdout on the same invocation.
+  // Drain both pipes while feeding the full burst.
   const child = spawn(process.execPath, flags, { cwd });
   let stdout = '', stderr = '';
   child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
   child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk; });
-  const timer = setTimeout(() => child.kill('SIGKILL'), 10000);
+  // Allow for 256 synchronous fixture writes plus proxy events while other
+  // suites share the filesystem. This watchdog only bounds the test process.
+  const timer = setTimeout(() => child.kill('SIGKILL'), 30000);
   t.after(() => clearTimeout(timer));
   const finished = new Promise((resolve, reject) => {
     child.once('close', resolve);
@@ -122,8 +123,16 @@ test('stdio drains a burst of final errors without duplicating valid results or 
     child.stdin.once('error', reject);
   });
   child.stdin.end(Array.from({ length: 256 }, (_, i) => line(call(i + 1))).join(''));
-  assert.equal(await finished, 1, stderr);
-  assert.equal(fs.readFileSync(join(cwd, 'effects'), 'utf8').length, 256);
+  const status = await finished;
+  const effects = join(cwd, 'effects');
+  const writes = fs.existsSync(effects) ? fs.statSync(effects).size : 0;
+  if (status === null) {
+    const sent = readEvents(cwd).filter(e => e.kind === 'call-dispatched').length;
+    assert.fail(`Burst interrupted by ${child.signalCode}. stdin finished=${child.stdin.writableFinished}, ` +
+      `dispatched=${sent}, fixture writes=${writes}, complete replies=${stdout.split('\n').length - 1}`);
+  }
+  assert.equal(status, 1, stderr);
+  assert.equal(writes, 256);
   const rows = stdout.trim().split('\n').map(s => JSON.parse(s));
   assert.equal(rows.length, 256);
   assert.deepEqual(rows[0], { jsonrpc: '2.0', id: 1, result: { content: [] } });

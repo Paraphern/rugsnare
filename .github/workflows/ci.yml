@@ -25,6 +25,15 @@ jobs:
       - name: Unit tests (zero deps, no install step by design)
         working-directory: product
         run: npm test
+      - name: Repeat the bulk disconnect test on macOS
+        if: matrix.os == 'macos-latest' && matrix.node == 22
+        working-directory: product
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Bulk disconnect check $attempt of 3"
+            node --test --test-name-pattern='stdio drains a burst' test/stdio-loss.test.js
+          done
 
   runtime-evidence:
     runs-on: ubuntu-latest
