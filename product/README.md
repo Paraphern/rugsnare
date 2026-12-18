@@ -199,6 +199,65 @@ dispatch records; observe-mode batches are not individually attributed.
 The existing `receipts sign` mechanism can sign these local records; it does not
 prove completeness, prevent pre-signing alteration, or attest to remote effects.
 
+### Expiring signed approvals and operator-scoped access (development branch)
+
+Opt-in restrictions require `--mode enforce` and an already verified signed
+pin store (no unsigned override). For example:
+
+```sh
+rugsnare run --name github --mode enforce --approval-max-age 3600 -- node server.js
+```
+
+The age is measured in seconds from the signed tool pin's `pinnedAt` review
+timestamp. Missing, invalid, future or expired timestamps block calls;
+a backwards clock adjustment cannot revive an expired approval in that running
+proxy. Renew with a deliberate review and `approve`, sign the pins and restart.
+This uses a trusted local clock and the signed baseline; it does not attest that
+tool behavior is unchanged behind identical metadata. As with ordinary enforce
+mode, drift detection depends on the catalogs the proxy observes.
+
+For isolated agents, prepare a trusted local `.rugsnare/access-profiles.json`:
+
+```json
+{"version":1,"profiles":{"reader":[{"server":"github","tools":["search_issues"]}],"writer":[{"server":"github","tools":["create_issue"]}]}}
+```
+
+Launch a separate proxy for each agent with `--access-profile reader` or
+`--access-profile writer`. Profiles only narrow the signed approvals; an MCP
+client's claimed identity/metadata does not select a profile. No matching
+entry means deny. Profile changes take effect on restart; use
+`revocations.json` for emergency live denial. The profile file is trusted
+operator configuration, not a separately signed delegation credential.
+For stdio the process/pipe is the trust boundary; do not share access to the
+same pipe across agents. For HTTP a profile additionally requires a distinct
+32-byte randomly generated token (64 lowercase hexadecimal characters) in a
+local environment variable:
+
+```sh
+rugsnare run --name github --url https://example.invalid/mcp --mode enforce --access-profile reader --access-token-env READER_PROXY_TOKEN
+```
+
+Configure the MCP client's local endpoint to send `Authorization: Bearer TOKEN`.
+Do not reuse the upstream credential or expose loopback listeners publicly.
+The credential is checked locally, not forwarded as an inbound header or logged.
+This authenticates possession of a profile token, not a person's or agent's
+verified real-world identity. A shared or stolen token confers that profile's
+access. OS/process and secret isolation remain the operator's responsibility.
+
+### Correlated call evidence (development branch)
+
+A `call-dispatched` event identifies a transport submission by random
+`callId` and proxy session; `call-outcome` uses that identifier for a correlated
+RPC result, RPC error, tool error, or explicitly unknown outcome. Neither
+response contents nor raw JSON-RPC IDs are included in these new events.
+For stdio, ambiguous/reused request IDs or the bounded correlation limit
+(4096 unique request IDs per session) disable further attribution until restart.
+A missing record after an abnormal process exit is unknown, not success.
+HTTP records the response to the individual submitted POST; transport
+failure gives an unknown outcome. An upstream can lie about side effects,
+so even a correlated response is **not** proof of execution. Receipts sign
+these local observations and the dossier retains correlation fields.
+
 ### 3. Evidence - `receipts`, `canary`, on-chain `verify`
 
 - `receipts sign|verify|export` - Ed25519 hash-chain over the local event log; tamper-evident audit trail, auditor dossier export.
