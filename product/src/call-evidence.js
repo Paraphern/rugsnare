@@ -1,0 +1,80 @@
+import crypto from 'node:crypto';
+import { logEvent } from './events.js';
+
+// Only valid response envelopes count as replies; a result may still be a
+// fabricated server claim. Neither transport submission nor a reply proves
+// a remote side effect occurred.
+function responseStatus(msg, id) {
+  if (!msg || msg.jsonrpc !== '2.0' || msg.id !== id || Object.hasOwn(msg, 'method')) return null;
+  const result = Object.hasOwn(msg, 'result'), error = Object.hasOwn(msg, 'error');
+  if (result === error) return null;
+  if (error && (!msg.error || typeof msg.error.code !== 'number' || typeof msg.error.message !== 'string')) return null;
+  return error ? 'rpc-error' : msg.result?.isError === true ? 'tool-error' : 'result-received';
+}
+
+const validId = id => typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
+
+export function createCallEvidence({ cwd, server, transport, mode, proxySessionId, accessProfile, approvedPinHash }) {
+  const pending = new Map();
+  let correlationDisabled = false;
+  const seenIds = new Set();
+  function log(kind, entry, status) {
+    logEvent({ kind, server, transport, mode, proxySessionId, accessProfile: accessProfile ?? null,
+      tool: entry.tool, callId: entry.callId, approvedPinHash: entry.approvedPinHash, status }, cwd);
+  }
+  function dispatched(msg) {
+    if (transport === 'stdio' && !correlationDisabled) {
+      // Include *all* forwarded request ids, not only tool calls. Reused
+      // request ids (even after completion) can admit ambiguous late replies.
+      for (const request of Array.isArray(msg) ? msg : [msg]) {
+        if (!request?.method || !validId(request.id)) continue;
+        if (seenIds.has(request.id) || seenIds.size >= 4096) {
+          correlationDisabled = true;
+          for (const p of pending.values()) log('call-outcome', p, 'unknown-correlation');
+          pending.clear();
+          seenIds.clear();
+          break;
+        }
+        seenIds.add(request.id);
+      }
+    }
+    if (msg?.method !== 'tools/call' || typeof msg.params?.name !== 'string') return null;
+    const entry = { callId: crypto.randomUUID(), tool: msg.params.name, approvedPinHash: approvedPinHash(msg.params.name) ?? null };
+    log('call-dispatched', entry, 'submitted-to-transport');
+    if (!validId(msg.id)) {
+      log('call-outcome', entry, 'unknown-no-request-id');
+      return null;
+    }
+    if (transport === 'stdio') {
+      // Reusing an outstanding id or exhausting the bounded map makes
+      // correlation unsafe. Preserve dispatch records, stop attributing
+      // replies rather than guessing, and report unknown outcomes.
+      if (correlationDisabled || pending.has(msg.id) || pending.size >= 4096) {
+        correlationDisabled = true;
+        for (const p of pending.values()) log('call-outcome', p, 'unknown-correlation');
+        pending.clear();
+        log('call-outcome', entry, 'unknown-correlation');
+        return null;
+      }
+      pending.set(msg.id, entry);
+    }
+    return { entry, id: msg.id };
+  }
+  function finish(tracker, msg) {
+    if (!tracker) return;
+    log('call-outcome', tracker.entry, responseStatus(msg, tracker.id) ?? 'unknown-no-valid-response');
+  }
+  function receive(msg) {
+    if (!msg || !pending.has(msg.id)) return;
+    const status = responseStatus(msg, msg.id);
+    if (!status) return;
+    const entry = pending.get(msg.id);
+    pending.delete(msg.id);
+    log('call-outcome', entry, status);
+  }
+  function close() {
+    for (const p of pending.values()) log('call-outcome', p, 'unknown-session-ended');
+    pending.clear();
+  }
+  return { dispatched, finish, receive, close };
+}
