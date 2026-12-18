@@ -151,13 +151,51 @@ rugsnare run --name github --mode enforce -- npx -y @modelcontextprotocol/server
 rugsnare run --name mycloud --url https://remote.example.com/mcp --mode enforce
 ```
 
-- **observe** (default): log everything, alert on drift, forward traffic untouched.
+- **observe** (default) reports contract drift. Independent restrictions such as revocations and disabled tools still apply.
 - **enforce**: drifted or unapproved tools are **quarantined** - replaced in `tools/list` by a `rugsnare_alert` stub telling the agent why. Pins and approvals are shared with the CLI (`diff`, `approve`) across restarts.
 - **Result inspection** (advisory-only): every tool response is scanned for injection indicators - instruction overrides, imperative commands, credential references, exfiltration endpoints, "don't tell the user", identity changes, invisible Unicode. Suspect results are logged and flagged, never blocked (the data already arrived; hiding it would be worse).
 - **Call policies** (YAML/JSON): allow/deny tools, PII egress checks on arguments, dangerous-shell detection. Enforced identically by the stdio and HTTP proxies - a blocked call is answered locally and never reaches the server.
 - **Chameleon check**: `scan --chameleon` re-lists tools as different clients (claude-desktop/cursor); a different contract per client is the strongest tool-poisoning signal there is. Works over stdio **and HTTP** - where per-client serving is trivially easy for a remote server.
 - `--fail-closed`: on a proxy internal error, block the message instead of forwarding.
 - `rugsnare wrap <server>` inserts the proxy into your MCP config automatically - stdio entries become `npx rugsnare run -- …`; HTTP entries are repointed at a local proxy (wrap picks a free port and prints the exact `run --url … --port …` command to keep running). `unwrap` restores the original either way.
+
+### Understand a block and choose a mode (development branch)
+
+These commands are in the development checkout. The published 1.7.3 package does not include them. From the repository root, use `node product/src/cli.js` in place of `rugsnare`.
+
+```sh
+rugsnare explain modes
+rugsnare explain list
+rugsnare explain target-changed
+rugsnare explain modes --lang ru
+rugsnare explain target-consumed --lang ru
+```
+
+Look for a bracketed code in the proxy message or `error.data.reason`. The client also receives the next step as `error.data.action`. A `blocked` outcome means the proxy stopped this request before forwarding it. An `unknown` outcome means the operation may have run. Verify the effect on the server before retrying a write. If the client hides details, check proxy stderr. Offline help works without a valid local configuration.
+
+| Option for `run` and `canary record` | When to use it |
+| --- | --- |
+| `--target-mode off` | Default. Use the existing contract checks without comparing destination IDs. |
+| `--target-mode observe` | Report a mismatch while testing a binding. The call can still run. |
+| `--target-mode enforce` | Block selected calls with missing, changed or unverifiable destinations. |
+| `--cosmetic-mode strict` | Default. Check every description edit. |
+| `--cosmetic-mode reviewed-text` | Reuse the approved text for eligible changes to spaces between words or a final period. Word changes, mixed edits and changed schemas still undergo normal review. |
+
+Both active target modes need a signed approval for this server. Target enforcement and reviewed-text each require `--mode enforce` and signed pins. Neither mode updates your baseline. The `diff` command still reports the original change.
+
+For a tool with a verified signed definition and a top-level string field `workspaceId`, independently verify the intended ID, then restrict calls to that destination. Use the command and arguments from your approved server configuration.
+
+```sh
+rugsnare target approve catalog fetch workspaceId blue --once
+rugsnare target list
+rugsnare run --name catalog --mode enforce --target-mode enforce -- node server.js
+```
+
+Only the named server and tool get this restriction. The caller must pass the exact ID. The server must honor it. A backend that ignores the ID or redirects the operation internally remains outside this check. Use `--context active` on approval to additionally compare a trusted, independently maintained `.rugsnare/contexts/active.json` containing `{"version":1,"target":"blue"}`. Protect this state from the agent and server. An ordinary display label change with a stable ID has no effect on the target decision.
+
+`--once` consumes one use before submission, even if the response is lost. Replacing an approval requires specifying any desired `--context` and `--once` flags again and restarting the proxy. Use `rugsnare target --help` for details. Keep target listings, argument logs and canary traces private.
+
+[Walkthrough](../docs/target-binding.md) · [Инструкция на русском](../docs/target-binding.ru.md)
 
 ### Emergency runtime revocation (development branch)
 

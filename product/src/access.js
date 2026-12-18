@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { validateCosmeticMode } from './presentation.js';
+import { validateTargetMode } from './targets.js';
 import { performance } from 'node:perf_hooks';
 import { pinsPath, loadPins } from './pins.js';
 import { assertPinsIntegrity, verifyPinsFile } from './receipts.js';
@@ -12,17 +14,21 @@ const only = (obj, keys) => obj && typeof obj === 'object' && !Array.isArray(obj
 
 /** Opt-in restrictions, never permission grants. The profile is selected by
  * the trusted operator at process launch, never from MCP request metadata. */
-export function prepareAccess({ cwd, server, mode, transport, accessProfile, approvalMaxAge, accessToken, allowUnsignedPins = false }) {
-  const restricted = accessProfile !== undefined || approvalMaxAge !== undefined;
+export function prepareAccess({ cwd, server, mode, transport, accessProfile, approvalMaxAge, accessToken, allowUnsignedPins = false, targetMode, cosmeticMode }) {
+  const targetEnforced = validateTargetMode(targetMode) === 'enforce';
+  const keepReviewed = validateCosmeticMode(cosmeticMode) === 'reviewed-text';
+  const restricted = accessProfile !== undefined || approvalMaxAge !== undefined || targetEnforced || keepReviewed;
   if (!restricted) {
     if (accessToken !== undefined) throw new Error('Access token requires an access profile');
-    assertPinsIntegrity(cwd, { allowUnsignedPins });
-    return { pins: loadPins(cwd), restricted, check: () => null, authenticate: () => true };
+    const verified = assertPinsIntegrity(cwd, { allowUnsignedPins });
+    return { pins: loadPins(cwd), signed: verified.status === 'ok', restricted, check: () => null, authenticate: () => true };
   }
-  if (mode !== 'enforce') throw new Error('Access restrictions require enforce mode');
+  if (mode !== 'enforce') throw new Error('Access restrictions require enforce mode. Set --mode enforce after reviewing the tool pins.');
   if (allowUnsignedPins) throw new Error('Access restrictions require signed pins; unsigned override not allowed');
-  const bytes = fs.readFileSync(pinsPath(cwd));
-  if (verifyPinsFile(cwd, { bytes }).status !== 'ok') throw new Error('Access restrictions require a valid signed pin store');
+  const pinError = 'Access restrictions require a valid signed pin store. Verify .rugsnare/pins.json and its signature. For initial setup review the catalog, run rugsnare receipts sign, then rugsnare scan.';
+  let bytes;
+  try { bytes = fs.readFileSync(pinsPath(cwd)); } catch { throw new Error(pinError); }
+  if (verifyPinsFile(cwd, { bytes }).status !== 'ok') throw new Error(pinError);
   // Parse the exact bytes that were verified, not a second read of pins.json.
   const pins = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
   let ttl;
@@ -34,17 +40,20 @@ export function prepareAccess({ cwd, server, mode, transport, accessProfile, app
   let allowed = null, tokenHash = null;
   if (accessProfile !== undefined) {
     if (!nameOk(accessProfile)) throw new Error('Invalid access profile');
-    const data = fs.readFileSync(path.join(cwd, '.rugsnare', 'access-profiles.json'), 'utf8');
-    if (Buffer.byteLength(data) > 1024 * 1024) throw new Error('Access profile state exceeds size limit');
-    const doc = JSON.parse(data);
+    let data, doc;
+    try { data = fs.readFileSync(path.join(cwd, '.rugsnare', 'access-profiles.json'), 'utf8'); }
+    catch { throw new Error('Cannot read .rugsnare/access-profiles.json. Check the working directory and file permissions.'); }
+    if (Buffer.byteLength(data) > 1024 * 1024) throw new Error('Access profile state exceeds size limit. Keep .rugsnare/access-profiles.json within 1 MiB.');
+    try { doc = JSON.parse(data); }
+    catch { throw new Error('Invalid JSON in .rugsnare/access-profiles.json. Check the file syntax before restarting.'); }
     if (!only(doc, ['version','profiles']) || doc.version !== 1 || !only(doc.profiles,Object.keys(doc.profiles ?? {})) ||
-        !own(doc.profiles, accessProfile)) throw new Error('Access profile not found or invalid');
+        !own(doc.profiles, accessProfile)) throw new Error('Access profile not found or invalid. Check --access-profile and the version 1 profiles in .rugsnare/access-profiles.json.');
     allowed = new Set();
     const entries = doc.profiles[accessProfile];
-    if (!Array.isArray(entries) || entries.length > 10000) throw new Error('Invalid access profile entries');
+    if (!Array.isArray(entries) || entries.length > 10000) throw new Error('Invalid access profile entries. Provide an array with up to 10000 entries in .rugsnare/access-profiles.json.');
     for (const entry of entries) {
       if (!only(entry, ['server','tools']) || !nameOk(entry.server) || !Array.isArray(entry.tools) ||
-          entry.tools.length > 10000 || entry.tools.some(t => !nameOk(t))) throw new Error('Invalid access profile entry');
+          entry.tools.length > 10000 || entry.tools.some(t => !nameOk(t))) throw new Error('Invalid access profile entry. Each entry needs a server name and an array of tool names.');
       if (entry.server === server) for (const tool of entry.tools) allowed.add(tool);
       if (allowed.size > 10000) throw new Error('Access profile exceeds tool limit');
     }
@@ -82,5 +91,5 @@ export function prepareAccess({ cwd, server, mode, transport, accessProfile, app
     if (typeof header !== 'string' || !/^Bearer [a-f0-9]{64}$/.test(header)) return false;
     return crypto.timingSafeEqual(tokenHash, crypto.createHash('sha256').update(header.slice(7)).digest());
   }
-  return { pins, restricted, check, authenticate, profile: accessProfile ?? null };
+  return { pins, signed: true, restricted, check, authenticate, profile: accessProfile ?? null };
 }

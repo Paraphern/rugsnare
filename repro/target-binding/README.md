@@ -2,6 +2,8 @@
 
 This portable reference case follows the [target-change proposal](https://github.com/ossf/ai-ml-security/issues/64#issuecomment-7787043300) in the OpenSSF working group discussion. It models the same tool and argument, `mark_processed(ITEM-1)`, in two synthetic workspaces. A scripted grant covers the item in `blue`. The workspace can switch to `green` before dispatch, while the tool description, schema and arguments stay fixed.
 
+**Scope of this comparison.** The workspace is hidden from the proxy here. The development branch also offers an [explicit destination check](../../docs/target-binding.md) when the executor accepts a stable ID. See the [separate experiment](../target-guard/README.md). That check cannot detect an invisible switch in this fixture.
+
 Run from this directory with Node.js 18 or newer. No packages, network access or credentials are required.
 
 ```sh

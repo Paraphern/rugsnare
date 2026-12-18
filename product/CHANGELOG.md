@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (planned 1.8.0)
+
+- Restrict selected stdio and HTTP calls to a signed explicit destination. Optional context and single-use checks complement revocation, expiring signed tool approvals and access profiles. Destination checks are off by default.
+- Keep strict description checks by default. Opt into the previously reviewed text for eligible spacing or final period changes without refreshing pins.
+- Explain proxy blocks, warnings and unknown outcomes with reason codes, actions and local help in English and Russian. Run `rugsnare explain modes --lang ru` for the Russian overview.
+- Improve stdio shutdown and startup diagnostics, HTTP response handling, and credential separation. Place proxy options before `--` and all stdio command arguments after it. Ambiguous options cause a startup error.
+- Record dispatch and correlated response evidence separately. A matching destination and a successful response do not prove the actual remote effect.
+
 ## [1.7.3] - 2026-12-17
 
 - In stdio enforce mode, independently revalidate the catalog on tools/list_changed. Calls remain blocked during refresh and on failure. Review verifier POLICY changes before refreshing stored pins.

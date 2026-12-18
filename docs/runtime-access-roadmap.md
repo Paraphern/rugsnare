@@ -60,10 +60,18 @@ remain separate.
 
 The [resolved-target comparison](../repro/target-binding/README.md) documents a
 remaining limitation. With an unchanged tool contract and identical arguments,
-the current proxy forwarded all ten synthetic requests after an invisible
-workspace switch. A trusted resolver and a way to bind the reviewed destination
-at execution are prerequisites for claiming that protection. The comparison
-policy has that information. RugSnare does not.
+the proxy forwarded all ten synthetic requests after an invisible workspace
+switch. This remains a limitation when the server chooses its destination
+privately.
+
+The [optional target check](target-binding.md) covers an explicit ID honored
+by the server and, optionally, a trusted local source for the active context.
+It defaults to off. See the [110 local trials](../repro/target-guard/README.md)
+and [90 additional client sessions](../repro/target-clients/README.md). Each
+of 30 context switches blocked the second call before dispatch. The 30 stable
+and 30 reviewed-period controls reached the mock twice. These are separate
+from the older 540 sessions. They do not establish how a remote backend
+resolves the checked ID.
 
 Before release, review the access policy, evidence model, CI and platform
 coverage independently. This report does not change a release or registry.

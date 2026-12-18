@@ -12,6 +12,8 @@ import { loadConfig, saveConfig } from './alerts.js';
 import { logEvent, eventsPath } from './events.js';
 import { verifyArtifact, DEFAULT_RPCS, DEFAULT_CONTRACTS } from './onchain.js';
 import { createProxy } from './proxy.js';
+import { prepareAccess } from './access.js';
+import { validateCosmeticMode } from './presentation.js';
 import { assertPinsIntegrity } from './receipts.js';
 import { readJsonFile } from './jsonfile.js';
 import { buildSarif } from './sarif.js';
@@ -84,15 +86,23 @@ Usage:
   rugsnare run --name <server> [--mode observe|enforce] [--fail-closed] -- <command> [args...]
   Runtime options: --approval-max-age <seconds> --access-profile <name> [--access-token-env <var> (HTTP)]
                                                          live stdio proxy (defaults: observe, fail-open)
+  rugsnare run --help                 target checks and reviewed descriptions for run and canary record
+    --target-mode off|observe|enforce    --cosmetic-mode strict|reviewed-text
+  rugsnare target approve SERVER TOOL ARGUMENT ID [--context NAME] [--once]
+  rugsnare target list [--json]        show local target IDs and grant status
+  rugsnare target --help               how to bind a call to a trusted explicit target
+  rugsnare explain modes [--lang ru|en]   choosing proxy modes / выбор режима прокси
+  rugsnare explain REASON [--lang ru|en]  explain a proxy message and suggest a safe next step
   rugsnare run --name <server> --url <https://remote/mcp> [--mode observe|enforce] [--port <n>]
                                                          live HTTP reverse proxy on localhost (Streamable HTTP);
                                                          auth from the server config entry (headers/auth) or MCP_AUTH_TOKEN;
                                                          point your MCP client at the printed URL; --port for wrap mode
-  rugsnare canary record --name <server> [--url <https://...>] -- <command>   record tool-call traces (opt-in, local file)
+  rugsnare canary record --name <server> [options] -- <command>   record tool-call traces (opt-in, local file)
+  rugsnare canary record --name <server> [options] --url <https://...>
   rugsnare canary replay --name <server> [--strict] [--expectations <file>] [--include <tool>]... [--all-calls] [--url <https://...>] -- <command>
                                                          replay corpus vs new version (stdio or HTTP); read-only calls by default;
                                                          --include/--all-calls replay write-class (sandbox only); exit 1 = breaking
-  run/canary: --allow-unsigned-pins                        allow an unsigned store once; tampered signatures always fail
+  run/canary: --allow-unsigned-pins                        only where signed pins are optional. Tampered signatures always fail.
   rugsnare wrap <server-name>                            insert the RugSnare proxy into your MCP config
   rugsnare unwrap <server-name>                          restore the original (undo wrap)
   rugsnare receipts sign                                 Ed25519 hash-chain over the event log
@@ -110,6 +120,113 @@ Files (all local, gitignore .rugsnare/ or commit pins.json deliberately):
 Exit codes: 0 = clean, 1 = drift detected, 2 = config error, 3 = infrastructure error (no drift, but couldn't reach a server).
 Modes: --schema-only = only BREAKING/EXPANDED drift (schema changes) fails the build; --prose-only = description changes (including mixed drift) fail. Default: both.`;
 
+const RUNTIME_HELP = `Live proxies
+  rugsnare run --name SERVER [options] -- COMMAND [args...]
+  rugsnare run --name SERVER [options] --url URL [--port NUMBER]
+  rugsnare canary record accepts the same options and stores local call traces.
+  Protect these traces and any argument logs as they can include target IDs.
+  Put RugSnare options before -- and pass each value as a separate argument.
+
+Contract checks
+  --mode observe|enforce          Use config.json or default to observe.
+  --fail-closed                   Block on internal proxy errors.
+  --cosmetic-mode strict|reviewed-text
+    strict (default) checks every description edit. reviewed-text keeps the
+    approved description for simple prose with only repeated spaces between
+    words or a final period changed. Other changes follow the usual checks.
+    Run rugsnare diff to review a changed contract.
+
+Target checks
+  --target-mode off|observe|enforce
+    off (default) skips target checks. observe reports mismatches without
+    blocking them. enforce blocks mismatches for the exact server and tool
+    selected by a local approval. Other tools keep their existing checks.
+    Both active modes require signed approvals for this server.
+    Run rugsnare target --help for setup, context changes and recovery.
+  Target enforcement and reviewed-text each require --mode enforce and
+  signed pins. Neither accepts --allow-unsigned-pins.
+
+Access restrictions
+  --approval-max-age SECONDS      Limit the lifetime of approved tool pins.
+  --access-profile NAME           Restrict tools to the local profile.
+  --access-token-env VARIABLE     Local bearer token for an HTTP profile.
+  --config FILE                   Read the upstream HTTP auth configuration.
+
+Troubleshooting
+  For an overview, run rugsnare explain modes (also available with --lang ru).
+  Use the reason in brackets or error.data.reason. For example, run
+  rugsnare explain target-changed --lang ru for an explanation in Russian.
+  An unknown result means the operation may have run. Check before retrying.`;
+
+const TARGET_HELP = `Local target approvals
+  rugsnare target approve SERVER TOOL ARGUMENT ID [--context NAME] [--once]
+  rugsnare target list [--json]
+
+Actions
+  Start with an approved, signed tool pin whose input schema declares
+  ARGUMENT as a top-level string. Verify ID independently before approval.
+  Each approval replaces the previous one for this exact server and tool.
+  Restart the proxy to load it. Use list to inspect local IDs and usage status.
+  Keep secrets out of all fields. Server, tool and argument names may contain
+  up to 128 ASCII letters, digits, dots, underscores or hyphens. Context names
+  exclude dots. IDs also accept : @ / and may be up to 256 characters long.
+  Start each value with an ASCII letter or digit.
+
+Checks
+  Use --mode enforce --target-mode enforce with run or canary record.
+  Every selected call must supply the exact ID in ARGUMENT. The proxy never
+  inserts or rewrites it. Other tools are outside this approval. The proxy
+  cannot verify how an opaque backend resolves or uses an ID.
+  --context NAME also checks .rugsnare/contexts/NAME.json before each call.
+  Protect the file from the caller and the upstream server.
+  --once reserves one use before dispatch, even if the server later fails.
+  Consumption persists across proxy restarts.
+
+Example
+  rugsnare target approve catalog fetch project blue --context workspace
+  .rugsnare/contexts/workspace.json must contain {"version":1,"target":"blue"}
+  and the call must include "project":"blue".
+
+Recovery
+  If a call is blocked, check the explicit argument, trusted context and
+  grant status with rugsnare target list. Review any changed or used grant
+  before approving again. Changing an active approval blocks that tool in
+  enforce mode until restart. Context updates take effect on the next call.`;
+
+async function cmdTarget(args) {
+  if (args.length === 1 && ['--help', '-h', 'help'].includes(args[0])) {
+    console.log(TARGET_HELP);
+    return;
+  }
+  const usage = 'Use rugsnare target --help for the list and approve commands.';
+  const cwd = process.cwd();
+  const { approveTarget, listTargets } = await import('./targets.js');
+  if (args[0] === 'list') {
+    if (args.length > 2 || (args.length === 2 && args[1] !== '--json')) throw new Error(usage);
+    const entries = listTargets(cwd);
+    if (args[1] === '--json') console.log(JSON.stringify(entries, null, 2));
+    else if (!entries.length) console.log('No target approvals. Run rugsnare target --help for setup.');
+    else for (const { server, tool, argument, target, context, once, used, stale } of entries) {
+      console.log(`${server}/${tool} ${argument}=${target}  context=${context ?? '-'}  ${stale ? 'stale (review changed contract)' : once ? (used ? 'used' : 'once') : 'reusable'}`);
+    }
+    return;
+  }
+  const [action, server, tool, argument, target] = args;
+  if (action !== 'approve' || args.length < 5 || args.slice(1, 5).some(a => !a || a.startsWith('-'))) {
+    throw new Error(usage);
+  }
+  let context = null, once = false;
+  for (let i = 5; i < args.length; i++) {
+    if (args[i] === '--once' && !once) once = true;
+    else if (args[i] === '--context' && context === null) {
+      context = args[++i];
+      if (!context || context.startsWith('-')) throw new Error('--context requires a name');
+    } else throw new Error('Unknown or duplicate target option. ' + usage);
+  }
+  approveTarget({ cwd, server, tool, argument, target, context, once });
+  console.log('Target approval saved. Restart the proxy to load it. Use rugsnare target list to check its status.');
+}
+
 function parseArgs(argv) {
   const flags = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -125,21 +242,12 @@ function parseArgs(argv) {
     else if (a === '--chain') flags.chain = argv[++i];
     else if (a === '--rpc') flags.rpc = argv[++i];
     else if (a === '--name') flags.name = argv[++i];
-    else if (a === '--mode') flags.mode = argv[++i];
     else if (a === '--url') flags.url = argv[++i];
     else if (a === '--header') { (flags.header ??= []).push(argv[++i]); }
-    else if (a === '--port') flags.port = Number(argv[++i]);
     else if (a === '--keep-last') flags.keepLast = parseInt(argv[++i], 10);
     else if (a === '--input') flags.input = argv[++i];
     else if (a === '--airgap') flags.airgap = true;
     else if (a === '--check-update') flags.checkUpdate = true;
-    else if (a === '--access-profile' || a === '--approval-max-age' || a === '--access-token-env') {
-      const value = argv[++i];
-      if (!value || value.startsWith('--')) throw new Error(a + ' requires a value');
-      if (a === '--access-profile') flags.accessProfile = value;
-      else if (a === '--approval-max-age') flags.approvalMaxAge = Number(value);
-      else flags.accessTokenEnv = value;
-    }
     else if (a === '--allow-unsigned-pins') flags.allowUnsignedPins = true;
     else if (a === '--timeout') flags.timeout = parseInt(argv[++i], 10) || 15000;
     else if (a === '--last') flags.last = argv[++i];
@@ -151,7 +259,6 @@ function parseArgs(argv) {
     else if (a === '--server-args') flags.serverArgs = argv[++i];
     else if (a === '--schema-only') flags.schemaOnly = true;
     else if (a === '--prose-only') flags.proseOnly = true;
-    else if (a === '--fail-closed') flags.failClosed = true;
     else if (a === '--chameleon') flags.chameleon = true;
     else if (a === '--all-calls') flags.allCalls = true;
     else if (a === '--include') { (flags.include ??= []).push(argv[++i]); }
@@ -912,9 +1019,49 @@ async function httpAuthConfig(name, flags) {
     : { auth: process.env.MCP_AUTH_TOKEN ? { type: 'bearer', token: process.env.MCP_AUTH_TOKEN } : null };
 }
 
-// Resolve once for both transports. A typo must never silently downgrade an
-// operator's intended enforcement; the supported modes are observe/enforce.
-function runtimeOptions(flags, { canaryRecord = false } = {}) {
+// An unknown proxy option must never be discarded before "--". Leave the
+// upstream command's own arguments untouched, even if they look like ours.
+function parseRuntimeArgs(argv) {
+  const options = {
+    '--name': 'name', '--mode': 'mode', '--url': 'url', '--port': 'port', '--config': 'config',
+    '--fail-closed': 'failClosed', '--allow-unsigned-pins': 'allowUnsignedPins',
+    '--access-profile': 'accessProfile', '--approval-max-age': 'approvalMaxAge',
+    '--access-token-env': 'accessTokenEnv', '--target-mode': 'targetMode', '--cosmetic-mode': 'cosmeticMode',
+  };
+  const flags = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const option = argv[i];
+    if (option === '--') { flags._ = argv.slice(i + 1); break; }
+    // Keep accepting simple legacy stdio commands without a separator, but
+    // reject ambiguous long options that might otherwise disable a check.
+    if (!option.startsWith('-') && !flags.url && !argv.includes('--')) {
+      flags._ = argv.slice(i);
+      if (flags._.some(a => a.startsWith('--'))) {
+        throw new Error('Put all proxy options before -- and the upstream command after it.');
+      }
+      break;
+    }
+    if (!Object.hasOwn(options, option)) {
+      throw new Error('Unknown proxy option or unexpected argument. See rugsnare run --help.');
+    }
+    const key = options[option];
+    if (Object.hasOwn(flags, key)) throw new Error(`Duplicate option ${option}`);
+    if (key === 'failClosed' || key === 'allowUnsignedPins') flags[key] = true;
+    else {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) throw new Error(`${option} requires a value`);
+      flags[key] = key === 'port' || key === 'approvalMaxAge' ? Number(value) : value;
+    }
+  }
+  if (!flags.name || (!flags.url && !flags._[0]) || (flags.url && flags._.length)) {
+    throw new Error('Specify --name SERVER and either -- COMMAND or --url URL. See rugsnare run --help.');
+  }
+  return flags;
+}
+
+// Validate the full launch policy before starting a child or opening a local
+// listener. Constructors repeat these checks for callers outside the CLI.
+async function runtimeOptions(flags, { canaryRecord = false } = {}) {
   const config = loadConfig();
   const mode = flags.mode !== undefined ? flags.mode : config.mode;
   if (!['observe', 'enforce'].includes(mode)) {
@@ -922,19 +1069,35 @@ function runtimeOptions(flags, { canaryRecord = false } = {}) {
   }
   if (flags.failClosed) config.failMode = 'closed';
   if (canaryRecord) config.canaryRecord = true;
+  const cosmeticMode = validateCosmeticMode(flags.cosmeticMode);
+  const targetMode = flags.targetMode ?? 'off';
+  if (!['off', 'observe', 'enforce'].includes(targetMode)) {
+    throw new Error('Invalid target mode. Use --target-mode off, observe or enforce.');
+  }
+  if ((cosmeticMode === 'reviewed-text' || targetMode === 'enforce') && (mode !== 'enforce' || flags.allowUnsignedPins)) {
+    throw new Error('Target enforcement and reviewed-text require --mode enforce and signed pins. Remove --allow-unsigned-pins and verify your approvals.');
+  }
   const accessToken = flags.accessTokenEnv === undefined ? undefined : process.env[flags.accessTokenEnv];
   if (flags.accessTokenEnv !== undefined && accessToken === undefined) throw new Error('Local access token environment variable is missing');
-  const access = { accessProfile: flags.accessProfile, approvalMaxAge: flags.approvalMaxAge, accessToken };
+  const access = { accessProfile: flags.accessProfile, approvalMaxAge: flags.approvalMaxAge, accessToken,
+    targetMode, cosmeticMode, allowUnsignedPins: Boolean(flags.allowUnsignedPins) };
+  const cwd = process.cwd(), server = flags.name;
+  const { pins } = prepareAccess({ cwd, server, mode, transport: flags.url ? 'http' : 'stdio', ...access });
+  const { prepareTargets } = await import('./targets.js');
+  access.endpoint = flags.url ? { url: flags.url } : { command: flags._[0], args: flags._.slice(1) };
+  prepareTargets({ cwd, server, mode, targetMode, pins, endpoint: access.endpoint });
+  if (targetMode !== 'off') {
+    console.error(`[rugsnare] target mode ${targetMode} for locally approved tools. Restart after changing approvals.`);
+  }
+  if (cosmeticMode === 'reviewed-text') {
+    console.error('[rugsnare] cosmetic mode reviewed-text keeps approved wording for eligible spacing or final period edits.');
+  }
   return { config, mode, access };
 }
 
 async function cmdRun(flags) {
   const name = flags.name;
-  const { config, mode, access } = runtimeOptions(flags);
-  // Reject untrusted pins before starting a child or opening a local listener.
-  // Constructors also check, so callers outside this CLI get the same gate.
-  const { prepareAccess } = await import('./access.js');
-  prepareAccess({ cwd: process.cwd(), server: name, mode, transport: flags.url ? 'http' : 'stdio', ...access, allowUnsignedPins: Boolean(flags.allowUnsignedPins) });
+  const { config, mode, access } = await runtimeOptions(flags);
 
   // HTTP proxy mode: rugsnare run --name X --url https://remote/mcp
   if (flags.url) {
@@ -948,7 +1111,7 @@ async function cmdRun(flags) {
     try {
       started = await startHttpProxy({
         name, targetUrl: flags.url, mode, config, cwd: process.cwd(), authConfig, port: flags.port,
-        allowUnsignedPins: Boolean(flags.allowUnsignedPins), ...access,
+        ...access,
       });
     } catch (startErr) {
       console.error(`[rugsnare] ${startErr.message}`);
@@ -961,14 +1124,7 @@ async function cmdRun(flags) {
     return; // server keeps running
   }
 
-  const dashdash = flags._.indexOf('--');
-  const argv = dashdash >= 0 ? flags._.slice(dashdash + 1) : flags._;
-  const command = argv[0];
-  const args = argv.slice(1).map(String);
-  if (!name || !command) {
-    console.error('Usage: rugsnare run --name <server> [--mode observe|enforce] [--url <https://...>] -- <command> [args...]');
-    process.exit(2);
-  }
+  const [command, ...args] = flags._;
   let spawnServer;
   try {
     ({ spawnServer } = await import('./spawn-server.js'));
@@ -986,7 +1142,7 @@ async function cmdRun(flags) {
   // and exit/error handlers - the proxy consumes exactly that shape
   const streams = { clientIn: process.stdin, server: child };
   console.error(`[rugsnare] proxying "${name}" in ${mode} mode${config.failMode === 'closed' ? ' (fail-closed)' : ''} (Ctrl+C to stop)`);
-  createProxy({ name, streams, mode, config, cwd: process.cwd(), allowUnsignedPins: Boolean(flags.allowUnsignedPins), ...access });
+  createProxy({ name, streams, mode, config, cwd: process.cwd(), ...access });
 }
 
 /**
@@ -999,25 +1155,18 @@ async function cmdRun(flags) {
  */
 async function cmdCanaryRecord(flags) {
   const name = flags.name;
-  const { config, mode, access } = runtimeOptions(flags, { canaryRecord: true });
-  const { prepareAccess } = await import('./access.js');
-  prepareAccess({ cwd: process.cwd(), server: name, mode, transport: flags.url ? 'http' : 'stdio', ...access, allowUnsignedPins: Boolean(flags.allowUnsignedPins) });
-  const rest = flags._.slice(1); // drop the 'record' positional
-  const dashdash = rest.indexOf('--');
-  const argv = dashdash >= 0 ? rest.slice(dashdash + 1) : rest;
-  const command = argv[0];
-  const args = argv.slice(1).map(String);
+  const { config, mode, access } = await runtimeOptions(flags, { canaryRecord: true });
+  const [command, ...args] = flags._;
 
   // HTTP transport: record through the HTTP reverse proxy (same capture
   // format as stdio - the replay engine takes either corpus)
   if (flags.url) {
-    if (!name) { console.error('Usage: rugsnare canary record --name <server> --url <https://...>'); process.exit(2); }
     const authConfig = await httpAuthConfig(name, flags);
     const { startHttpProxy } = await import('./proxy-http.js');
     let started;
     try {
       started = await startHttpProxy({ name, targetUrl: flags.url, mode, config, cwd: process.cwd(), authConfig, port: flags.port,
-        allowUnsignedPins: Boolean(flags.allowUnsignedPins), ...access });
+        ...access });
     } catch (startErr) {
       console.error(`[rugsnare] ${startErr.message}`);
       process.exit(2);
@@ -1027,10 +1176,6 @@ async function cmdCanaryRecord(flags) {
     return; // server keeps running
   }
 
-  if (!name || !command) {
-    console.error('Usage: rugsnare canary record --name <server> -- <command> [args...]   (or --url <endpoint>)');
-    process.exit(2);
-  }
   let spawnServer;
   try {
     ({ spawnServer } = await import('./spawn-server.js'));
@@ -1047,7 +1192,7 @@ async function cmdCanaryRecord(flags) {
   const streams = { clientIn: process.stdin, server: child };
   console.error(`[rugsnare] recording "${name}" to .rugsnare/canary/calls.jsonl (${mode} mode, Ctrl+C to stop)`);
   console.error('[rugsnare] the corpus stays on this machine - delete the file any time');
-  createProxy({ name, streams, mode, config, cwd: process.cwd(), allowUnsignedPins: Boolean(flags.allowUnsignedPins), ...access });
+  createProxy({ name, streams, mode, config, cwd: process.cwd(), ...access });
 }
 
 /**
@@ -1926,6 +2071,17 @@ async function cmdHook(flags) {
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
+  if (cmd === 'explain') return (await import('./explain.js')).cmdExplain(rest);
+  if (cmd === 'target') return cmdTarget(rest);
+  if (cmd === 'run' || (cmd === 'canary' && rest[0] === 'record')) {
+    const argv = cmd === 'run' ? rest : rest.slice(1);
+    if (argv.length === 1 && ['--help', '-h'].includes(argv[0])) {
+      console.log(RUNTIME_HELP);
+      return;
+    }
+    const flags = parseRuntimeArgs(argv);
+    return cmd === 'run' ? cmdRun(flags) : cmdCanaryRecord(flags);
+  }
   let expectations;
   if (cmd === 'canary' && rest[0] === 'replay') {
     const index = rest.indexOf('--expectations');
@@ -1951,10 +2107,8 @@ async function main() {
     case 'audit': return cmdAudit(flags);
     case 'vault': return cmdVault(flags);
     case 'verify': return cmdVerify(flags);
-    case 'run': return cmdRun(flags);
     case 'canary': {
       const sub = flags._[0]; // main() already stripped 'canary' itself
-      if (sub === 'record') return cmdCanaryRecord(flags);
       if (sub === 'replay') return cmdCanaryReplay(flags);
       console.error('Usage: rugsnare canary <record|replay> --name <server> -- <command> [args...]');
       process.exit(2);
