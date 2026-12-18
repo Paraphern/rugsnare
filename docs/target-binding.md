@@ -1,6 +1,6 @@
 # Check where a tool call goes and troubleshoot blocked requests
 
-**1.8.0 release candidate.** This feature is absent from RugSnare 1.7.3. Use the CLI in this checkout for the example. Read the [upgrade and rollback guide](../product/MIGRATION.md) before changing an existing baseline.
+**Available in RugSnare 1.8.0.** The examples use the CLI from the v1.8.0 checkout. Read the [upgrade and rollback guide](../product/MIGRATION.md) before changing an existing baseline.
 
 A tool description and schema can stay the same while a client switches workspaces. If the tool takes an explicit destination such as `workspaceId`, an operator can restrict calls to one verified ID. RugSnare checks the argument before dispatch and can also check the active workspace in a trusted local file. It never supplies or corrects the ID.
 

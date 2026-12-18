@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.8.0 release candidate
+## [1.8.0] - 2026-12-18
 
 - Check the exact signed bytes used by the proxy and refuse changes to a signed baseline without the matching signer. Verify the configured HTTP endpoint before sending stored credentials.
 - Both transports accept catalog changes only from matching discovery replies. Stale pages and ordinary tool output cannot release a quarantined tool. A disabled tool stops a whole batch even in observe mode.

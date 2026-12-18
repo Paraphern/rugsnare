@@ -108,7 +108,12 @@ export function summarizeVerdicts(report) {
  */
 export function savePins(pins, cwd = process.cwd()) {
   fs.mkdirSync(rugsnareDir(cwd), { recursive: true });
-  pins.policyVersion = policyVersionFor();
+  // Only a complete, successful scan can advance an existing store to
+  // a new verifier. Single approvals, skill scans and proxy discovery must
+  // not relabel unrelated tool definitions. Preserve unversioned stores too.
+  if (!Object.hasOwn(pins, 'policyVersion') && !fs.existsSync(pinsPath(cwd))) {
+    pins.policyVersion = policyVersionFor();
+  }
   const serialized = stableStringify(pins, 2) + '\n';
   const file = pinsPath(cwd);
   // byte-stability: a re-scan that changed nothing must not even touch the

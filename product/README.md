@@ -18,7 +18,7 @@ rugsnare diff: DRIFT DETECTED (3 finding(s))   # exit 1 - CI fails
 
 ## Moving from 1.7.3
 
-Read [MIGRATION.md](MIGRATION.md) before saving a new baseline. Run `rugsnare migrate check` to see which version saved your definitions. Put security options before the `--` separator. Use the same options with `doctor --runtime` to check a proposed launch offline.
+Read [MIGRATION.md](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md) before saving a new baseline. Run `rugsnare migrate check` to see which version saved your definitions. Put security options before the `--` separator. Use the same options with `doctor --runtime` to check a proposed launch offline.
 
 ```sh
 rugsnare doctor --runtime --name catalog --mode enforce --fail-closed -- node server.js
@@ -38,7 +38,7 @@ Our backtest over 66 consecutive version pairs of official `modelcontextprotocol
 
 Zero dependencies. Node >= 18. Nothing leaves your machine.
 
-> This README follows main. Check the installed version with `rugsnare version`. See [CHANGELOG.md](CHANGELOG.md) for upgrade notes.
+> This guide covers RugSnare 1.8.0. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/CHANGELOG.md) for upgrade notes.
 
 ```bash
 npx rugsnare init                    # scaffold .rugsnare/, show discovered MCP configs
@@ -53,7 +53,7 @@ Auto-discovers configs for Claude Code (`~/.claude.json`, `.mcp.json`), Cursor, 
 **CI (the point):** commit `.rugsnare/pins.json` to the repo, then:
 
 ```yaml
-- run: npx --yes rugsnare@1.7.3 diff --config .mcp.json
+- run: npx --yes rugsnare@1.8.0 diff --config .mcp.json
 ```
 
 Pin the version in CI. An unpinned `npx rugsnare` floats to the latest release on every launch - the exact rug-pull vector rugsnare's own floating-version check flags in your MCP configs. `rugsnare version` prints what you run; `rugsnare doctor --check-update` compares it against npm and links the changelog (one GET, only when you ask).
@@ -169,7 +169,7 @@ rugsnare run --name mycloud --url https://remote.example.com/mcp --mode enforce
 
 ### Understand a block and choose a mode
 
-These commands require 1.8.0. [Check your configuration and plan a rollback before migrating](MIGRATION.md). From the repository root, use `node product/src/cli.js` in place of `rugsnare`.
+These commands require 1.8.0. [Check your configuration and plan a rollback before migrating](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md). From the repository root, use `node product/src/cli.js` in place of `rugsnare`.
 
 ```sh
 rugsnare explain modes
@@ -203,7 +203,7 @@ Only the named server and tool get this restriction. The caller must pass the ex
 
 `--once` consumes one use before submission, even if the response is lost. Replacing an approval requires specifying any desired `--context` and `--once` flags again and restarting the proxy. Use `rugsnare target --help` for details. Keep target listings, argument logs and canary traces private.
 
-[Upgrade instructions and troubleshooting](MIGRATION.md) · [Workspace example in the repository](../docs/target-binding.md)
+[Upgrade instructions and troubleshooting](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md) · [Workspace example in the repository](https://github.com/Paraphern/rugsnare/blob/v1.8.0/docs/target-binding.md)
 
 ### Emergency runtime revocation
 
@@ -334,7 +334,7 @@ Tool **and prompt** descriptions are scored against 18 signals (A01–A18): inst
 - **Zero npm dependencies** - a supply-chain security tool must not be its own attack surface.
 - **No telemetry.** Local pin store, local JSONL event log, gitignored by default (or commit `pins.json` deliberately).
 - Apache-2.0. Fork it if we go rogue - that's the license working as intended.
-- 656 tests, `node --test` only.
+- 688 tests, `node --test` only.
 
 ## Exit codes
 

@@ -10,7 +10,7 @@ Stop the proxies and other processes that can write the same files. Keep the 1.7
 
 ```sh
 OLD=/path/to/old/node_modules/.bin/rugsnare
-NEW=/path/to/candidate/node_modules/.bin/rugsnare
+NEW=/path/to/1.8.0/node_modules/.bin/rugsnare
 "$OLD" --version
 "$NEW" --version
 "$OLD" diff --config servers.json

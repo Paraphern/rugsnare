@@ -11,9 +11,9 @@ jobs:
       contents: write          # REQUIRED for publish-status (pushes to rugsnare/status)
     steps:
       - uses: actions/checkout@v4
-      - uses: Paraphern/rugsnare/.github/actions/diff@main
+      - uses: Paraphern/rugsnare/.github/actions/diff@v1.8.0
         with:
-          version: '1.5.0'        # pin it - floating versions are the rug-pull vector
+          version: '1.8.0'        # pin it - floating versions are the rug-pull vector
           publish-status: 'true'  # optional: powers the live badge (rugsnare.com/badge/:owner/:repo.svg)
 ```
 
