@@ -33,3 +33,19 @@ version bump, registry release or claim of OpenSSF adoption in this increment.
 
 Out of scope: VM sandboxing, general IAM, model-weight scanning and system-wide
 agent shutdown. These require independent enforcement or integration.
+
+## Second increment: scoped and expiring access
+
+Implemented optional signed-baseline approval expiry, per-launch restrictive
+profiles, local HTTP bearer authentication for a profile, and correlated call
+outcome evidence. Scope is not self-asserted by an agent. The operator owns
+the local profile configuration; it is not a signed inter-agent delegation
+protocol. The existing receipt chain signs observations after collection, and
+a matching RPC result is not proof of an executed side effect.
+
+Local regression: 561/561 package tests. The combined access/revocation suite
+plus the two real RugSnare CLI smoke tests were repeated ten times: 130/130 passed (13 tests per run). The independent CLI smoke fixture is in
+[repro/access](../repro/access/README.md). The real-client release gate remains
+open: the installed Codex CLI 0.172.0-alpha.2 could not initialize its sandbox,
+and Claude Code and Copilot CLI were unavailable on this host. Prior 1.7.3
+results must not be attributed to the development branch.
