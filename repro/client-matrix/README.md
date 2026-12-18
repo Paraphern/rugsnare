@@ -1,5 +1,7 @@
 # Does an MCP approval survive a catalog change?
 
+[Measurements on the npm 1.8.0 release](../approval/results-1.8.0/) include per-client traces, prompt counts, refetch order and independent destination checks.
+
 18 December 2026 · [Per-condition counts](summary.csv) · [Replay](#replay) · [Portable format](observation.schema.json) · [Hidden target change](../target-binding/README.md)
 
 With an allow rule for the tool name, all three clients sent a second request in every direct session. Claude Code and Copilot CLI requested the updated catalog. Codex CLI did not. The same delivery pattern occurred after a prompt with a remembered grant. A client that did not fetch the list cannot tell us how it would handle a definition it had seen change.
