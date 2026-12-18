@@ -91,8 +91,9 @@ Usage:
   rugsnare target approve SERVER TOOL ARGUMENT ID [--context NAME] [--once]
   rugsnare target list [--json]        show local target IDs and grant status
   rugsnare target --help               how to bind a call to a trusted explicit target
-  rugsnare explain modes [--lang ru|en]   choosing proxy modes / выбор режима прокси
-  rugsnare explain REASON [--lang ru|en]  explain a proxy message and suggest a safe next step
+  rugsnare explain modes [--lang en|ru]   compare proxy modes and defaults
+  rugsnare explain list [--lang en|ru]    list proxy message codes and their meanings
+  rugsnare explain REASON [--lang en|ru]  explain a proxy message and suggest a safe next step
   rugsnare run --name <server> --url <https://remote/mcp> [--mode observe|enforce] [--port <n>]
                                                          live HTTP reverse proxy on localhost (Streamable HTTP);
                                                          auth from the server config entry (headers/auth) or MCP_AUTH_TOKEN;
@@ -153,9 +154,9 @@ Access restrictions
   --config FILE                   Read the upstream HTTP auth configuration.
 
 Troubleshooting
-  For an overview, run rugsnare explain modes (also available with --lang ru).
-  Use the reason in brackets or error.data.reason. For example, run
-  rugsnare explain target-changed --lang ru for an explanation in Russian.
+  Run rugsnare explain modes for an overview or rugsnare explain list for codes.
+  Copy the reason in brackets or error.data.reason. For example, run
+  rugsnare explain target-changed to see what to check before retrying.
   An unknown result means the operation may have run. Check before retrying.`;
 
 const TARGET_HELP = `Local target approvals

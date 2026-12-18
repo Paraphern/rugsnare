@@ -80,3 +80,19 @@ test('mode overview covers defaults, scope, recovery and single-use semantics of
   }
   assert.match(read('modes', '--lang', 'ru'), /Запрос может дойти до сервера/);
 });
+
+test('default help and every reason stay in English regardless of the host locale', () => {
+  const cli = fileURLToPath(new URL('../src/cli.js', import.meta.url));
+  for (const args of [['--help'], ['run', '--help'], ['target', '--help'], ['canary', 'record', '--help'], ['explain', '--help']]) {
+    const output = execFileSync(process.execPath, [cli, ...args], {
+      encoding: 'utf8', env: { ...process.env, LANG: 'ru_RU.UTF-8', LC_ALL: 'ru_RU.UTF-8' }
+    });
+    assert.doesNotMatch(output, /\p{Script=Cyrillic}|--lang ru\b/u);
+  }
+  assert.match(read('--help'), /rugsnare explain target-changed$/);
+  assert.match(read('--help', '--lang', 'ru'), /target-changed --lang ru$/);
+  for (const code of ['modes', 'list', ...read('list').split('\n').map(line => line.split(' ')[0])]) {
+    assert.equal(read(code), read(code, '--lang', 'en'));
+    assert.doesNotMatch(read(code), /\p{Script=Cyrillic}/u);
+  }
+});

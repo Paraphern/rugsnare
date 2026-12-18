@@ -168,7 +168,7 @@ export function cmdExplain(argv, print = console.log) {
     print([usage, 'rugsnare explain list [--lang en|ru]', 'rugsnare explain modes [--lang en|ru]', '',
       russian ? 'Скопируйте только код из error.data.reason или журнала. Команда работает локально и не изменяет настройки.'
         : 'Copy only the code from error.data.reason or the event log. This offline lookup does not change settings.',
-      'rugsnare explain target-changed --lang ru'].join('\n'));
+      russian ? 'rugsnare explain target-changed --lang ru' : 'rugsnare explain target-changed'].join('\n'));
     return;
   }
   if (code === 'modes') return print(modes(russian));

@@ -167,8 +167,8 @@ These commands are in the development checkout. The published 1.7.3 package does
 rugsnare explain modes
 rugsnare explain list
 rugsnare explain target-changed
-rugsnare explain modes --lang ru
-rugsnare explain target-consumed --lang ru
+rugsnare explain target-consumed
+rugsnare explain upstream-timeout
 ```
 
 Look for a bracketed code in the proxy message or `error.data.reason`. The client also receives the next step as `error.data.action`. A `blocked` outcome means the proxy stopped this request before forwarding it. An `unknown` outcome means the operation may have run. Verify the effect on the server before retrying a write. If the client hides details, check proxy stderr. Offline help works without a valid local configuration.
@@ -195,7 +195,7 @@ Only the named server and tool get this restriction. The caller must pass the ex
 
 `--once` consumes one use before submission, even if the response is lost. Replacing an approval requires specifying any desired `--context` and `--once` flags again and restarting the proxy. Use `rugsnare target --help` for details. Keep target listings, argument logs and canary traces private.
 
-[Walkthrough](../docs/target-binding.md) · [Инструкция на русском](../docs/target-binding.ru.md)
+[Setup, worked example and troubleshooting](../docs/target-binding.md)
 
 ### Emergency runtime revocation (development branch)
 

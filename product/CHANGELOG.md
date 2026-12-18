@@ -4,7 +4,7 @@
 
 - Restrict selected stdio and HTTP calls to a signed explicit destination. Optional context and single-use checks complement revocation, expiring signed tool approvals and access profiles. Destination checks are off by default.
 - Keep strict description checks by default. Opt into the previously reviewed text for eligible spacing or final period changes without refreshing pins.
-- Explain proxy blocks, warnings and unknown outcomes with reason codes, actions and local help in English and Russian. Run `rugsnare explain modes --lang ru` for the Russian overview.
+- Explain proxy blocks, warnings and unknown outcomes with reason codes, actions and local help in English and Russian. Run `rugsnare explain modes` for a guide to the defaults and recovery steps.
 - Improve stdio shutdown and startup diagnostics, HTTP response handling, and credential separation. Place proxy options before `--` and all stdio command arguments after it. Ambiguous options cause a startup error.
 - Record dispatch and correlated response evidence separately. A matching destination and a successful response do not prove the actual remote effect.
 

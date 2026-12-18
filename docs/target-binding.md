@@ -1,10 +1,22 @@
-# Bind a tool call to an approved workspace
-
-[Русская версия](target-binding.ru.md)
+# Check where a tool call goes and troubleshoot blocked requests
 
 **Development branch only.** This feature is unreleased and absent from RugSnare 1.7.3. Use the CLI in this checkout for the example.
 
 A tool description and schema can stay the same while a client switches workspaces. If the tool takes an explicit destination such as `workspaceId`, an operator can restrict calls to one verified ID. RugSnare checks the argument before dispatch and can also check the active workspace in a trusted local file. It never supplies or corrects the ID.
+
+## Start here
+
+- **A call stopped.** Find the code in the proxy message and [look up the next step](#recover-from-a-block). If the result is unknown, check the server before retrying.
+- **You want to protect a workspace.** [Try the local example](#try-a-single-use-approval), then [choose a mode](#choose-the-scope-and-mode). Use an ID that the server actually honors.
+- **An update changed the wording.** [Check which edits qualify](#handle-minor-description-edits) before enabling the optional formatting exception.
+
+To see help without starting a server, run these commands from the repository root. All three work offline and leave your project settings unchanged.
+
+```sh
+node product/src/cli.js explain modes
+node product/src/cli.js explain list
+node product/src/cli.js explain target-changed
+```
 
 ## Try a single-use approval
 
@@ -79,15 +91,67 @@ The signed tool schema must declare the argument as a top-level string. Choose a
 
 | Option on `run` or `canary record` | Behavior |
 | --- | --- |
+| `--mode observe` | Reports changes in tool definitions. This is the default unless the local configuration overrides it. |
+| `--mode enforce` | Quarantines changed and unapproved tools. Calls to them are blocked. |
 | `--target-mode off` | Default. Skips target checks. |
 | `--target-mode observe` | Warns on mismatches. The call can still run. Observation does not reserve a use. |
 | `--target-mode enforce` | Blocks a mismatched or unverifiable target. Requires `--mode enforce` and signed pins. |
+| `--cosmetic-mode strict` | Default. Review every edit to a tool description. |
+| `--cosmetic-mode reviewed-text` | Show the approved text when only eligible spacing or a final period changed. |
 
-Both active modes require a verified signed baseline and signed target approvals for the server. Keep the configured command and arguments or HTTP URL consistent with the signed server configuration.
+Both active target modes require a verified signed baseline and signed target approvals for the server. If these are missing or invalid, the proxy cannot start with the requested check, even in target observation mode. Revocations and disabled tools still apply in all modes.
+
+### Use an existing server
+
+First review the server configuration and run `rugsnare diff` against the baseline. A scan saves the current definitions. Avoid using it as a shortcut to clear a block. Use the same operator directory for approval and for the proxy.
+
+For a server named `catalog` with a tool named `fetch`, the example below restricts the top-level field `workspaceId` to `blue`. A change to a display label leaves that ID intact. A change to the ID itself matters. This approval is reusable. Append `--once` to limit it to a single submission.
+
+```sh
+rugsnare target approve catalog fetch workspaceId blue --context active
+rugsnare target list
+```
+
+Before connecting a client, have the trusted workspace source create `.rugsnare/contexts/active.json`. The file must be at most 4096 bytes with exactly these two fields. Replace it atomically when the active workspace changes. A stale copy cannot signal a switch.
+
+```json
+{"version":1,"target":"blue"}
+```
+
+Use the launch command and arguments or the URL in the signed server configuration. Choose one of the following examples and substitute the reviewed values. The separator `--` keeps proxy settings separate from the stdio server's arguments.
+
+```sh
+# stdio
+rugsnare run --name catalog --mode enforce --target-mode enforce -- node server.js
+
+# HTTP
+rugsnare run --name catalog --mode enforce --target-mode enforce --url https://example.invalid/mcp
+```
+
+For HTTP, point the client at the loopback address printed by RugSnare. Keep the local profile token separate from any upstream credentials. Use `rugsnare run --help` for profile, approval lifetime and HTTP settings. The same checks work in `canary record`, which also saves local traces.
 
 With `--context active`, the proxy reads `.rugsnare/contexts/active.json` before each applicable dispatch. The explicit argument and current context must both match the approved ID. A context update takes effect on the next call without a restart. Without this option, only the explicit ID is checked against the approved destination.
 
 With `--once`, enforcement reserves one use before transport submission. The reservation survives proxy restarts and upstream failures. This limits dispatch attempts and cannot guarantee that an operation completed exactly once.
+
+### Read the approval status
+
+`rugsnare target list` prints local IDs. Keep that output private. The status `once` means one submission is available, `used` means the single use was reserved, and `reusable` means there is no one-use limit. A `stale` entry needs contract review. Other access rules still apply. Use `--json` for automation.
+
+IDs are case-sensitive and may contain up to 256 ASCII letters, digits or the characters `._:@/-`. Server, tool and argument names may contain up to 128 ASCII letters, digits or `._-`. Context names follow the same rule without dots. Every value starts with a letter or digit.
+
+## Handle minor description edits
+
+The default `strict` mode flags every description edit. Enable `--cosmetic-mode reviewed-text` only with `--mode enforce` and signed tool definitions. When the edit qualifies, the proxy returns the original approved text to the client and leaves the signed baseline intact.
+
+| Approved | New description | Result with `reviewed-text` |
+| --- | --- | --- |
+| `Read data` | `Read data.` | Shows the original wording. |
+| `Read data` | `Read  data` | Shows the original wording for repeated spaces between words. |
+| `Read data` | `Read all data` | Changed words require review. |
+| `Read data` | `Read  data.` | Two kinds of edits require review. |
+
+Only simple sentences of up to 512 characters with an initial capital and at least two words in otherwise lowercase letters qualify. Digits, markup, embedded punctuation, hidden characters, mixed edits and changed schemas receive no exception. The ordinary `diff` command still reports the original change. Target checks operate independently.
 
 ## Recover from a block
 
@@ -97,7 +161,7 @@ Read `error.data.reason` or the bracketed reason on stderr. The message includes
 rugsnare explain modes
 rugsnare explain list
 rugsnare explain target-changed
-rugsnare explain target-changed --lang ru
+rugsnare explain upstream-timeout
 ```
 
 Use the offline lookup even if local settings are broken. Inspect `rugsnare target list` and the trusted workspace source before retrying.
@@ -110,6 +174,14 @@ Use the offline lookup even if local settings are broken. Inspect `rugsnare targ
 | `target-endpoint`, `target-stale` | Check the launch command or URL and review the contract with `rugsnare diff`. Reapprove only after verifying the updated signed baseline. |
 | `target-state-changed` | Check the signed approval store and restart after resolving any unexpected changes. |
 | `target-consumed`, `target-use-unavailable` | Verify the previous outcome and local usage records. Resolve storage or permission problems. Issue a new approval only if another dispatch is intended. |
+| `contract-changed`, `tool-unapproved` | Inspect `rugsnare diff` and review all server changes before approving. |
+| `catalog-refreshing`, `catalog-unavailable` | Wait for a complete listing. If refresh failed, check the server and reconnect. |
+| `approval-expired`, `profile-denied` | Ask the operator to check the signed review date and the active profile. |
+| `tool-revoked`, `server-revoked` | Check the emergency revocation with the operator. A fresh target approval cannot lift a revocation. |
+| `upstream-start` | Check the command, working directory, executable permissions and PATH. The local server did not start. |
+| `upstream-timeout`, `upstream-unknown` | Stop automatic retries. Check the affected record or server audit log for a completed operation. |
+
+**Example.** If the message includes `[RUGSNARE] [target-changed]` and names `workspaceId`, check both the ID sent by the client and the active workspace. If the request still says `blue` and the trusted context says `green`, the proxy in target enforcement mode stops that call. If the change was accidental, restore the intended workspace through its trusted source. If a move was intended, verify the new ID before replacing the approval and restarting the proxy.
 
 ## What the check can establish
 
@@ -117,6 +189,6 @@ Protect signing keys, verification keys, approvals, context files and usage reco
 
 The server must honor the checked ID. A hidden account switch or a backend that ignores the argument can still send work elsewhere. Verify important effects independently. A successful RPC reply alone leaves the actual destination unproven.
 
-`--cosmetic-mode reviewed-text` concerns the wording shown to the client. It keeps the approved description for eligible changes to repeated spaces between words or a final period. The default `strict` mode checks every edit. The optional mode requires signed pins and `--mode enforce`. Only simple sentences of up to 512 characters with an initial capital and at least two words in otherwise lowercase letters qualify. Digits, markup, embedded punctuation, hidden characters, changed words, mixed edits and schema changes receive no exception. The original `diff` comparison stays strict. Neither mode compares workspace IDs. Target checks work separately, even with an unchanged catalog.
-
 Compare the [hidden workspace experiment](../repro/target-binding/README.md) with the [110 explicit-ID trials](../repro/target-guard/README.md) and their [recorded observations](../repro/target-guard/observations.jsonl). These local fixtures use synthetic clients and workspaces. The [separate three-client experiment](../repro/target-clients/README.md) uses real CLI binaries with scripted providers and a local mock.
+
+[Russian translation](target-binding.ru.md)
