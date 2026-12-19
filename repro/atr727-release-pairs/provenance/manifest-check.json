@@ -1,0 +1,24 @@
+{
+  "input": "manifest-only",
+  "source_sha256": "59f353c5df1745f823c5b8e1b99b5bbe5fdb3fa97906064d907d827eaae13b95",
+  "release_ids": 270,
+  "fixture_digests": 191,
+  "repeated_digest_groups": 37,
+  "releases_with_shared_digest": 116,
+  "release_index_rows": 5824,
+  "digest_index_rows": 4420,
+  "rows_lost_if_keyed_by_digest_index": 1404,
+  "pair_ids": 260,
+  "directed_edges": 251,
+  "rejected_mutations": [
+    "collapsed-releases",
+    "duplicated-row",
+    "missing-row",
+    "wrong-hash",
+    "wrong-tool",
+    "boolean-index",
+    "changed-label",
+    "collapsed-arms",
+    "reversed-edge"
+  ]
+}
