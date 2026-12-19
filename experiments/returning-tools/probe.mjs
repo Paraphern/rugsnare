@@ -173,8 +173,8 @@ else {
   for (const root of roots) {
     const cli = resolve(root, 'product/src/cli.js');
     const version = JSON.parse(fs.readFileSync(resolve(root, 'product/package.json'), 'utf8')).version;
-    assert.ok(['1.6.0', '1.8.0'].includes(version), 'Use the two documented checkouts');
-    if (candidate) assert.equal(version, '1.8.0', 'Pass the unreleased development checkout based on 1.8.0');
+    const versions = candidate ? ['1.8.0', '1.9.0-rc.1'] : ['1.6.0', '1.8.0'];
+    assert.ok(versions.includes(version), 'Use a documented checkout for the selected run');
     if (restart) {
       for (const scenario of ['same', 'revoked', 'text']) {
         console.log(JSON.stringify(await probe(cli, version, 'enforce', scenario, true)));
@@ -183,7 +183,7 @@ else {
     }
     for (const mode of ['enforce', 'observe']) {
       const scenarios = ['continuous', 'quiet-return', ...Object.keys(variants)];
-      if (mode === 'enforce' && version === '1.8.0') scenarios.push('revoked');
+      if (mode === 'enforce' && version !== '1.6.0') scenarios.push('revoked');
       for (const scenario of scenarios) console.log(JSON.stringify(await probe(cli, version, mode, scenario)));
       if (candidate && mode === 'enforce') {
         for (const scenario of scenarios) console.log(JSON.stringify(await probe(cli, version, mode, scenario, true)));
