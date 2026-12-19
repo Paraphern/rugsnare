@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.9.0-rc.1] - Candidate for review
+
+- Report matching returns on stdio and HTTP. Enforce complete discovery for return holds, recheck access before forwarding and compare advertised upstream routes.
+- Add a process-only hold and a durable, signed-baseline workflow for explicit review after a gap. Review never clears independent restrictions.
+- Compare actual inputs with both schemas in shadow mode. Allow a signed, read-only exception for a single top-level string enum expansion, limited to inputs accepted on both sides.
+- Check the visible structured result of the original request against the reviewed output schema on request. Record a verdict without payload values.
+- Add examples to the two diagnostic tool descriptions. Review both changes when pinning this server.
+- See [MIGRATION.md](MIGRATION.md) for staging, explicit rollback denials and recovery. No automatic changes to installed pins or published versions.
+
 ## [1.8.0] - 2026-12-18
 
 - Check the exact signed bytes used by the proxy and refuse changes to a signed baseline without the matching signer. Verify the configured HTTP endpoint before sending stored credentials.

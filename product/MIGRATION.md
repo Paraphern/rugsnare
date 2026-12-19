@@ -1,3 +1,27 @@
+# Testing 1.9.0-rc.1 from 1.8.0
+
+Keep 1.8.0 installed separately. Work in a protected test copy with disposable credentials and inert servers before making a deployment decision. Set `OLD` and `RC` to absolute paths to the two executables. Use the same reviewed project directory and launch configuration for both. Stop other writers first.
+
+1. With the stable executable run `"$OLD" diff --config servers.json`. Inspect any differences and stop on incomplete evidence. Preserve the client launch configuration, access profiles, verification keys, revocations and destination state separately.
+2. Run `"$RC" migrate check` and `"$RC" migrate backup`. Save the printed backup ID outside the deployment. The backup covers the pin file and its signature only. A first RC diff reports a policy version change. It does not establish that the catalog matches.
+3. Review the exact server builds with the operator. On the original signing machine run `"$RC" scan --config servers.json` only after review, including every pinned server. Check `"$RC" diff --config servers.json` again. If this project pins the RugSnare MCP server, review the new wording of `drift_feed_status` and `pins_report`.
+4. For durable holds, protect a fresh checkpoint directory outside ordinary backup restores. Export `RUGSNARE_RETURN_CHECKPOINT_DIR` with the same absolute path for every process. Initialize only a new scope with `"$RC" returns init --server catalog --scope team-a`. Supply the same access profile on every command when used. Check the actual launch first.
+
+```sh
+"$RC" doctor --runtime --name catalog --mode enforce --return-scope team-a --argument-mode shadow --review-output -- node server.js
+"$RC" run --name catalog --mode enforce --return-scope team-a --argument-mode shadow --review-output -- node server.js
+```
+
+Replace the example endpoint with the exact signed command or use the signed HTTP URL. Complete discovery through all pages. A newly initialized scope has no prior observation history. Carry pre-existing denials forward explicitly. Keep the signer separate from untrusted processes. See [return review and recovery](https://github.com/Paraphern/rugsnare/blob/review/runtime-1.9.0-rc.1/docs/return-store.md).
+
+## Roll back to 1.8.0
+
+Stop every client and proxy for the affected scopes. Use `"$RC" returns list --server catalog --scope team-a` for each scope and profile. Save the state and checkpoint separately. Map every outstanding hold to an explicit server and tool entry in the existing `.rugsnare/revocations.json`, preserving all other revocations. If several scopes share a name, deny it across those scopes on the older version. Include any restrictions that relied on the RC's route or argument checks. If the records are unreadable or equivalent restrictions cannot be enforced, leave the affected proxy stopped.
+
+Use `"$RC" migrate rollback "$BACKUP_ID" --confirm` with the trusted digest from step 2. Verify the restored pins and signature with `"$OLD" migrate check` and `"$OLD" diff --config servers.json`. Keep access controls and consumed grants current. Restore the reviewed 1.8.0 launch configuration without RC flags, verify denials on the test receiver and confirm an unaffected control before allowing traffic. An older binary cannot read return holds. Never silently discard them.
+
+---
+
 # Upgrading from RugSnare 1.7.3 to 1.8.0
 
 **Start with the old CLI and the server configuration you already reviewed.** A scan saves approved definitions. Running it just to clear a warning could accept changes you have not inspected.

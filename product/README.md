@@ -16,9 +16,27 @@ flights-search  (node ./server.js)
 rugsnare diff: DRIFT DETECTED (3 finding(s))   # exit 1 - CI fails
 ```
 
-## Returning tools in the development version
+## Testing 1.9.0-rc.1
 
-The changes in this section are unreleased. The published 1.8.0 CLI does not have this flag.
+This candidate runs from a local package or review checkout. Stable installations stay on 1.8.0. Use a disposable project first. See the [operator guide and test results](https://github.com/Paraphern/rugsnare/blob/review/runtime-1.9.0-rc.1/docs/1.9.0-rc.1.md) and the included [migration instructions](MIGRATION.md).
+
+```sh
+npm install --ignore-scripts --offline --no-save ./rugsnare-1.9.0-rc.1.tgz
+./node_modules/.bin/rugsnare version
+```
+
+For the commands below, replace `node product/src/cli.js` with that local executable when using the package. Put all proxy options before `--`.
+
+| Need | Operator choice |
+| --- | --- |
+| Review after a tool returns, including across restart | Initialize a [durable scope](https://github.com/Paraphern/rugsnare/blob/review/runtime-1.9.0-rc.1/docs/return-store.md) and launch with `--mode enforce --return-scope team-a`. |
+| Assess compatibility without changing access | Use `--argument-mode shadow` and inspect `argument-review` events. |
+| Keep a previously approved read working after one enum expands | [Check the operation and sign the precise pair](https://github.com/Paraphern/rugsnare/blob/review/runtime-1.9.0-rc.1/docs/argument-review.md) before using `--argument-mode verified-read`. The new choices remain unavailable. |
+| Check an actual structured response | Use [`--review-output`](https://github.com/Paraphern/rugsnare/blob/review/runtime-1.9.0-rc.1/docs/output-review.md). Warnings are advisory. The check never makes a second call. |
+
+A durable scope requires strict descriptions and allows argument mode `off` or `shadow`. Use a separate deployment to test a reviewed substitution. Keep explicit denials in force throughout.
+
+### Returning tools
 
 The live stdio and HTTP proxies now log `tool-returned` locally and write a `TOOL-RETURNED` notice when an approved tool matches its pin, disappears from a later complete list and comes back matching its pin. By default the normal access rules still apply. A changed definition continues to trigger the existing drift checks.
 
@@ -28,7 +46,7 @@ To keep the tool blocked, start a development checkout with signed, current pins
 node product/src/cli.js run --name catalog --mode enforce --hold-on-return -- node server.js
 ```
 
-With this option the hold starts as soon as the complete catalog confirms removal. It covers the first page of a return and survives subsequent listings and client handshakes. Review the server identity, access scope and current definition before restarting the proxy. The hold lasts only for this process. Restarting clears it even if no one reviewed the tool. Use revocation for a persistent denial.
+With this option the hold starts as soon as the complete catalog confirms removal. It covers the first page of a return and survives subsequent listings and client handshakes. Review the server identity, access scope and current definition before restarting the proxy. The hold lasts only for this process. Restarting clears it even if no one reviewed the tool. Use a durable scope to require return review across restarts. Use revocation for an unconditional denial.
 
 In enforce mode, a partial listing cannot restore a tool blocked by an earlier change, removal or invalid catalog. Finish all pages. After the upstream HTTP session ID changes, request a fresh list. With `--hold-on-return`, clients must also finish discovery at startup and on each refresh before making a call. The proxy rejects premature calls locally. It does not queue or replay them.
 
@@ -60,7 +78,7 @@ Our backtest over 66 consecutive version pairs of official `modelcontextprotocol
 
 Zero dependencies. Node >= 18. Nothing leaves your machine.
 
-> This guide covers RugSnare 1.8.0. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/CHANGELOG.md) for upgrade notes.
+> The following registry examples use stable RugSnare 1.8.0. For the release candidate, use the local installation above. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/CHANGELOG.md) for upgrade notes.
 
 ```bash
 npx rugsnare init                    # scaffold .rugsnare/, show discovered MCP configs
