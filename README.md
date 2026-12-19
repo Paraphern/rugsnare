@@ -97,6 +97,8 @@ The researchers modeled how operators would respond. The percentages measure how
 - [KyttoMCP’s Swift regression test](https://github.com/heyitsjakub/KyttoMCP/blob/f5220d2e160b78dfe9332f513a3e16da8d3f7dee/macos/KyttoCore/Tests/KyttoCoreTests/ContractGuardCorpusTests.swift#L5-L43) uses our key-order fixtures to check that reversing JSON object keys leaves a contract unchanged and that a field type change still registers.
 - [StillOS](https://github.com/StillOSdev/mcp-census-server/blob/70f65211289ed36a831e28eadb5ad6e13f7c7db5/RECONCILIATION-RUGSNARE.md#L33-L37) matched 9 of the 22 packages in our drift-watch corpus to its own data and compared 65 pairs of releases.
 
+[Development roadmap](docs/runtime-access-roadmap.md) · See how we will test returning tools, decisions that survive a restart and calls that fit both the approved and updated schemas.
+
 ## What a finding tells you
 
 A diff identifies a change in the contract exposed to the client. For example, a renamed tool can break an existing workflow even when both old and new implementations are benign. A change in a description can also warrant a security review. Determining intent or verifying what the implementation does requires separate evidence. An unchanged contract can still conceal a change in server behavior.

@@ -1,5 +1,7 @@
 # Future improvement notes
 
+See the [current runtime roadmap](runtime-access-roadmap.md) for the next implementation and release checks. The notes below preserve earlier proposals. In particular, pruning a saved scan and ending a runtime grant after removal are separate decisions.
+
 Working notes on what the current implementations leave on the table, and the
 next step for each. Written as we shipped the feature, so the rationale is
 not lost. (Public on purpose - this is a roadmap, not a secret.)
