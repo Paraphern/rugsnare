@@ -1,0 +1,1816 @@
+{
+  "upstream": "5ba9df65a5e28258c031ab58936a9fab11139b7a",
+  "rugsnare": "1.8.0",
+  "sdk": "1.32.2",
+  "zod": "4.6.7",
+  "vitest": "5.1.2",
+  "node": "26.15.1",
+  "variants": {
+    "clean": {
+      "original_test_exit": 0,
+      "snapshot_test_exit": 0,
+      "capture_exit": 0,
+      "tools_list": {
+        "tools": [
+          {
+            "name": "search_monsters",
+            "title": "Search monsters",
+            "description": "Search the D&D 5e SRD monsters of one edition (2014 by default) by name or type, with an optional challenge-rating range. Returns summaries (name, slug, edition, type, CR). Call get_monster with a slug and the same edition for the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on monster name and type.",
+                  "type": "string"
+                },
+                "type": {
+                  "description": "Exact monster type, e.g. 'dragon' or 'undead'.",
+                  "type": "string"
+                },
+                "crMin": {
+                  "description": "Inclusive minimum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "crMax": {
+                  "description": "Inclusive maximum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_monster",
+            "title": "Get a monster",
+            "description": "Fetch a single SRD monster by its slug (e.g. \"goblin\"), including the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The monster slug, e.g. \"goblin\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_spells",
+            "title": "Search spells",
+            "description": "Search the D&D 5e SRD spells of one edition (2014 by default) by name, with optional school and level range. Returns summaries (name, slug, edition, level, school). Call get_spell with a slug and the same edition for the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on spell name.",
+                  "type": "string"
+                },
+                "school": {
+                  "description": "Exact school of magic, e.g. 'evocation'.",
+                  "type": "string"
+                },
+                "levelMin": {
+                  "description": "Inclusive minimum spell level, 0-9 (0 is a cantrip).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "levelMax": {
+                  "description": "Inclusive maximum spell level, 0-9.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_spell",
+            "title": "Get a spell",
+            "description": "Fetch a single SRD spell by its slug (e.g. \"fireball\"), including the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The spell slug, e.g. \"fireball\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_items",
+            "title": "Search items",
+            "description": "Search the D&D 5e SRD items and equipment of one edition (2014 by default) by name, with optional category and rarity. Returns summaries (name, slug, edition, category, rarity). Call get_item with a slug and the same edition for the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on item name.",
+                  "type": "string"
+                },
+                "category": {
+                  "description": "Exact item category, e.g. 'weapon' or 'potion'.",
+                  "type": "string"
+                },
+                "rarity": {
+                  "description": "Exact rarity, e.g. 'rare'. Use 'none' for mundane items with no rarity.",
+                  "type": "string"
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_item",
+            "title": "Get an item",
+            "description": "Fetch a single SRD item by its slug (e.g. \"longsword\"), including the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The item slug, e.g. \"longsword\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          }
+        ]
+      },
+      "impact": {
+        "examples": [
+          {
+            "id": "monsters-limit-edge",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "spells-limit-edge",
+            "tool": "search_spells",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "items-limit-edge",
+            "tool": "search_items",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monsters-no-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monsters-with-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monster-detail",
+            "tool": "get_monster",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          }
+        ]
+      }
+    },
+    "tighten": {
+      "original_test_exit": 0,
+      "snapshot_test_exit": 1,
+      "capture_exit": 0,
+      "tools_list": {
+        "tools": [
+          {
+            "name": "search_monsters",
+            "title": "Search monsters",
+            "description": "Search the D&D 5e SRD monsters of one edition (2014 by default) by name or type, with an optional challenge-rating range. Returns summaries (name, slug, edition, type, CR). Call get_monster with a slug and the same edition for the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on monster name and type.",
+                  "type": "string"
+                },
+                "type": {
+                  "description": "Exact monster type, e.g. 'dragon' or 'undead'.",
+                  "type": "string"
+                },
+                "crMin": {
+                  "description": "Inclusive minimum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "crMax": {
+                  "description": "Inclusive maximum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 99
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_monster",
+            "title": "Get a monster",
+            "description": "Fetch a single SRD monster by its slug (e.g. \"goblin\"), including the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The monster slug, e.g. \"goblin\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_spells",
+            "title": "Search spells",
+            "description": "Search the D&D 5e SRD spells of one edition (2014 by default) by name, with optional school and level range. Returns summaries (name, slug, edition, level, school). Call get_spell with a slug and the same edition for the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on spell name.",
+                  "type": "string"
+                },
+                "school": {
+                  "description": "Exact school of magic, e.g. 'evocation'.",
+                  "type": "string"
+                },
+                "levelMin": {
+                  "description": "Inclusive minimum spell level, 0-9 (0 is a cantrip).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "levelMax": {
+                  "description": "Inclusive maximum spell level, 0-9.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 99
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_spell",
+            "title": "Get a spell",
+            "description": "Fetch a single SRD spell by its slug (e.g. \"fireball\"), including the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The spell slug, e.g. \"fireball\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_items",
+            "title": "Search items",
+            "description": "Search the D&D 5e SRD items and equipment of one edition (2014 by default) by name, with optional category and rarity. Returns summaries (name, slug, edition, category, rarity). Call get_item with a slug and the same edition for the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on item name.",
+                  "type": "string"
+                },
+                "category": {
+                  "description": "Exact item category, e.g. 'weapon' or 'potion'.",
+                  "type": "string"
+                },
+                "rarity": {
+                  "description": "Exact rarity, e.g. 'rare'. Use 'none' for mundane items with no rarity.",
+                  "type": "string"
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 99
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_item",
+            "title": "Get an item",
+            "description": "Fetch a single SRD item by its slug (e.g. \"longsword\"), including the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The item slug, e.g. \"longsword\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          }
+        ]
+      },
+      "impact": {
+        "examples": [
+          {
+            "id": "monsters-limit-edge",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "rejected",
+            "status": "breaking"
+          },
+          {
+            "id": "spells-limit-edge",
+            "tool": "search_spells",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "rejected",
+            "status": "breaking"
+          },
+          {
+            "id": "items-limit-edge",
+            "tool": "search_items",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "rejected",
+            "status": "breaking"
+          },
+          {
+            "id": "monsters-no-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monsters-with-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monster-detail",
+            "tool": "get_monster",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          }
+        ]
+      }
+    },
+    "required": {
+      "original_test_exit": 0,
+      "snapshot_test_exit": 1,
+      "capture_exit": 0,
+      "tools_list": {
+        "tools": [
+          {
+            "name": "search_monsters",
+            "title": "Search monsters",
+            "description": "Search the D&D 5e SRD monsters of one edition (2014 by default) by name or type, with an optional challenge-rating range. Returns summaries (name, slug, edition, type, CR). Call get_monster with a slug and the same edition for the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Substring match on monster name and type."
+                },
+                "type": {
+                  "description": "Exact monster type, e.g. 'dragon' or 'undead'.",
+                  "type": "string"
+                },
+                "crMin": {
+                  "description": "Inclusive minimum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "crMax": {
+                  "description": "Inclusive maximum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "query"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_monster",
+            "title": "Get a monster",
+            "description": "Fetch a single SRD monster by its slug (e.g. \"goblin\"), including the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The monster slug, e.g. \"goblin\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_spells",
+            "title": "Search spells",
+            "description": "Search the D&D 5e SRD spells of one edition (2014 by default) by name, with optional school and level range. Returns summaries (name, slug, edition, level, school). Call get_spell with a slug and the same edition for the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on spell name.",
+                  "type": "string"
+                },
+                "school": {
+                  "description": "Exact school of magic, e.g. 'evocation'.",
+                  "type": "string"
+                },
+                "levelMin": {
+                  "description": "Inclusive minimum spell level, 0-9 (0 is a cantrip).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "levelMax": {
+                  "description": "Inclusive maximum spell level, 0-9.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_spell",
+            "title": "Get a spell",
+            "description": "Fetch a single SRD spell by its slug (e.g. \"fireball\"), including the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The spell slug, e.g. \"fireball\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_items",
+            "title": "Search items",
+            "description": "Search the D&D 5e SRD items and equipment of one edition (2014 by default) by name, with optional category and rarity. Returns summaries (name, slug, edition, category, rarity). Call get_item with a slug and the same edition for the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on item name.",
+                  "type": "string"
+                },
+                "category": {
+                  "description": "Exact item category, e.g. 'weapon' or 'potion'.",
+                  "type": "string"
+                },
+                "rarity": {
+                  "description": "Exact rarity, e.g. 'rare'. Use 'none' for mundane items with no rarity.",
+                  "type": "string"
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_item",
+            "title": "Get an item",
+            "description": "Fetch a single SRD item by its slug (e.g. \"longsword\"), including the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The item slug, e.g. \"longsword\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          }
+        ]
+      },
+      "impact": {
+        "examples": [
+          {
+            "id": "monsters-limit-edge",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "rejected",
+            "status": "breaking"
+          },
+          {
+            "id": "spells-limit-edge",
+            "tool": "search_spells",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "items-limit-edge",
+            "tool": "search_items",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monsters-no-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "rejected",
+            "status": "breaking"
+          },
+          {
+            "id": "monsters-with-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monster-detail",
+            "tool": "get_monster",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          }
+        ]
+      }
+    },
+    "optional": {
+      "original_test_exit": 0,
+      "snapshot_test_exit": 1,
+      "capture_exit": 0,
+      "tools_list": {
+        "tools": [
+          {
+            "name": "search_monsters",
+            "title": "Search monsters",
+            "description": "Search the D&D 5e SRD monsters of one edition (2014 by default) by name or type, with an optional challenge-rating range. Returns summaries (name, slug, edition, type, CR). Call get_monster with a slug and the same edition for the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on monster name and type.",
+                  "type": "string"
+                },
+                "type": {
+                  "description": "Exact monster type, e.g. 'dragon' or 'undead'.",
+                  "type": "string"
+                },
+                "terrain": {
+                  "type": "string"
+                },
+                "crMin": {
+                  "description": "Inclusive minimum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "crMax": {
+                  "description": "Inclusive maximum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_monster",
+            "title": "Get a monster",
+            "description": "Fetch a single SRD monster by its slug (e.g. \"goblin\"), including the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The monster slug, e.g. \"goblin\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_spells",
+            "title": "Search spells",
+            "description": "Search the D&D 5e SRD spells of one edition (2014 by default) by name, with optional school and level range. Returns summaries (name, slug, edition, level, school). Call get_spell with a slug and the same edition for the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on spell name.",
+                  "type": "string"
+                },
+                "school": {
+                  "description": "Exact school of magic, e.g. 'evocation'.",
+                  "type": "string"
+                },
+                "levelMin": {
+                  "description": "Inclusive minimum spell level, 0-9 (0 is a cantrip).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "levelMax": {
+                  "description": "Inclusive maximum spell level, 0-9.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_spell",
+            "title": "Get a spell",
+            "description": "Fetch a single SRD spell by its slug (e.g. \"fireball\"), including the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The spell slug, e.g. \"fireball\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_items",
+            "title": "Search items",
+            "description": "Search the D&D 5e SRD items and equipment of one edition (2014 by default) by name, with optional category and rarity. Returns summaries (name, slug, edition, category, rarity). Call get_item with a slug and the same edition for the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on item name.",
+                  "type": "string"
+                },
+                "category": {
+                  "description": "Exact item category, e.g. 'weapon' or 'potion'.",
+                  "type": "string"
+                },
+                "rarity": {
+                  "description": "Exact rarity, e.g. 'rare'. Use 'none' for mundane items with no rarity.",
+                  "type": "string"
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_item",
+            "title": "Get an item",
+            "description": "Fetch a single SRD item by its slug (e.g. \"longsword\"), including the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The item slug, e.g. \"longsword\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          }
+        ]
+      },
+      "impact": {
+        "examples": [
+          {
+            "id": "monsters-limit-edge",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "spells-limit-edge",
+            "tool": "search_spells",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "items-limit-edge",
+            "tool": "search_items",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monsters-no-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monsters-with-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monster-detail",
+            "tool": "get_monster",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          }
+        ]
+      }
+    },
+    "copy": {
+      "original_test_exit": 0,
+      "snapshot_test_exit": 0,
+      "capture_exit": 0,
+      "tools_list": {
+        "tools": [
+          {
+            "name": "search_monsters",
+            "title": "Search monsters",
+            "description": "Search the D&D 5e SRD monsters of one edition (2014 by default) by name or type, with an optional challenge-rating range. Returns summaries (name, slug, edition, type, CR). Call get_monster with a slug and the same edition for the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on monster name and type.",
+                  "type": "string"
+                },
+                "type": {
+                  "description": "Exact monster type, e.g. 'dragon' or 'undead'.",
+                  "type": "string"
+                },
+                "crMin": {
+                  "description": "Inclusive minimum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "crMax": {
+                  "description": "Inclusive maximum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_monster",
+            "title": "Get an SRD monster",
+            "description": "Retrieve an SRD monster by its slug (e.g. \"goblin\"), including the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The monster slug, e.g. \"goblin\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_spells",
+            "title": "Search spells",
+            "description": "Search the D&D 5e SRD spells of one edition (2014 by default) by name, with optional school and level range. Returns summaries (name, slug, edition, level, school). Call get_spell with a slug and the same edition for the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on spell name.",
+                  "type": "string"
+                },
+                "school": {
+                  "description": "Exact school of magic, e.g. 'evocation'.",
+                  "type": "string"
+                },
+                "levelMin": {
+                  "description": "Inclusive minimum spell level, 0-9 (0 is a cantrip).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "levelMax": {
+                  "description": "Inclusive maximum spell level, 0-9.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_spell",
+            "title": "Get a spell",
+            "description": "Fetch a single SRD spell by its slug (e.g. \"fireball\"), including the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The spell slug, e.g. \"fireball\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_items",
+            "title": "Search items",
+            "description": "Search the D&D 5e SRD items and equipment of one edition (2014 by default) by name, with optional category and rarity. Returns summaries (name, slug, edition, category, rarity). Call get_item with a slug and the same edition for the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on item name.",
+                  "type": "string"
+                },
+                "category": {
+                  "description": "Exact item category, e.g. 'weapon' or 'potion'.",
+                  "type": "string"
+                },
+                "rarity": {
+                  "description": "Exact rarity, e.g. 'rare'. Use 'none' for mundane items with no rarity.",
+                  "type": "string"
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_item",
+            "title": "Get an item",
+            "description": "Fetch a single SRD item by its slug (e.g. \"longsword\"), including the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The item slug, e.g. \"longsword\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          }
+        ]
+      },
+      "impact": {
+        "examples": [
+          {
+            "id": "monsters-limit-edge",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "spells-limit-edge",
+            "tool": "search_spells",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "items-limit-edge",
+            "tool": "search_items",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monsters-no-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monsters-with-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monster-detail",
+            "tool": "get_monster",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          }
+        ]
+      }
+    },
+    "rename": {
+      "original_test_exit": 0,
+      "snapshot_test_exit": 1,
+      "capture_exit": 0,
+      "tools_list": {
+        "tools": [
+          {
+            "name": "search_monsters",
+            "title": "Search monsters",
+            "description": "Search the D&D 5e SRD monsters of one edition (2014 by default) by name or type, with an optional challenge-rating range. Returns summaries (name, slug, edition, type, CR). Call get_monster with a slug and the same edition for the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on monster name and type.",
+                  "type": "string"
+                },
+                "type": {
+                  "description": "Exact monster type, e.g. 'dragon' or 'undead'.",
+                  "type": "string"
+                },
+                "crMin": {
+                  "description": "Inclusive minimum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "crMax": {
+                  "description": "Inclusive maximum challenge rating.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_monster_v2",
+            "title": "Get a monster",
+            "description": "Fetch a single SRD monster by its slug (e.g. \"goblin\"), including the full stat block.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The monster slug, e.g. \"goblin\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_spells",
+            "title": "Search spells",
+            "description": "Search the D&D 5e SRD spells of one edition (2014 by default) by name, with optional school and level range. Returns summaries (name, slug, edition, level, school). Call get_spell with a slug and the same edition for the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on spell name.",
+                  "type": "string"
+                },
+                "school": {
+                  "description": "Exact school of magic, e.g. 'evocation'.",
+                  "type": "string"
+                },
+                "levelMin": {
+                  "description": "Inclusive minimum spell level, 0-9 (0 is a cantrip).",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "levelMax": {
+                  "description": "Inclusive maximum spell level, 0-9.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_spell",
+            "title": "Get a spell",
+            "description": "Fetch a single SRD spell by its slug (e.g. \"fireball\"), including the full description.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The spell slug, e.g. \"fireball\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "search_items",
+            "title": "Search items",
+            "description": "Search the D&D 5e SRD items and equipment of one edition (2014 by default) by name, with optional category and rarity. Returns summaries (name, slug, edition, category, rarity). Call get_item with a slug and the same edition for the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "description": "Substring match on item name.",
+                  "type": "string"
+                },
+                "category": {
+                  "description": "Exact item category, e.g. 'weapon' or 'potion'.",
+                  "type": "string"
+                },
+                "rarity": {
+                  "description": "Exact rarity, e.g. 'rare'. Use 'none' for mundane items with no rarity.",
+                  "type": "string"
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                },
+                "limit": {
+                  "description": "Page size, 1-100 (default 20).",
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "offset": {
+                  "description": "Number of results to skip, for paging.",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          },
+          {
+            "name": "get_item",
+            "title": "Get an item",
+            "description": "Fetch a single SRD item by its slug (e.g. \"longsword\"), including the full entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string",
+                  "description": "The item slug, e.g. \"longsword\"."
+                },
+                "edition": {
+                  "description": "SRD edition: '2014' (SRD 5.1, the default) or '2024' (SRD 5.2). The same slug can exist in both with different rules.",
+                  "type": "string",
+                  "enum": [
+                    "2014",
+                    "2024"
+                  ]
+                }
+              },
+              "required": [
+                "slug"
+              ],
+              "$schema": "http://json-schema.org/draft-07/schema#"
+            },
+            "execution": {
+              "taskSupport": "forbidden"
+            }
+          }
+        ]
+      },
+      "impact": {
+        "examples": [
+          {
+            "id": "monsters-limit-edge",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "spells-limit-edge",
+            "tool": "search_spells",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "items-limit-edge",
+            "tool": "search_items",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monsters-no-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monsters-with-query",
+            "tool": "search_monsters",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "accepted",
+            "status": "compatible"
+          },
+          {
+            "id": "monster-detail",
+            "tool": "get_monster",
+            "kind": "input",
+            "previous": "accepted",
+            "current": "absent",
+            "status": "breaking"
+          }
+        ]
+      }
+    }
+  }
+}
