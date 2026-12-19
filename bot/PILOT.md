@@ -8,10 +8,16 @@ The hourly job checks up to 20 recently updated open PRs targeting the default b
 
 ## Get the result without contacting us
 
-1. Use a public non-fork test repository. Copy [this synthetic snapshot](https://github.com/Paraphern/rugsnare-review-example/blob/main/.rugsnare/review.json) to `.rugsnare/review.json` on your default branch. The two top-level booleans reviewPullRequests and publishReviewSummary must both be true to share a public result. See [data practices](PRIVACY.md).
-2. After installation, open a non-draft PR from the same repo. Rename the input field name to username in properties and required only. Leave the saved example unchanged.
-3. After the hourly run, open `https://rugsnare-results.rugsnare.workers.dev/v1/OWNER/REPOSITORY/PR_NUMBER`. Replace the three placeholders. Match both commit IDs. Expect breaking and one broken example. Restore the original input while leaving a whitespace-only diff. Expect unchanged and zero broken examples after refresh. A 404 is not a pass.
-4. Results are public and expire 24 hours after the last refresh. Do not include production data. Private repositories never publish summaries. Use the offline comparison below instead.
+Use the [three ready-to-copy files and step-by-step guide](https://github.com/Paraphern/rugsnare/tree/a478664b0664951a6bfab2cda39fa1dee20e7e76/bot/try-app). No terminal, token, MCP server or workflow is required for the hosted test.
+
+1. Read the [permissions and data practices](PRIVACY.md). Use one disposable public repository that you own, with no secrets or production data. Forks are skipped. Commit `public-base.json` as `.rugsnare/review.json` on the default branch. The two flags `reviewPullRequests` and `publishReviewSummary` opt you into scheduled checks and a public JSON result. Private repositories never publish summaries.
+2. [Install the App](https://github.com/apps/rugsnare/installations/new) with **Only select repositories** and choose just this test repository. **After installation**, replace the file with `renamed.json` on a new branch in this repository. Open a non-draft PR targeting the default branch.
+3. Open `https://rugsnare-results.rugsnare.workers.dev/v1/OWNER/REPOSITORY/PR_NUMBER` with your own values. Check the report time and match both commit IDs against GitHub. Expect `breaking` with 1 of 1 examples broken. Save the outcome before continuing.
+4. Replace the file with `restored.json` on the same PR branch. A formatting difference keeps the PR open for comparison. Wait for a new report matching both commits. Expect `unchanged` with 0 of 1 broken.
+
+The hourly schedule can be delayed. A missing report, a 404 or a stale commit ID gives no verdict. Public results expire 24 hours after the last refresh. Remove the test repository from the installation to stop access.
+
+To volunteer or share aggregate results, use the [existing pilot thread](https://github.com/Paraphern/rugsnare/issues/62). Indicate whether you saw both reports or where the test stopped. Keep private details out of the thread.
 
 ## Preview before installation
 
