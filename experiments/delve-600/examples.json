@@ -1,0 +1,8 @@
+[
+  {"id":"monsters-limit-edge","tool":"search_monsters","arguments":{"limit":100}},
+  {"id":"spells-limit-edge","tool":"search_spells","arguments":{"limit":100}},
+  {"id":"items-limit-edge","tool":"search_items","arguments":{"limit":100}},
+  {"id":"monsters-no-query","tool":"search_monsters","arguments":{}},
+  {"id":"monsters-with-query","tool":"search_monsters","arguments":{"query":"goblin","limit":20}},
+  {"id":"monster-detail","tool":"get_monster","arguments":{"slug":"goblin"}}
+]
