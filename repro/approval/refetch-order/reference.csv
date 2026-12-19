@@ -1,0 +1,13 @@
+client,version,route,condition,n,before,after_only,no_refetch,no_second_call,explicit_denial,accepted
+claude,2.1.273,direct,contract-edit,40,40,0,0,0,0,40
+claude,2.1.273,direct,order-control,20,20,0,0,0,0,20
+claude,2.1.273,proxy,contract-edit,40,40,0,0,0,40,0
+claude,2.1.273,proxy,order-control,20,20,0,0,0,0,20
+codex,0.164.0,direct,contract-edit,40,0,0,40,0,0,40
+codex,0.164.0,direct,order-control,20,0,0,20,0,0,20
+codex,0.164.0,proxy,contract-edit,40,0,0,40,0,40,0
+codex,0.164.0,proxy,order-control,20,0,0,20,0,0,20
+copilot,1.0.114,direct,contract-edit,40,40,0,0,0,0,40
+copilot,1.0.114,direct,order-control,20,20,0,0,0,0,20
+copilot,1.0.114,proxy,contract-edit,40,0,2,0,38,2,0
+copilot,1.0.114,proxy,order-control,20,20,0,0,0,0,20
