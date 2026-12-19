@@ -1,0 +1,30 @@
+{
+  "reviewPullRequests": true,
+  "publishReviewSummary": true,
+  "tools": [
+    {
+      "name": "greet",
+      "description": "Return a greeting",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "id": "one",
+      "tool": "greet",
+      "arguments": {
+        "name": "Ada"
+      }
+    }
+  ]
+}
