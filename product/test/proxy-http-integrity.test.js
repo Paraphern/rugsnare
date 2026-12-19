@@ -370,3 +370,62 @@ test('HTTP a reused cursor cannot splice an old page into a newer catalog', { ti
   assert.equal(received.at(-1), 7);
   assert.equal(returns(cwd).length, 0);
 });
+
+test('HTTP session replacement requires fresh discovery before dispatch', async t => {
+  const { send, received } = await harness(t, ({ id, method }, res) => {
+    if (method === 'initialize') {
+      res.setHeader('mcp-session-id', id < 5 ? 'session-a' : 'session-b');
+      return reply(id, { protocolVersion: '2025-06-18', capabilities: { tools: {} },
+        serverInfo: { name: 'fixture', version: '1' } });
+    }
+    return reply(id, method === 'tools/list' ? { tools: [read, find] } : { content: [] });
+  });
+  const init = id => send({ jsonrpc: '2.0', id, method: 'initialize', params: {} });
+  assert.ok((await init(1)).result);
+  assert.ok((await send(list(2))).result);
+  assert.ok((await init(3)).result);
+  assert.ok((await send(call(4))).result);
+  assert.ok((await init(5)).result);
+  const stale = await send(call(6));
+  assert.ok((await send(list(7))).result);
+  assert.ok((await send(call(8))).result);
+  assert.deepEqual(received, [1, 2, 3, 4, 5, 7, 8]);
+  assert.equal(stale.error?.data.reason, 'catalog-unavailable');
+});
+
+test('HTTP ambiguous catalogs must not cause removals', async t => {
+  const { send, cwd } = await harness(t, ({ id }) =>
+    reply(id, { tools: id === 1 ? [read, find] : id === 2 ? [find, find] : [find] }));
+  const removals = () => readEvents(cwd).filter(e => e.status === 'REMOVED' && e.tool === 'read');
+  await send(list(1));
+  await send(list(2));
+  assert.equal(removals().length, 0);
+  await send(list(3));
+  assert.equal(removals().length, 1);
+});
+
+test('HTTP pending discovery on one proxy cannot affect its namesake on another', { timeout: 5000 }, async t => {
+  let entered, finish;
+  const started = new Promise(resolve => { entered = resolve; });
+  const gate = new Promise(resolve => { finish = resolve; });
+  const options = { holdOnReturn: true };
+  const a = await harness(t, async ({ id, method }) => {
+    if (method === 'tools/call') return reply(id, { content: [] });
+    if (id === 2) { entered(); await gate; return reply(id, { tools: [changed, find] }); }
+    return reply(id, { tools: [read, find] });
+  }, 'enforce', options);
+  const b = await harness(t, ({ id, method }) =>
+    reply(id, method === 'tools/list' ? { tools: [read, find] } : { content: [] }), 'enforce', options);
+  await a.send(list(1));
+  await b.send(list(1));
+  const pending = a.send(list(2));
+  await started;
+  try {
+    assert.equal((await a.send(call(3))).error?.data.reason, 'catalog-refreshing');
+    assert.ok((await b.send(call(3))).result);
+  } finally { finish(); await pending; }
+  assert.equal((await a.send(call(4))).error?.data.reason, 'contract-changed');
+  assert.ok((await a.send(call(5, 'find'))).result);
+  assert.deepEqual(a.received, [1, 2, 5]);
+  assert.deepEqual(b.received, [1, 3]);
+});

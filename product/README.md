@@ -30,6 +30,10 @@ node product/src/cli.js run --name catalog --mode enforce --hold-on-return -- no
 
 With this option the hold starts as soon as the complete catalog confirms removal. It covers the first page of a return and survives subsequent listings and client handshakes. Review the server identity, access scope and current definition before restarting the proxy. The hold lasts only for this process. Restarting clears it even if no one reviewed the tool. Use revocation for a persistent denial.
 
+In enforce mode, a partial listing cannot restore a tool blocked by an earlier change, removal or invalid catalog. Finish all pages. After the upstream HTTP session ID changes, request a fresh list. With `--hold-on-return`, clients must also finish discovery at startup and on each refresh before making a call. The proxy rejects premature calls locally. It does not queue or replay them.
+
+When a tool advertises `app.1mcp/route`, the proxy compares its server and original upstream identity with the approved route for that public name. A changed, added, missing or malformed route triggers drift even when the main tool hash matches. The server supplies this metadata. It cannot prove which backend actually executed a call.
+
 Keep one discovery scope per proxy. Only complete listings count, with at most 100 pages and 10,000 names per observation. A call alone cannot establish presence. Unfinished, failed or ambiguous listings cannot establish a gap. The proxy cannot detect a removal it never observed or a backend change behind an identical definition.
 
 The development MCP server also adds example inputs to the descriptions of `drift_feed_status` and `pins_report`. If you pin RugSnare itself, review both text changes before adopting this version.

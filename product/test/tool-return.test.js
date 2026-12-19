@@ -88,11 +88,12 @@ function rig(t, transport, mode, { server = 'lab', baseline = item, ...settings 
     return response;
   }
   return {
-    list: (tools, cursor, nextCursor) => rpc('tools/list', { cursor }, { tools, nextCursor }),
+    list: (tools, cursor, nextCursor, _meta) => rpc('tools/list', { cursor }, { tools, nextCursor, _meta }),
     error: cursor => rpc('tools/list', { cursor }, null, { code: -32000, message: 'Unavailable' }),
     failedInit: () => rpc('initialize', {}, null, { code: -32600, message: 'Already initialized' }),
     init: () => rpc('initialize', {}, { capabilities: {}, serverInfo: { name: 'test', version: '1' } }),
     call: (name = 'lookup') => rpc('tools/call', { name, arguments: {} }, { content: [], tools: [] }),
+    alerts: () => readEvents(cwd).filter(e => e.kind === 'rugsnare.alert' && e.status === 'DRIFT'),
     notices: (tool = 'lookup') => readEvents(cwd).filter(e => e.kind === 'tool-returned' && e.tool === tool),
     calls: () => requests.filter(q => q.method === 'tools/call').length,
     revoke: () => writeFileSync(join(cwd, '.rugsnare', 'revocations.json'),
@@ -298,3 +299,213 @@ test('stdio internal refresh commits only complete pages including an empty cata
   assert.equal(r.calls(), 1);
   r.unchanged();
 });
+
+for (const transport of ['stdio', 'http']) {
+  for (const prior of ['drift', 'absent', 'invalid']) {
+    test(transport + ' only a complete list can restore access after ' + prior, async t => {
+      const r = rig(t, transport, 'enforce');
+      await r.list([item, other]);
+      if (prior === 'drift') await r.list([changed, other]);
+      if (prior === 'absent') await r.list([other]);
+      if (prior === 'invalid') assert.ok((await r.list(null)).error);
+      assert.ok((await r.call()).error);
+      assert.equal(r.calls(), 0);
+
+      await r.list([item], undefined, 'tail');
+      const partial = await r.call();
+      const pageError = await r.error('tail');
+      const failed = await r.call();
+      const sentEarly = r.calls();
+      assert.equal(pageError.error.code, -32000);
+      assert.equal(r.notices().length, 0);
+      assert.deepEqual({ partial: !!partial.error, failed: !!failed.error, sentEarly },
+        { partial: true, failed: true, sentEarly: 0 });
+
+      await r.list([item], undefined, 'tail');
+      await r.list([other], 'tail');
+      assert.ok((await r.call()).result);
+      assert.ok((await r.call('other')).result);
+      assert.equal(r.calls(), 2);
+      assert.equal(r.notices().length, Number(prior === 'absent'));
+      r.unchanged();
+    });
+  }
+}
+
+for (const transport of ['stdio', 'http']) {
+  for (const bad of ['cursor cycle', 'duplicate']) {
+    test(transport + ' prior drift survives an ambiguous listing with ' + bad, async t => {
+      const r = rig(t, transport, 'enforce');
+      await r.list([changed, other]);
+      assert.equal((await r.call()).error.data.reason, 'contract-changed');
+      await r.list([item], undefined, 'a');
+      if (bad === 'duplicate') {
+        await r.list([item], 'a');
+      } else {
+        await r.list([], 'a', 'b');
+        await r.list([], 'b', 'a');
+        await r.list([other], 'a');
+      }
+      const ambiguous = await r.call();
+      await r.list([other], undefined, 'a');
+      await r.list([item], 'a');
+      assert.ok((await r.call()).result);
+      assert.equal(r.calls(), 1);
+      assert.ok(ambiguous.error);
+      assert.deepEqual(r.notices(), []);
+      r.unchanged();
+    });
+  }
+}
+
+const pageMeta = status => ({ 'app.1mcp/capability-pagination': status });
+for (const transport of ['stdio', 'http']) {
+  test(transport + ' an explicitly incomplete catalog cannot prove a gap or reopen access', async t => {
+    const r = rig(t, transport, 'enforce', { holdOnReturn: true });
+    await r.list([item, other]);
+    for (const status of [{ partial: true }, { complete: false }]) {
+      const bad = await r.list([other], undefined, undefined, pageMeta(status));
+      assert.equal(bad.error?.data.reason, 'catalog-unavailable');
+      await r.list([item], undefined, 'tail');
+      assert.ok((await r.call()).error);
+      await r.list([other], 'tail');
+      assert.ok((await r.call()).result);
+    }
+    assert.equal(r.calls(), 2);
+    assert.deepEqual(r.notices(), []);
+    r.unchanged();
+  });
+
+  test(transport + ' a failed page cannot clear drift learned before the failure', async t => {
+    const r = rig(t, transport, 'enforce');
+    await r.list([item, other]);
+    await r.list([changed, other], undefined, 'tail');
+    await r.error('tail');
+    await r.list([item, other], undefined, 'new');
+    assert.ok((await r.call()).error);
+    assert.ok((await r.call('other')).result);
+    await r.list([], 'new');
+    assert.ok((await r.call()).result);
+    assert.equal(r.calls(), 2);
+    r.unchanged();
+  });
+}
+
+test('stdio invalid internal snapshots do not imply absence or restore access', async t => {
+  const r = rig(t, 'stdio', 'enforce', { holdOnReturn: true });
+  await r.list([item, other]);
+  for (const pages of [
+    [{ tools: [other], _meta: pageMeta({ partial: true }) }],
+    [{ tools: [item], nextCursor: 'tail' }, { tools: [item, other] }],
+  ]) {
+    r.notify(pages);
+    assert.equal((await r.call()).error?.data.reason, 'catalog-unavailable');
+    r.notify([{ tools: [item, other] }]);
+    assert.ok((await r.call()).result);
+  }
+  assert.equal(r.calls(), 2);
+  assert.deepEqual(r.notices(), []);
+  r.unchanged();
+});
+
+function routed(server, upstreamIdentity) {
+  return { ...item, _meta: { 'app.1mcp/route': { kind: 'tools', server, upstreamIdentity } } };
+}
+
+for (const transport of ['stdio', 'http']) {
+  const source = routed('one', 'original');
+  for (const [label, baseline, next] of [
+    ['server', source, routed('two', 'original')],
+    ['original name', source, routed('one', 'renamed')],
+    ['removed', source, item],
+    ['added', item, source],
+    ['malformed', item, routed('one', '')],
+  ]) {
+    test(transport + ' pending call does not inherit approval after a route change — ' + label, async t => {
+      const r = rig(t, transport, 'enforce', { baseline });
+      assert.equal(toolHash(baseline), toolHash(next));
+      await r.list([baseline, other]);
+      const pending = delayedCall(r);
+      await r.list([other], undefined, 'last');
+      await r.list([next], 'last');
+      assert.equal((await pending()).error?.data.reason, 'contract-changed');
+      assert.equal(r.calls(), 0);
+      assert.equal(r.alerts().at(-1)?.driftType, 'ROUTE');
+      assert.ok((await r.call('other')).result);
+      await r.list([baseline, other]);
+      assert.ok((await r.call()).result);
+      assert.equal(r.calls(), 2);
+      r.unchanged();
+    });
+  }
+
+  for (const scenario of ['unchanged', 'reordered', 'description', 'return', 'revoked', 'expired']) {
+    test(transport + ' call sent after client wait — ' + scenario, async t => {
+      const r = rig(t, transport, 'enforce', { baseline: source, holdOnReturn: true, approvalMaxAge: 600 });
+      await r.list([source, other]);
+      const pending = delayedCall(r);
+      if (scenario === 'return') await r.list([other]);
+      const { name, inputSchema, description, _meta } = source;
+      const current = scenario === 'reordered' ? { _meta, inputSchema, description, name } :
+        scenario === 'description' ? { ...source, description: changed.description } : source;
+      await r.list([other], undefined, 'end');
+      await r.list([current], 'end');
+      assert.ok((await r.call('other')).result);
+      if (scenario === 'revoked') r.revoke();
+      if (scenario === 'expired') {
+        const later = Date.now() + 601000;
+        t.mock.method(Date, 'now', () => later);
+      }
+      const reason = { description: 'contract-changed', return: 'tool-returned',
+        revoked: 'tool-revoked', expired: 'approval-expired' }[scenario];
+      const result = await pending();
+      if (reason) assert.equal(result.error?.data.reason, reason);
+      else assert.ok(result.result);
+      assert.equal(r.calls(), reason ? 1 : 2);
+      r.unchanged();
+    });
+  }
+}
+
+// The prompt belongs to the client. Only the eventual message crosses the proxy.
+function delayedCall(r) {
+  let resume;
+  const wait = new Promise(resolve => { resume = resolve; });
+  const reply = wait.then(() => r.call());
+  return () => { resume(); return reply; };
+}
+
+for (const transport of ['stdio', 'http']) {
+  test(transport + ' route changes preserve the existing schema drift grade', async t => {
+    const r = rig(t, transport, 'enforce');
+    const inputSchema = { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] };
+    await r.list([{ ...item, inputSchema }]);
+    assert.equal(r.alerts().at(-1)?.driftType, 'BREAKING');
+    await r.list([{ ...routed('two', 'original'), inputSchema }]);
+    assert.equal(r.alerts().at(-1)?.routeChanged, true);
+    assert.equal(r.alerts().at(-1)?.driftType, 'BREAKING');
+    assert.equal((await r.call()).error?.data.reason, 'contract-changed');
+    assert.equal(r.calls(), 0);
+  });
+}
+
+for (const transport of ['stdio', 'http']) {
+  test(transport + ' return holds require complete discovery and recover after an RPC error', async t => {
+    const r = rig(t, transport, 'enforce', { holdOnReturn: true });
+    assert.equal((await r.call()).error?.data.reason, 'catalog-unavailable');
+    await r.list([item, other]);
+    assert.ok((await r.call()).result);
+    await r.list([item], undefined, 'tail');
+    assert.equal((await r.call()).error?.data.reason, 'catalog-refreshing');
+    await r.error('tail');
+    assert.equal((await r.call()).error?.data.reason, 'catalog-unavailable');
+    await r.list([item, other]);
+    await r.error();
+    assert.equal((await r.call()).error?.data.reason, 'catalog-unavailable');
+    await r.list([item, other]);
+    assert.ok((await r.call()).result);
+    assert.equal(r.calls(), 2);
+    assert.deepEqual(r.notices(), []);
+    r.unchanged();
+  });
+}

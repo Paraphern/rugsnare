@@ -1,4 +1,5 @@
-import { createReturnGuard } from './tool-return.js';
+import { validToolPage } from './tool-pages.js';
+import { createReturnGuard, routeChanged } from './tool-return.js';
 import { prepareTargets } from './targets.js';
 import { comparePresentation } from './presentation.js';
 import readline from 'node:readline';
@@ -98,13 +99,13 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     streams.server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: refresh.id, method: 'tools/list', params }) + '\n');
   }
   function invalidate() {
-    returns.abandon();
+    returns.invalidate();
     appliedGeneration = ++generation;
     nextCursor = undefined;
     snapshot = new Set();
     refreshFailed = false;
     if (refresh) clearTimeout(refresh.timer);
-    refresh = { hostUpdated: false, hostCompleted: false, tools: [], cursors: new Set(), timer: setTimeout(() => {
+    refresh = { hostUpdated: false, hostCompleted: false, tools: [], names: new Set(), cursors: new Set(), timer: setTimeout(() => {
       refresh = null;
       refreshFailed = true;
       writeErr('[rugsnare] Catalog refresh timed out. Calls remain blocked. Check the server and reconnect.');
@@ -270,6 +271,9 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           }
         }
 
+        const catalogBlock = returns.check(msg.params.name, generation, appliedGeneration);
+        if (catalogBlock) return reject(msg, catalogBlock);
+
         // loop/stuck signal: same tool + same arguments, repeatedly, nothing else between
         if (LOOP_THRESHOLD > 0) {
           const fingerprint = crypto.createHash('sha256')
@@ -412,9 +416,14 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       if (!refresh || msg.id !== refresh.id) return;
       const page = msg.result?.tools;
       const cursor = msg.result?.nextCursor;
-      if (responseStatus(msg, msg.id) !== 'result-received' || !Array.isArray(page)
+      if (responseStatus(msg, msg.id) !== 'result-received' || !validToolPage(msg.result)
           || !page.every(validTool)
           || refresh.tools.length + page.length > 10000
+          || page.some(t => {
+            if (refresh.names.has(t.name)) return true;
+            refresh.names.add(t.name);
+            return false;
+          })
           || (cursor !== undefined && (typeof cursor !== 'string' || !cursor || refresh.cursors.has(cursor) || refresh.cursors.size >= 99))) {
         clearTimeout(refresh.timer);
         refresh = null;
@@ -477,14 +486,14 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       const status = responseStatus(msg, msg.id);
       appliedGeneration = listing.generation;
       if (status === 'rpc-error') {
-        returns.abandon();
+        returns.failed();
         nextCursor = undefined;
       } else {
         if (refresh) refresh.hostUpdated = true;
         const cursor = msg.result?.nextCursor;
-        if (status !== 'result-received' || !Array.isArray(msg.result?.tools) || !msg.result.tools.every(validTool)
+        if (status !== 'result-received' || !validToolPage(msg.result) || !msg.result.tools.every(validTool)
             || (cursor != null && (typeof cursor !== 'string' || !cursor || cursor === listing.cursor))) {
-          returns.abandon();
+          returns.invalidate();
           catalogFailed = true;
           declaredTools.clear();
           nextCursor = undefined;
@@ -545,7 +554,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
 
     function observeCatalog(verdicts) {
       if (internal) {
-        if (!newerCompleteList) returns.snapshot(verdicts);
+        if (!newerCompleteList) returns.snapshot(verdicts, newerHostList);
       } else if (returns.page(verdicts, listing.cursor, msg.result.nextCursor) && refresh) {
         refresh.hostCompleted = true;
       }
@@ -559,7 +568,9 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // behavioral hints changed (e.g. readOnlyHint:true -> destructive) - still drift
         const outputFlip = Boolean(pin) && (pin.outputHash ?? null) !== computeOutputHash(tool);
         const annFlip = Boolean(pin) && pin.hash === hash && pin.annotations !== undefined && !annotationsEqual(pin.annotations, tool.annotations);
-        return { tool, hash, pin, annFlip, outputFlip, status: !pin ? 'NEW' : pin.hash !== hash || outputFlip ? 'DRIFT' : annFlip ? 'DRIFT' : 'UNCHANGED' };
+        const routeFlip = Boolean(pin) && routeChanged(pin, tool);
+        const status = !pin ? 'NEW' : pin.hash !== hash || outputFlip || annFlip || routeFlip ? 'DRIFT' : 'UNCHANGED';
+        return { tool, hash, pin, annFlip, outputFlip, routeFlip, status };
       });
 
       observeCatalog(verdicts);
@@ -570,14 +581,17 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           pinsDirty = !access.signed;
           alert('NEW', v.tool.name, { hash: v.hash }); // alert in every mode: enforce quarantines, but the human must still hear it
         } else if (v.status === 'DRIFT') {
-          if (v.outputFlip && v.pin.hash === v.hash && !v.annFlip) {
-            alert('DRIFT', v.tool.name, { driftType: v.pin.outputHash == null ? 'NOTATION' : 'BREAKING', oldHash: v.pin.hash, hash: v.hash, outputSchemaChanged: true });
+          const route = v.routeFlip ? { routeChanged: true } : {};
+          if (v.routeFlip && !v.annFlip && !v.outputFlip && v.pin.hash === v.hash) {
+            alert('DRIFT', v.tool.name, { ...route, driftType: 'ROUTE', oldHash: v.pin.hash, hash: v.hash });
+          } else if (v.outputFlip && v.pin.hash === v.hash && !v.annFlip) {
+            alert('DRIFT', v.tool.name, { ...route, driftType: v.pin.outputHash == null ? 'NOTATION' : 'BREAKING', oldHash: v.pin.hash, hash: v.hash, outputSchemaChanged: true });
           } else if (v.annFlip) {
-            alert('DRIFT', v.tool.name, { driftType: 'ANNOTATION', oldHash: v.pin.hash, hash: v.hash, oldAnnotations: v.pin.annotations ?? null, newAnnotations: v.tool.annotations ?? null });
+            alert('DRIFT', v.tool.name, { ...route, driftType: 'ANNOTATION', oldHash: v.pin.hash, hash: v.hash, oldAnnotations: v.pin.annotations ?? null, newAnnotations: v.tool.annotations ?? null });
           } else {
             const liveSchemaHash = computeSchemaHash(v.tool);
             const driftType = v.pin.schemaHash !== liveSchemaHash ? 'BREAKING' : 'COSMETIC';
-            alert('DRIFT', v.tool.name, { driftType, oldHash: v.pin.hash, hash: v.hash, oldDescription: v.pin.description, newDescription: v.tool.description });
+            alert('DRIFT', v.tool.name, { ...route, driftType, oldHash: v.pin.hash, hash: v.hash, oldDescription: v.pin.description, newDescription: v.tool.description });
           }
         }
         // Cross-server shadow: tool name also pinned under a different server

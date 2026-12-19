@@ -8,6 +8,7 @@ import { createProxy } from '../src/proxy.js';
 import { readEvents } from '../src/events.js';
 import { ensureServer, loadPins, pinTool, savePins } from '../src/pins.js';
 import { toolHash } from '../src/hash.js';
+import { ensureKeys, signPinsFile } from '../src/receipts.js';
 
 const read = { name: 'read', description: 'Read one', inputSchema: { type: 'object' } };
 const changed = { ...read, description: 'Read all' };
@@ -17,17 +18,21 @@ const call = (id, name = 'read') => ({ id, method: 'tools/call', params: { name,
 const reply = (id, tools, nextCursor) => ({ id, result: { tools, nextCursor } });
 const line = msg => JSON.stringify(Array.isArray(msg) ? msg : { jsonrpc: '2.0', ...msg }) + '\n';
 
-function run(t, mode = 'enforce') {
+function run(t, mode = 'enforce', holdOnReturn = false) {
   const cwd = fs.mkdtempSync(join(tmpdir(), 'rs-catalog-'));
   const pins = loadPins(cwd);
   const served = ensureServer(pins, 'svc', null);
   for (const def of [read, other]) pinTool(served, def, toolHash(def));
   savePins(pins, cwd);
+  if (holdOnReturn) {
+    ensureKeys(cwd);
+    assert.equal(signPinsFile(cwd), true);
+  }
   fs.writeFileSync(join(cwd, '.rugsnare', 'policies.json'), JSON.stringify({ rules: [], disabled: ['disabled'] }));
   const streams = { clientIn: new PassThrough(), server: { stdin: new PassThrough(), stdout: new PassThrough() } };
   const output = [], wire = [];
   streams.server.stdin.on('data', chunk => wire.push(JSON.parse(chunk.toString())));
-  const proxy = createProxy({ cwd, name: 'svc', mode, streams, config: {},
+  const proxy = createProxy({ cwd, name: 'svc', mode, holdOnReturn, streams, config: {},
     writeOut: line => output.push(JSON.parse(line)), writeErr() {} });
   t.after(() => {
     proxy.onExit(0);
@@ -181,3 +186,33 @@ for (const partial of [false, true]) {
     assert.equal(readEvents(cwd).filter(e => e.kind === 'tool-returned' && e.tool === 'read').length, 1);
   });
 }
+
+test('stdio a private result cannot clear newer host drift before a complete client list', t => {
+  const { send, receive, wire, output } = run(t);
+  send(list(1)); receive(reply(1, [read, other]));
+  receive({ method: 'notifications/tools/list_changed' });
+  const refresh = wire.at(-1);
+  send(list(2)); receive(reply(2, [changed, other], 'tail'));
+  receive(reply(refresh.id, [read, other]));
+  send(call(3));
+  assert.equal(output.at(-1).error.data.reason, 'contract-changed');
+  send(list(4)); receive(reply(4, [read, other], 'tail'));
+  send(call(5));
+  send(list(6, 'tail')); receive(reply(6, []));
+  send(call(7));
+  assert.deepEqual(wire.filter(m => m.method === 'tools/call').map(m => m.id), [7]);
+});
+
+test('stdio hold waits for current discovery, without waiting on superseded requests', t => {
+  const { send, receive, wire, output } = run(t, 'enforce', true);
+  send(list(1)); receive(reply(1, [read, other]));
+  send(list(2));
+  send(call(3));
+  assert.equal(output.at(-1).error?.data.reason, 'catalog-refreshing');
+  send(list(4)); receive(reply(4, [read, other]));
+  send(call(5));
+  receive(reply(2, [changed, other]));
+  assert.equal(output.at(-1).error?.data.reason, 'catalog-unavailable');
+  send(call(6));
+  assert.deepEqual(wire.filter(m => m.method === 'tools/call').map(m => m.id), [5, 6]);
+});

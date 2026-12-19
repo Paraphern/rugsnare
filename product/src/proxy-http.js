@@ -1,4 +1,5 @@
-import { createReturnGuard } from './tool-return.js';
+import { validToolPage } from './tool-pages.js';
+import { createReturnGuard, routeChanged } from './tool-return.js';
 import { prepareTargets } from './targets.js';
 import { comparePresentation } from './presentation.js';
 import http from 'node:http';
@@ -104,7 +105,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   let sessionId = null;
   let handshakeGeneration = 0;
   function invalidateCatalog(order) {
-    returns.abandon();
+    returns.invalidate();
     appliedCatalog = order;
     catalogFailed = true;
     declaredTools.clear();
@@ -153,10 +154,11 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           }
           if (!settled && sid && sid !== sessionId && handshake !== undefined &&
               responseStatus(value, body.id) === 'result-received' && value.result?.serverInfo) {
+            // Never reuse the previous session's declarations or cursor.
+            if (sessionId !== null || hasSeenToolsList) invalidateCatalog(++catalogSequence);
+            else appliedCatalog = ++catalogSequence;
             sessionId = sid;
             returns.newSession();
-            appliedCatalog = ++catalogSequence;
-            nextCursor = undefined;
           }
           settle(resolve, value);
         };
@@ -213,11 +215,18 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
    * logic (compareTools): NEW pinned unapproved, DRIFT classified
    * BREAKING/COSMETIC/ANNOTATION through spec-default annotation semantics.
    */
-  function inspectToolsList(tools, cursor, morePages) {
+  function inspectToolsList(tools, cursor, next) {
     const verdicts = compareTools(serverPin, tools, toolHash);
-    for (const v of verdicts) {
+    // compareTools emits live entries in input order, then missing names.
+    for (const [i, v] of verdicts.entries()) {
+      const tool = tools[i];
+      if (tool && v.status !== 'NEW' && routeChanged(serverPin.tools[v.tool], tool)) {
+        v.routeChanged = true;
+        if (v.status === 'UNCHANGED') v.driftType = 'ROUTE';
+        v.status = 'DRIFT';
+        v.oldHash = serverPin.tools[v.tool].hash;
+      }
       if (v.status === 'NEW') {
-        const tool = tools.find((t) => t.name === v.tool);
         pinTool(serverPin, tool, v.hash, { approved: false });
         // Keep unapproved tools in memory until the operator reviews them.
         pinsDirty = !access.signed;
@@ -225,14 +234,20 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
       } else if (v.status === 'DRIFT') {
         alert('DRIFT', v.tool, {
           driftType: v.driftType,
+          ...(v.routeChanged && { routeChanged: true }),
           oldHash: v.oldHash,
           hash: v.hash,
           oldDescription: v.oldDescription,
           newDescription: v.newDescription,
           schemaChanges: v.schemaChanges ?? [],
         });
-      } else if (v.status === 'REMOVED' && !morePages && !(cursor && declaredTools.has(v.tool))) {
-        alert('REMOVED', v.tool, { note: 'pinned tool vanished from tools/list' });
+      }
+    }
+    if (returns.page(verdicts, cursor, next)) {
+      for (const v of verdicts) {
+        if (v.status === 'REMOVED' && !(cursor && declaredTools.has(v.tool))) {
+          alert('REMOVED', v.tool, { note: 'pinned tool vanished from tools/list' });
+        }
       }
     }
     if (pinsDirty) {
@@ -403,6 +418,9 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
             }
           }
 
+          const catalogBlock = returns.check(msg.params.name, catalogSequence, appliedCatalog);
+          if (catalogBlock) return reject(msg, catalogBlock);
+
           // per-session budget: observe warns once past the cap, enforce blocks
           if (budgets && Number.isInteger(budgets[msg.params.name])) {
             const cap = budgets[msg.params.name];
@@ -486,14 +504,14 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           }));
         }
         if (listing && response?.error) {
-          returns.abandon();
+          returns.failed();
           nextCursor = undefined;
           appliedCatalog = order;
         }
         if (listing && !response?.error) {
           const cursor = msg.params?.cursor;
           const next = response.result?.nextCursor;
-          if (responseStatus(response, msg.id) !== 'result-received' || !Array.isArray(response?.result?.tools) ||
+          if (responseStatus(response, msg.id) !== 'result-received' || !validToolPage(response.result) ||
               (next != null && (typeof next !== 'string' || !next || next === cursor)) ||
               response.result.tools.some(t => typeof t?.name !== 'string' || !t.name ||
                 (Object.hasOwn(t, 'description') && typeof t.description !== 'string') ||
@@ -506,8 +524,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           }
           comparePresentation(response.result, serverPin, cosmeticMode, reportPresentation);
           const tools = response.result.tools;
-          const verdicts = inspectToolsList(tools, cursor, response.result.nextCursor);
-          returns.page(verdicts, cursor, next);
+          const verdicts = inspectToolsList(tools, cursor, next);
           if (!cursor) {
             declaredTools.clear();
             quarantinedTools.clear();
