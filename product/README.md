@@ -16,6 +16,24 @@ flights-search  (node ./server.js)
 rugsnare diff: DRIFT DETECTED (3 finding(s))   # exit 1 - CI fails
 ```
 
+## Returning tools in the development version
+
+The changes in this section are unreleased. The published 1.8.0 CLI does not have this flag.
+
+The live stdio and HTTP proxies now log `tool-returned` locally and write a `TOOL-RETURNED` notice when an approved tool matches its pin, disappears from a later complete list and comes back matching its pin. By default the normal access rules still apply. A changed definition continues to trigger the existing drift checks.
+
+To keep the tool blocked, start a development checkout with signed, current pins and enable the option before the command separator.
+
+```sh
+node product/src/cli.js run --name catalog --mode enforce --hold-on-return -- node server.js
+```
+
+With this option the hold starts as soon as the complete catalog confirms removal. It covers the first page of a return and survives subsequent listings and client handshakes. Review the server identity, access scope and current definition before restarting the proxy. The hold lasts only for this process. Restarting clears it even if no one reviewed the tool. Use revocation for a persistent denial.
+
+Keep one discovery scope per proxy. Only complete listings count, with at most 100 pages and 10,000 names per observation. A call alone cannot establish presence. Unfinished, failed or ambiguous listings cannot establish a gap. The proxy cannot detect a removal it never observed or a backend change behind an identical definition.
+
+The development MCP server also adds example inputs to the descriptions of `drift_feed_status` and `pins_report`. If you pin RugSnare itself, review both text changes before adopting this version.
+
 ## Moving from 1.7.3
 
 Read [MIGRATION.md](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md) before saving a new baseline. Run `rugsnare migrate check` to see which version saved your definitions. Put security options before the `--` separator. Use the same options with `doctor --runtime` to check a proposed launch offline.

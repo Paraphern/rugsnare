@@ -1,3 +1,4 @@
+import { createReturnGuard } from './tool-return.js';
 import { prepareTargets } from './targets.js';
 import { comparePresentation } from './presentation.js';
 import http from 'node:http';
@@ -50,8 +51,8 @@ export function assertSeparateToken(url, token, headers = {}) {
  * The proxy listens on a local port; point your MCP client at it.
  */
 
-export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, accessProfile, approvalMaxAge, targetMode = 'off', cosmeticMode = 'strict', accessToken }) {
-  const access = prepareAccess({ cwd, server: name, mode, transport: 'http', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode });
+export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, holdOnReturn = false, accessProfile, approvalMaxAge, targetMode = 'off', cosmeticMode = 'strict', accessToken }) {
+  const access = prepareAccess({ cwd, server: name, mode, transport: 'http', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode, holdOnReturn });
   assertCredentialEndpoint(targetUrl, authConfig);
   const targetHeaders = resolveAuth(authConfig ?? {});
   assertSeparateToken(targetUrl, accessToken, targetHeaders);
@@ -69,6 +70,8 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   const checkRevocation = createRevocationGuard(cwd, name);
   const approvedPinHash = tool => typeof tool === 'string' && Object.hasOwn(serverPin.tools, tool)
     && serverPin.tools[tool].approved === true ? serverPin.tools[tool].hash : null;
+  const returns = createReturnGuard({ server: name, mode, transport: 'http', proxySessionId,
+    cwd, approvedPinHash, writeNotice, holdOnReturn });
   const evidence = createCallEvidence({ cwd, server: name, transport: 'http', mode, proxySessionId, accessProfile: access.profile, approvedPinHash });
 
   // Parity with the stdio proxy: same policies loader, same loop detector
@@ -99,7 +102,9 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   let catalogFailed = false;
   let nextCursor;
   let sessionId = null;
+  let handshakeGeneration = 0;
   function invalidateCatalog(order) {
+    returns.abandon();
     appliedCatalog = order;
     catalogFailed = true;
     declaredTools.clear();
@@ -116,6 +121,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
    * Forward a request to the remote MCP server.
    */
   function forward(body, extraHeaders = {}) {
+    const handshake = body?.method === 'initialize' ? ++handshakeGeneration : undefined;
     let tracker = null;
     return new Promise((resolve, reject) => {
       const u = new URL(targetUrl);
@@ -142,7 +148,16 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
               return settle(reject, new Error('Invalid upstream response'));
             }
           }
-          if (sid && body?.method === 'initialize' && value?.result) sessionId = sid;
+          if (handshake !== undefined && handshake !== handshakeGeneration) {
+            return settle(reject, new Error('Superseded initialize response'));
+          }
+          if (!settled && sid && sid !== sessionId && handshake !== undefined &&
+              responseStatus(value, body.id) === 'result-received' && value.result?.serverInfo) {
+            sessionId = sid;
+            returns.newSession();
+            appliedCatalog = ++catalogSequence;
+            nextCursor = undefined;
+          }
           settle(resolve, value);
         };
         res.on('data', chunk => {
@@ -276,7 +291,9 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
       try { msg = JSON.parse(body); }
       catch { return reject(null, rpcError('invalid-json'), 400); }
       if (!msg || typeof msg !== 'object') return reject(null, rpcError('invalid-request'), 400);
-      let sending = false, order = 0;
+      let sending = false, order = 0, parent;
+      const obsolete = () => order < appliedCatalog ||
+        (parent !== undefined && (parent !== appliedCatalog || msg.params.cursor !== nextCursor));
       try {
         const revocation = checkRevocation(msg);
         const accessDenied = access.check(msg);
@@ -316,6 +333,12 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           // Fail-closed for unknown-in-session names (REVIEW T-031 / T-034);
           // T-039 F-2: own-property lookups only - proto names must not
           // resolve through Object.prototype.
+          if (returns.held(msg.params.name)) {
+            const tool = msg.params.name;
+            const reason = declaredTools.has(tool) ? 'tool-returned' : 'tool-absent';
+            logEvent({ kind: 'quarantine-call-block', server: name, tool, reason }, cwd);
+            return reject(msg, rpcError(reason));
+          }
           if (mode === 'enforce' && (
             catalogFailed || quarantinedTools.has(msg.params.name)
             || (Object.hasOwn(serverPin.tools, msg.params.name) && serverPin.tools[msg.params.name].approved === false)
@@ -423,7 +446,10 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
         if (listing && requestId(msg) === null) return reject(msg, rpcError('invalid-request', {
           action: 'Use a string or numeric request ID for tools/list.',
         }), 400);
-        if (listing) order = ++catalogSequence;
+        if (listing) {
+          order = ++catalogSequence;
+          if (msg.params?.cursor != null) parent = appliedCatalog;
+        }
         sending = true;
         const response = await forward(msg);
         if (response === undefined) {
@@ -453,14 +479,19 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
         }
         // Only a correlated tools/list reply may change the catalog. In
         // particular a tool result can contain ordinary data named "tools".
+        if (listing && obsolete()) {
+          return reject(msg, rpcError('catalog-unavailable', {
+            message: 'A newer listing superseded this response or the page cursor no longer matches.',
+            action: 'Refresh tools/list from the first page before trying again.',
+          }));
+        }
+        if (listing && response?.error) {
+          returns.abandon();
+          nextCursor = undefined;
+          appliedCatalog = order;
+        }
         if (listing && !response?.error) {
           const cursor = msg.params?.cursor;
-          if (order < appliedCatalog || (cursor != null && cursor !== nextCursor)) {
-            return reject(msg, rpcError('catalog-unavailable', {
-              message: 'A newer listing superseded this response or the page cursor no longer matches.',
-              action: 'Refresh tools/list from the first page before trying again.',
-            }));
-          }
           const next = response.result?.nextCursor;
           if (responseStatus(response, msg.id) !== 'result-received' || !Array.isArray(response?.result?.tools) ||
               (next != null && (typeof next !== 'string' || !next || next === cursor)) ||
@@ -476,6 +507,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           comparePresentation(response.result, serverPin, cosmeticMode, reportPresentation);
           const tools = response.result.tools;
           const verdicts = inspectToolsList(tools, cursor, response.result.nextCursor);
+          returns.page(verdicts, cursor, next);
           if (!cursor) {
             declaredTools.clear();
             quarantinedTools.clear();
@@ -498,6 +530,9 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
                   quarantinedTools.has(v.tool)) allowed.delete(v.tool);
             }
             const blocked = verdicts.filter(v => v.status !== 'REMOVED' && !allowed.has(v.tool));
+            for (const t of tools) {
+              if (returns.held(t.name) && allowed.delete(t.name)) blocked.push({ tool: t.name, status: 'RETURNED' });
+            }
             // kill-switch: disabled tools are hidden from the contract too
             for (const t of tools) {
               if (allowed.has(t.name) && disabled.includes(t.name)) {
@@ -554,7 +589,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
       } catch (err) {
         // An upstream write may have taken effect even when the response
         // was unreadable. Never reflect exceptions, request bodies or URLs.
-        if (order && order >= appliedCatalog) invalidateCatalog(order);
+        if (order && !obsolete()) invalidateCatalog(order);
         const error = sending ? upstreamError(err) : rpcError('proxy-fail-closed');
         logEvent({ kind: 'proxy-error', server: name, transport: 'http', ...error.data }, cwd);
         reject(msg, error, sending ? 502 : 500);

@@ -148,6 +148,10 @@ Contract checks
     An absent .rugsnare/config.json selects defaults. An invalid or
     unreadable file stops startup. Check the file before retrying.
   --fail-closed                   Block on internal proxy errors.
+  --hold-on-return                Hold a previously observed approved tool after
+    it disappears from a complete catalog. Requires enforce and signed pins.
+    Review the server before restarting the proxy. Otherwise a matching
+    return only emits a local notice and the usual checks still apply.
   --cosmetic-mode strict|reviewed-text
     strict (default) checks every description edit. reviewed-text keeps the
     approved description for simple prose with only repeated spaces between
@@ -1130,7 +1134,7 @@ async function httpAuthConfig(name, flags) {
 function parseRuntimeArgs(argv) {
   const options = {
     '--name': 'name', '--mode': 'mode', '--url': 'url', '--port': 'port', '--config': 'config',
-    '--fail-closed': 'failClosed', '--allow-unsigned-pins': 'allowUnsignedPins',
+    '--fail-closed': 'failClosed', '--hold-on-return': 'holdOnReturn', '--allow-unsigned-pins': 'allowUnsignedPins',
     '--access-profile': 'accessProfile', '--approval-max-age': 'approvalMaxAge',
     '--access-token-env': 'accessTokenEnv', '--target-mode': 'targetMode', '--cosmetic-mode': 'cosmeticMode',
     '--pass-server-options': 'passServerOptions',
@@ -1153,7 +1157,7 @@ function parseRuntimeArgs(argv) {
     }
     const key = options[option];
     if (Object.hasOwn(flags, key)) throw new Error(`Duplicate option ${option}`);
-    if (key === 'failClosed' || key === 'allowUnsignedPins' || key === 'passServerOptions') flags[key] = true;
+    if (key === 'failClosed' || key === 'holdOnReturn' || key === 'allowUnsignedPins' || key === 'passServerOptions') flags[key] = true;
     else {
       const value = argv[++i];
       if (!value || value.startsWith('--')) throw new Error(`${option} requires a value`);
@@ -1180,7 +1184,7 @@ function parseRuntimeArgs(argv) {
   // 1.7.3 consumed proxy flags even after "--". Refuse a silent downgrade
   // while keeping the server argv intact, including its own --mode values.
   if (!flags.passServerOptions) {
-    const protections = new Set(['--mode', '--fail-closed', '--target-mode', '--cosmetic-mode',
+    const protections = new Set(['--mode', '--fail-closed', '--hold-on-return', '--target-mode', '--cosmetic-mode',
       '--access-profile', '--access-token-env', '--approval-max-age', '--allow-unsigned-pins']);
     for (let i = 1; i < flags._.length; i++) {
       const [option, inline] = flags._[i].split('=', 2);
@@ -1221,7 +1225,7 @@ async function runtimeOptions(flags, { canaryRecord = false } = {}) {
   const accessToken = flags.accessTokenEnv === undefined ? undefined : process.env[flags.accessTokenEnv];
   if (flags.accessTokenEnv !== undefined && accessToken === undefined) throw new Error('Local access token environment variable is missing');
   const access = { accessProfile: flags.accessProfile, approvalMaxAge: flags.approvalMaxAge, accessToken,
-    targetMode, cosmeticMode, allowUnsignedPins: Boolean(flags.allowUnsignedPins) };
+    targetMode, cosmeticMode, holdOnReturn: Boolean(flags.holdOnReturn), allowUnsignedPins: Boolean(flags.allowUnsignedPins) };
   const cwd = process.cwd(), server = flags.name;
   const { pins } = prepareAccess({ cwd, server, mode, transport: flags.url ? 'http' : 'stdio', ...access });
   const { prepareTargets } = await import('./targets.js');
@@ -1230,6 +1234,7 @@ async function runtimeOptions(flags, { canaryRecord = false } = {}) {
   if (targetMode !== 'off') {
     console.error(`[rugsnare] target mode ${targetMode} for locally approved tools. Restart after changing approvals.`);
   }
+  if (access.holdOnReturn) console.error('[rugsnare] Tools removed from a complete list will stay held until proxy restart.');
   if (cosmeticMode === 'reviewed-text') {
     console.error('[rugsnare] cosmetic mode reviewed-text keeps approved wording for eligible spacing or final period edits.');
   }
