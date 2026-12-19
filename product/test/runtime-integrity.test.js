@@ -222,7 +222,10 @@ test('CLI canary replay accepts the explicit unsigned override before executing 
     });
   `);
   recordCorpus(state);
-  const args = ['canary', 'replay', '--name', 'svc', '--timeout', '1000'];
+  // This checks the pin gate and verdict. Leave startup headroom on Windows
+  // runners while keeping the CLI deadline below runCli's 10 s watchdog.
+  const timeout = process.platform === 'win32' ? '5000' : '1000';
+  const args = ['canary', 'replay', '--name', 'svc', '--timeout', timeout];
   const blocked = await runCli(cwd, [...args, '--', process.execPath, script]);
   assert.equal(blocked.code, 2, blocked.stderr);
   assert.equal(fs.existsSync(marker), false);
