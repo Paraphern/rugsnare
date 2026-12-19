@@ -1,4 +1,6 @@
-import { sourceRoute } from './pins.js';
+import { openReturnStore } from './return-store.js';
+import { toolHash, outputHash } from './hash.js';
+import { sourceRoute, annotationsEqual } from './pins.js';
 import { label, rpcError } from './diagnostics.js';
 import { logEvent } from './events.js';
 
@@ -15,15 +17,48 @@ export function routeChanged(pin, tool) {
 // One tracker per upstream proxy. Only complete, unambiguous listings in the
 // same discovery scope can establish a gap. This state never grants access.
 export function createReturnGuard({ server, mode, transport, proxySessionId,
-  cwd, approvedPinHash, writeNotice, holdOnReturn }) {
+  cwd, approvedPinHash, writeNotice, holdOnReturn, returnScope, accessProfile, endpoint, serverPin }) {
+  if (returnScope !== undefined && (mode !== 'enforce' || !holdOnReturn || !serverPin)) {
+    throw new Error('Persistent return holds require enforce mode, hold-on-return and signed tool definitions.');
+  }
+  const store = returnScope === undefined ? null : openReturnStore({
+    cwd, server, scope: returnScope, accessProfile, endpoint, serverPin,
+  });
   const seen = new Set();
   const absent = new Set();
-  const held = new Set();
+  const held = new Set(store?.initial.filter(row => row.held).map(row => row.tool));
+  let unavailable = false;
+  function failedStore() {
+    unavailable = true;
+    try { writeNotice('[rugsnare] Return state unavailable. Check the signed pins, lock and checkpoint before restarting.'); }
+    catch { /* The denial does not depend on diagnostic delivery. */ }
+  }
+  function begin() {
+    if (!store || unavailable) return;
+    try { store.begin(); } catch { failedStore(); }
+  }
+  function beforeDispatch(msg) {
+    if (!store || msg?.method !== 'tools/call') return;
+    const tool = msg.params?.name;
+    let reason;
+    if (!unavailable) {
+      try { reason = store.inspect(tool); } catch { failedStore(); }
+    }
+    if (unavailable) reason = 'catalog-unavailable';
+    if (!reason) return;
+    if (reason === 'tool-returned') held.add(tool);
+    logEvent({ kind: 'quarantine-call-block', server, tool, reason }, cwd);
+    return rpcError(reason, {
+      message: unavailable ? 'Persistent return state could not be verified.' : 'The current return record does not authorize this call.',
+      action: 'Check the signed pins and return checkpoint. Run rugsnare returns list, review any hold and restart the proxy.',
+    });
+  }
   // A partial page can narrow the last complete view, never expand it.
   // Default mode keeps its pre-discovery checks. Holds require a first list.
   let matched = holdOnReturn ? new Map() : null;
   let pending;
   function invalidate() {
+    begin();
     abandon();
     matched = new Map();
   }
@@ -40,13 +75,14 @@ export function createReturnGuard({ server, mode, transport, proxySessionId,
   }
   function abandon() { pending = undefined; }
   function newSession() {
+    begin();
     abandon();
     seen.clear();
     absent.clear();
     // A client handshake is not an operator decision. Keep holds until exit.
   }
 
-  function page(verdicts, cursor, next) {
+  function page(verdicts, cursor, next, descriptors, allowReview = true) {
     if (cursor == null) {
       pending = { names: new Map(), cursors: new Set() };
       if (matched === null || holdOnReturn) matched = new Map();
@@ -57,18 +93,37 @@ export function createReturnGuard({ server, mode, transport, proxySessionId,
       pending.cursors.add(next);
     }
     pending.next = next;
-    for (const { tool, status } of verdicts) {
+    for (const [index, { tool, status }] of verdicts.entries()) {
       // HTTP comparison reports REMOVED relative to a page, not the full list.
       if (status === 'REMOVED') continue;
       const name = typeof tool === 'string' ? tool : tool.name;
       if (pending.names.has(name) || pending.names.size >= 10000) return invalidate();
-      if (status !== 'UNCHANGED') matched.delete(name);
-      pending.names.set(name, status === 'UNCHANGED');
+      let matches = status === 'UNCHANGED';
+      if (store && matches) {
+        const live = typeof tool === 'string' ? descriptors?.[index] : tool;
+        const pin = Object.hasOwn(serverPin.tools, name) && serverPin.tools[name];
+        matches = Boolean(live && live.name === name && pin?.approved === true &&
+          pin.hash === toolHash(live) && pin.outputHash === outputHash(live) &&
+          annotationsEqual(pin.annotations, live.annotations) && !routeChanged(pin, live));
+      }
+      if (!matches) matched.delete(name);
+      pending.names.set(name, matches);
     }
     if (next != null) return;
     const { names } = pending;
     matched = names;
     abandon();
+    if (store && !unavailable) {
+      try {
+        const { rows, returning } = store.observe(names, allowReview);
+        for (const row of rows) if (row.held) held.add(row.tool);
+        for (const tool of returning) absent.add(tool);
+      } catch { failedStore(); }
+    }
+    if (unavailable) {
+      matched = new Map();
+      return;
+    }
 
     // Hold from confirmed removal. The first page of a later catalog may
     // already contain the name, before we can report a completed return.
@@ -98,7 +153,9 @@ export function createReturnGuard({ server, mode, transport, proxySessionId,
     const client = pending;
     const hostMatches = matched;
     try {
-      page(verdicts);
+      // A private refresh can deny. Only an explicit host listing can
+      // provide review evidence for the operator's next decision.
+      page(verdicts, undefined, undefined, undefined, false);
     } finally {
       pending = client;
       // The private answer can record a gap, but cannot undo a later
@@ -106,6 +163,6 @@ export function createReturnGuard({ server, mode, transport, proxySessionId,
       if (newerHostList) matched = hostMatches;
     }
   }
-  return { page, snapshot, invalidate, check, newSession,
+  return { page, snapshot, invalidate, check, newSession, begin, beforeDispatch,
     failed: holdOnReturn ? invalidate : abandon, held: name => held.has(name) };
 }

@@ -1,3 +1,5 @@
+import { prepareArgumentReview } from './argument-review.js';
+import { createOutputReview } from './output-review.js';
 import { validToolPage } from './tool-pages.js';
 import { createReturnGuard, routeChanged } from './tool-return.js';
 import { prepareTargets } from './targets.js';
@@ -14,7 +16,7 @@ import { resolveAuth } from './auth.js';
 import { canaryEnabled, appendTrace, capPayload } from './canary.js';
 import { evaluateCall, loadPolicies } from './policies.js';
 import { loadVault, substituteArgs, redactResult } from './vault.js';
-import { prepareAccess } from './access.js';
+import { prepareAccess, recheckAccess } from './access.js';
 import { createCallEvidence, responseStatus } from './call-evidence.js';
 import { rpcError, requestId, budgetError, policyError, quarantineDescription, label, upstreamError } from './diagnostics.js';
 import { createRevocationGuard } from './revocations.js';
@@ -52,8 +54,10 @@ export function assertSeparateToken(url, token, headers = {}) {
  * The proxy listens on a local port; point your MCP client at it.
  */
 
-export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, holdOnReturn = false, accessProfile, approvalMaxAge, targetMode = 'off', cosmeticMode = 'strict', accessToken }) {
-  const access = prepareAccess({ cwd, server: name, mode, transport: 'http', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode, holdOnReturn });
+export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, holdOnReturn = false, returnScope, argumentMode = 'off', accessProfile, approvalMaxAge, targetMode = 'off', reviewOutput = false, cosmeticMode = 'strict', accessToken }) {
+  if (typeof reviewOutput !== 'boolean') throw new Error('reviewOutput must be a boolean.');
+  if (returnScope !== undefined) holdOnReturn = true;
+  const access = prepareAccess({ cwd, server: name, mode, transport: 'http', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode, holdOnReturn, returnScope, argumentMode });
   assertCredentialEndpoint(targetUrl, authConfig);
   const targetHeaders = resolveAuth(authConfig ?? {});
   assertSeparateToken(targetUrl, accessToken, targetHeaders);
@@ -66,14 +70,26 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
       transport:'http', proxySessionId}, cwd);
     writeNotice(`[rugsnare] ${label(name)}/${tool} [${code}] ${message}`);
   }
+  const review = prepareArgumentReview({ cwd, server: name, mode, argumentMode, pins, transport: 'http',
+    endpoint: { url: targetUrl }, accessProfile, allowUnsignedPins });
   const serverPin = ensureServer(pins, name, { url: targetUrl });
   let pinsDirty = false;
   const checkRevocation = createRevocationGuard(cwd, name);
+  const lateCheck = returnScope !== undefined || argumentMode === 'verified-read'
+    ? msg => recheckAccess(msg, { checkRevocation, access, server: name, transport: 'http', mode, proxySessionId, cwd })
+    : () => undefined;
   const approvedPinHash = tool => typeof tool === 'string' && Object.hasOwn(serverPin.tools, tool)
     && serverPin.tools[tool].approved === true ? serverPin.tools[tool].hash : null;
   const returns = createReturnGuard({ server: name, mode, transport: 'http', proxySessionId,
-    cwd, approvedPinHash, writeNotice, holdOnReturn });
-  const evidence = createCallEvidence({ cwd, server: name, transport: 'http', mode, proxySessionId, accessProfile: access.profile, approvedPinHash });
+    cwd, approvedPinHash, writeNotice, holdOnReturn, returnScope, accessProfile, endpoint: { url: targetUrl }, serverPin });
+  // Secret vault (v0.7): see src/vault.js - placeholders out, secrets scrubbed back
+  const vault = loadVault(cwd);
+
+  const evidence = createCallEvidence({ cwd, server: name, transport: 'http', mode, proxySessionId,
+    accessProfile: access.profile, approvedPinHash,
+    onResult: reviewOutput ? createOutputReview({ cwd, server: name, serverPin, transport: 'http',
+      proxySessionId, writeNotice, vault }) : undefined,
+  });
 
   // Parity with the stdio proxy: same policies loader, same loop detector
   const activePolicies = loadPolicies(cwd);
@@ -85,9 +101,6 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   const disabled = Array.isArray(activePolicies?.disabled) ? activePolicies.disabled : [];
   const callCounts = new Map();
   const budgetAlerted = new Set();
-
-  // Secret vault (v0.7): see src/vault.js - placeholders out, secrets scrubbed back
-  const vault = loadVault(cwd);
 
   // Canary capture (opt-in): HTTP is one request per POST, so correlation is
   // trivial - no pending-id map like the stdio proxy needs.
@@ -105,6 +118,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   let sessionId = null;
   let handshakeGeneration = 0;
   function invalidateCatalog(order) {
+    review.invalidate();
     returns.invalidate();
     appliedCatalog = order;
     catalogFailed = true;
@@ -158,6 +172,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
             if (sessionId !== null || hasSeenToolsList) invalidateCatalog(++catalogSequence);
             else appliedCatalog = ++catalogSequence;
             sessionId = sid;
+            review.invalidate();
             returns.newSession();
           }
           settle(resolve, value);
@@ -215,7 +230,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
    * logic (compareTools): NEW pinned unapproved, DRIFT classified
    * BREAKING/COSMETIC/ANNOTATION through spec-default annotation semantics.
    */
-  function inspectToolsList(tools, cursor, next) {
+  function inspectToolsList(tools, cursor, next, allowReview) {
     const verdicts = compareTools(serverPin, tools, toolHash);
     // compareTools emits live entries in input order, then missing names.
     for (const [i, v] of verdicts.entries()) {
@@ -243,7 +258,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
         });
       }
     }
-    if (returns.page(verdicts, cursor, next)) {
+    if (returns.page(verdicts, cursor, next, tools, allowReview)) {
       for (const v of verdicts) {
         if (v.status === 'REMOVED' && !(cursor && declaredTools.has(v.tool))) {
           alert('REMOVED', v.tool, { note: 'pinned tool vanished from tools/list' });
@@ -348,11 +363,14 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           // Fail-closed for unknown-in-session names (REVIEW T-031 / T-034);
           // T-039 F-2: own-property lookups only - proto names must not
           // resolve through Object.prototype.
+          review.observe(msg);
           if (returns.held(msg.params.name)) {
             const tool = msg.params.name;
             const reason = declaredTools.has(tool) ? 'tool-returned' : 'tool-absent';
             logEvent({ kind: 'quarantine-call-block', server: name, tool, reason }, cwd);
-            return reject(msg, rpcError(reason));
+            return reject(msg, rpcError(reason, returnScope === undefined ? {} : {
+              action: 'Use rugsnare returns list, review the current definition with returns review, then restart.',
+            }));
           }
           if (mode === 'enforce' && (
             catalogFailed || quarantinedTools.has(msg.params.name)
@@ -458,6 +476,8 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
         }
 
         const t0 = canary && msg.method === 'tools/call' ? Date.now() : 0;
+        const checkError = review.check(msg, catalogSequence, appliedCatalog) || returns.beforeDispatch(msg) || lateCheck(msg);
+        if (checkError) return reject(msg, checkError);
         const targetError = targets.check(msg);
         if (targetError) return reject(msg, targetError);
         const listing = msg.method === 'tools/list';
@@ -465,6 +485,8 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           action: 'Use a string or numeric request ID for tools/list.',
         }), 400);
         if (listing) {
+          review.invalidate();
+          if (msg.params?.cursor == null) returns.begin();
           order = ++catalogSequence;
           if (msg.params?.cursor != null) parent = appliedCatalog;
         }
@@ -504,6 +526,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           }));
         }
         if (listing && response?.error) {
+          review.invalidate();
           returns.failed();
           nextCursor = undefined;
           appliedCatalog = order;
@@ -522,9 +545,12 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
               action: 'Check the names, input schemas and paging cursor in tools/list, then request a fresh catalog.',
             }), 502);
           }
+          if (cursor == null && next == null && order === catalogSequence) {
+            response.result.tools = review.prepare(response.result.tools);
+          } else review.invalidate();
           comparePresentation(response.result, serverPin, cosmeticMode, reportPresentation);
           const tools = response.result.tools;
-          const verdicts = inspectToolsList(tools, cursor, next);
+          const verdicts = inspectToolsList(tools, cursor, next, order === catalogSequence);
           if (!cursor) {
             declaredTools.clear();
             quarantinedTools.clear();
