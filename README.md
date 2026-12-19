@@ -87,7 +87,15 @@ For a client that supports stdio MCP servers, add this entry.
 
 [Official MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Paraphern%2Frugsnare/versions/latest) · [Registry manifest](server.json)
 
-HISTOR independently launched `rugsnare@1.6.1` from the official registry and reproduced RugSnare’s hash for the two tools returned by `tools/list`. [Signed observation](https://histor.modelmarket.dev/api/v1/labels/urn:uuid:97172d3e-40c0-4aee-90da-30a916dfa3b2) · [Comparison details](https://github.com/Paraphern/rugsnare/issues/25#issuecomment-7269660432)
+## Independent checks and use of the corpus
+
+In [Table 8 of a December 2026 preprint](https://arxiv.org/html/2612.25397#S6.T8), researchers at Meta report how 17 defenses handled 21,902 recorded MCP changes. They [pinned the source](https://github.com/facebookresearch/mcp-tool-authorization/blob/a5e87b8dd298661d53a2495b6d21b6f10a0e6120/NOTICE.md#L167-L179) for [RugSnare 1.6.0](https://github.com/Paraphern/rugsnare/blob/d51fb0b1e55fd119d6463a497c4a8e35b9a9a5ce/product/package.json#L1-L3). Observe mode logged warnings on 99.1% of change events. Enforce mode held a tool or the whole list for review on 99.1%. In each mode, RugSnare left the returning tool itself unflagged in 57 of the 81 events where a tool reappeared.
+
+The researchers modeled how operators would respond. The percentages measure how often a change triggered a response. The study did not measure attacks prevented or prompts seen by users. [Read the methodology and our follow-up checks](docs/research/meta-replay-2026-12.md).
+
+- HISTOR independently launched `rugsnare@1.6.1` from the official registry and reproduced RugSnare’s hash for the two tools returned by `tools/list`. [Signed observation](https://histor.modelmarket.dev/api/v1/labels/urn:uuid:97172d3e-40c0-4aee-90da-30a916dfa3b2) · [Comparison details](https://github.com/Paraphern/rugsnare/issues/25#issuecomment-7269660432)
+- [KyttoMCP’s Swift regression test](https://github.com/heyitsjakub/KyttoMCP/blob/f5220d2e160b78dfe9332f513a3e16da8d3f7dee/macos/KyttoCore/Tests/KyttoCoreTests/ContractGuardCorpusTests.swift#L5-L43) uses our key-order fixtures to check that reversing JSON object keys leaves a contract unchanged and that a field type change still registers.
+- [StillOS](https://github.com/StillOSdev/mcp-census-server/blob/70f65211289ed36a831e28eadb5ad6e13f7c7db5/RECONCILIATION-RUGSNARE.md#L33-L37) matched 9 of the 22 packages in our drift-watch corpus to its own data and compared 65 pairs of releases.
 
 ## What a finding tells you
 
