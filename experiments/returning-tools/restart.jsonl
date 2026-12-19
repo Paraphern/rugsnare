@@ -1,0 +1,3 @@
+{"version":"1.8.0","candidate":true,"mode":"enforce","hold":true,"scenario":"same","beforeRestart":0,"afterRestart":1,"denialAfterRestart":null,"controlAfterRestart":1}
+{"version":"1.8.0","candidate":true,"mode":"enforce","hold":true,"scenario":"revoked","beforeRestart":0,"afterRestart":0,"denialAfterRestart":"tool-revoked","controlAfterRestart":1}
+{"version":"1.8.0","candidate":true,"mode":"enforce","hold":true,"scenario":"text","beforeRestart":0,"afterRestart":0,"denialAfterRestart":"contract-changed","controlAfterRestart":1}

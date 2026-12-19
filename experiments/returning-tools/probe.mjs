@@ -7,7 +7,8 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-const candidate = process.argv[2] === '--candidate';
+const restart = process.argv[2] === '--restart';
+const candidate = restart || process.argv[2] === '--candidate';
 const script = fileURLToPath(import.meta.url);
 const node = process.execPath;
 const init = { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'local-probe', version: '1' } };
@@ -53,7 +54,7 @@ async function probe(cli, version, mode, scenario, hold = false) {
     const res = spawnSync(node, [cli, ...args], { cwd, env, encoding: 'utf8', timeout: 10000 });
     assert.equal(res.status, 0, args.join(' ') + '\n' + res.stderr);
   };
-  let proc, close;
+  let proc, close, output, stderr;
   try {
     phase('same');
     fs.writeFileSync(path('config.json'), JSON.stringify({ mcpServers: { lab: { command: node, args: [script, 'fixture'] } } }));
@@ -62,14 +63,23 @@ async function probe(cli, version, mode, scenario, hold = false) {
     terminal('scan', '--config', 'config.json');
     const original = fs.readFileSync(path('.rugsnare/pins.json'), 'utf8');
     assert.equal(JSON.parse(original).servers.lab.tools.lookup.approved, true);
-    assert.ok(fs.existsSync(path('.rugsnare/pins.sig')));
-    proc = spawn(node, [cli, 'run', '--name', 'lab', '--mode', mode, '--fail-closed', ...(hold ? ['--hold-on-return'] : []), '--', node, script, 'fixture'], { cwd, env });
-    close = once(proc, 'close');
-    let stderr = '';
-    proc.stderr.on('data', data => { stderr += data; });
-    const output = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
+    const signature = fs.readFileSync(path('.rugsnare/pins.sig'));
+    const start = async () => {
+      proc = spawn(node, [cli, 'run', '--name', 'lab', '--mode', mode, '--fail-closed', ...(hold ? ['--hold-on-return'] : []), '--', node, script, 'fixture'], { cwd, env });
+      close = once(proc, 'close');
+      stderr = '';
+      proc.stderr.on('data', data => { stderr += data; });
+      output = createInterface({ input: proc.stdout })[Symbol.asyncIterator]();
+      assert.ok((await rpc('initialize', init)).result);
+      send({ method: 'notifications/initialized' });
+    };
+    const stop = async () => {
+      send({ method: 'notifications/lab/end' });
+      const endTimer = setTimeout(() => proc.kill(), 5000);
+      try { assert.equal((await close)[0], 0, stderr); } finally { clearTimeout(endTimer); }
+    };
     const send = msg => proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n');
-    let seq = 0;
+    let seq = 0; // Keep IDs unique across both processes in the shared fixture log.
     const rpc = async (method, params = {}) => {
       const id = ++seq;
       send({ id, method, params });
@@ -83,15 +93,15 @@ async function probe(cli, version, mode, scenario, hold = false) {
       } finally { clearTimeout(timeout); }
     };
     const list = async () => (await rpc('tools/list')).result.tools.map(t => t.name);
-    const call = async name => {
+    const call = async (name, reason) => {
       const response = await rpc('tools/call', { name, arguments: {} });
       const n = jsonLines('received.jsonl').filter(x => x.id === response.id && x.name === name).length;
       assert.ok(n === 0 || n === 1);
       if (n === 0) assert.ok(response.error, 'no dispatch without a proxy refusal');
+      if (reason) assert.equal(response.error?.data?.reason, reason);
       return { n, ok: response.result?.content?.[0]?.text === 'ok' };
     };
-    assert.ok((await rpc('initialize', init)).result);
-    send({ method: 'notifications/initialized' });
+    await start();
     assert.deepEqual(await list(), ['status', 'lookup']);
     assert.deepEqual(await call('lookup'), { n: 1, ok: true });
     let missing = null;
@@ -113,7 +123,7 @@ async function probe(cli, version, mode, scenario, hold = false) {
     const name = variants[variant].name;
     const names = await list();
     const alerts = events().slice(mark).filter(e => e.kind === 'rugsnare.alert' && e.tool === name).map(e => e.status);
-    const final = await call(name);
+    const final = await call(name, restart ? (scenario === 'revoked' ? 'tool-revoked' : 'tool-returned') : null);
     assert.deepEqual(await call('status'), { n: 1, ok: true });
     assert.equal(final.ok, final.n === 1);
     const expectedAlert = variant === 'same' ? [] : [variant === 'new' ? 'NEW' : 'DRIFT'];
@@ -130,9 +140,25 @@ async function probe(cli, version, mode, scenario, hold = false) {
     if (scenario === 'revoked') assert.ok(events().some(e => e.kind === 'revocation-block' && e.reason === 'tool-revoked'));
     if (scenario !== 'new') assert.equal(fs.readFileSync(path('.rugsnare/pins.json'), 'utf8'), original);
     assert.ok(!events().some(e => /proxy-fail/.test(e.kind)));
-    send({ method: 'notifications/lab/end' });
-    const endTimer = setTimeout(() => proc.kill(), 5000);
-    try { assert.equal((await close)[0], 0, stderr); } finally { clearTimeout(endTimer); }
+    await stop();
+    if (restart) {
+      // A new proxy gets the same signed files but no in-memory history.
+      const offset = events().length;
+      await start();
+      const offered = (await list()).includes(name);
+      const reason = scenario === 'revoked' ? 'tool-revoked' : scenario === 'text' ? 'contract-changed' : null;
+      const after = await call(name, reason);
+      const control = await call('status');
+      assert.deepEqual(after, { n: Number(!reason), ok: !reason });
+      assert.deepEqual(control, { n: 1, ok: true });
+      assert.equal(offered, variant === 'same');
+      await stop();
+      assert.ok(!events().slice(offset).some(e => e.kind === 'tool-returned' || /proxy-fail/.test(e.kind)));
+      assert.equal(fs.readFileSync(path('.rugsnare/pins.json'), 'utf8'), original);
+      assert.deepEqual(fs.readFileSync(path('.rugsnare/pins.sig')), signature);
+      return { version, candidate, mode, hold, scenario, beforeRestart: final.n, afterRestart: after.n,
+        denialAfterRestart: reason, controlAfterRestart: control.n };
+    }
     return { version, mode, scenario, ...(candidate ? { candidate: true, hold, notices: notices.length } : {}), absentForwarded: missing, finalListed: listed, finalAlerts: alerts, finalForwarded: final.n };
   } finally {
     if (proc && proc.exitCode === null && !proc.signalCode) { proc.kill(); await close; }
@@ -149,6 +175,12 @@ else {
     const version = JSON.parse(fs.readFileSync(resolve(root, 'product/package.json'), 'utf8')).version;
     assert.ok(['1.6.0', '1.8.0'].includes(version), 'Use the two documented checkouts');
     if (candidate) assert.equal(version, '1.8.0', 'Pass the unreleased development checkout based on 1.8.0');
+    if (restart) {
+      for (const scenario of ['same', 'revoked', 'text']) {
+        console.log(JSON.stringify(await probe(cli, version, 'enforce', scenario, true)));
+      }
+      continue;
+    }
     for (const mode of ['enforce', 'observe']) {
       const scenarios = ['continuous', 'quiet-return', ...Object.keys(variants)];
       if (mode === 'enforce' && version === '1.8.0') scenarios.push('revoked');
