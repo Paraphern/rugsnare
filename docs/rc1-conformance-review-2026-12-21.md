@@ -22,6 +22,16 @@ Stable version remains 1.8.0. This review concerns [RugSnare](https://github.com
 - Distinguish project-generated evidence from an independently operated assessment. Preserve the existing release gate and migration/rollback documentation.
 - A release candidate is not eligible for stable promotion solely because all internal checks pass.
 
+## Related contributions and January review
+
+| Contribution | Scope and evidence available in the discussion | Implication for this release |
+| --- | --- | --- |
+| [Agent Role Contracts](https://github.com/suirindo/agent-role-contracts) | Declaration, review and candidate binding; its README explicitly distinguishes declaration checks from runtime authority. Its [January contribution](https://github.com/ossf/ai-ml-security/issues/64#issuecomment-7915588308) proposes paired positive and negative controls. The initial fixture runs and the proposed matrix are distinct evidence. | Complementary; retain successful authorized controls and record independent review separately. Do not duplicate its CI declaration subsystem. |
+| [Homo Universalis contribution](https://github.com/ossf/ai-ml-security/issues/64#issuecomment-7912008256) | The author reports offline Python reference checks for catalog integrity and two self-tested fixture sets. No independent reproduction or equivalent client-integration evidence is established by that comment. | Compare the documented scope, not the numerical scores of dissimilar studies. The portable comparison already covers annotations and policy revision; no format change or additional runtime dependency is justified by the claims alone. |
+| [RugSnare](https://github.com/Paraphern/rugsnare) | The [original proposal](https://github.com/ossf/ai-ml-security/issues/64#issuecomment-7806437552) and [published findings](https://github.com/ossf/ai-ml-security/issues/64#issuecomment-7862278810) establish the traceable contribution. Existing evidence is project-generated and scoped; it does not establish independent RC1 deployment validation. | [Request for attribution and independent review](https://github.com/ossf/ai-ml-security/issues/64#issuecomment-7918688753) submitted. Await feedback and record it against the exact artifact and scope before stable promotion. |
+
+A shared methodology need not prescribe a single digest format, implementation or product. Prioritize transparent evidence, independent assessment, successful authorized controls, and understandable explanations of non-allow decisions. A missing independent result is a release gate, not evidence that a different project is inferior. No competitor code was executed for this review.
+
 ## Decision
 
 No runtime feature duplication or permission expansion is justified by this comparison. Avoid modifying the signed format or default behavioral policy during this RC without a separate design and migration review. Add the above criteria to release review and seek independent assessment of the exact artifact. No new test runs or external verification were performed for this document. The counts come from the cited project reports; the review does not certify their reproducibility.
