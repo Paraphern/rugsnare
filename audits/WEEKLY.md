@@ -1,19 +1,19 @@
 # MCP Drift Watch - weekly report
 
-**Run:** 2026-12-15 · pinned baselines from `audits/watch-list.json` (advance a pin deliberately, via PR, when you accept a new contract). Method: pin -> install latest -> `rugsnare diff`.
+**Run:** 2026-12-21 · pinned baselines from `audits/watch-list.json` (advance a pin deliberately, via PR, when you accept a new contract). Method: pin -> install latest -> `rugsnare diff`.
 
 **Total findings since baselines: 304**
 
 | server | package | pinned -> latest | findings | status |
 |---|---|---|---|---|
-| chrome-devtools | chrome-devtools-mcp | 1.8.0 -> 1.16.0 | - | diff-failed |
+| chrome-devtools | chrome-devtools-mcp | 1.8.0 -> 1.17.0 | - | diff-failed |
 | azure-devops | @azure-devops/mcp | 2.5.0 -> 2.11.1 | 119 | ok |
 | currents | @currents/mcp | 2.3.3 -> 2.8.0 | 52 | ok |
 | hostinger | hostinger-api-mcp | 2.4.0 -> 7.3.0 | 78 | ok |
-| notion | @notionhq/notion-mcp-server | 2.4.1 -> 2.6.2 | 1 | ok |
+| notion | @notionhq/notion-mcp-server | 2.4.1 -> 2.7.0 | 1 | ok |
 | heroku | @heroku/mcp-server | 1.2.5 -> 1.3.0 | 35 | ok |
-| context7 | @upstash/context7-mcp | 4.0.4 -> 4.9.9 | 3 | ok |
-| sentry | @sentry/mcp-server | 0.42.0 -> 4.8.0 | - | diff-failed |
+| context7 | @upstash/context7-mcp | 4.0.4 -> 4.9.15 | 3 | ok |
+| sentry | @sentry/mcp-server | 0.42.0 -> 4.9.0 | - | diff-failed |
 | launchdarkly | @launchdarkly/mcp-server | 0.7.0 -> 0.7.2 | 16 | ok |
 
 Full audit with receipts: [npm-top-mcp-drift-2026-10.md](npm-top-mcp-drift-2026-10.md). Tool: [rugsnare](https://www.npmjs.com/package/rugsnare).
