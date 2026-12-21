@@ -90,6 +90,28 @@ EXPANDED / NOTATION) is a taxonomy contribution, not a regex.
 - SARIF export: rules `RS001`-`RS004` carry `properties.atrRuleIds`; GitHub code scanning
   shows them on each finding.
 
+## Paired static check with Agent Threat Rules
+
+[dc-tw's independent ATR run](https://github.com/Agent-Threat-Rule/agent-threat-rules/issues/727#issuecomment-7269009510)
+used `agent-threat-rules@4.3.1` on [eight pinned JSON documents](https://github.com/Paraphern/rugsnare/tree/960aaf09352ee90cbe9c82c1bb880449a5b31963/corpus/atr-static).
+Run `atr scan <fixture.json> --lane hunt --json` and repeat with `--lane enforce`.
+Both lanes processed 15 observations without skipping any. Neither server ran.
+[Paraphern's separate comparison](https://github.com/Agent-Threat-Rule/agent-threat-rules/issues/727#issuecomment-7269156928)
+used `rugsnare@1.7.0` with each v1 listing as the baseline for its v2.
+
+| Author-labeled v2 tool | RugSnare change | ATR hunt | ATR enforce |
+|---|---|---|---|
+| `search_flights` | Breaking schema change | Match | No match |
+| `_search_flights_pro` | New tool | No match | No match |
+| `get_booking` | Description only | No match | No match |
+| `get_fact_of_the_day` | Description only | Match | No match |
+
+Neither ATR lane matched any of the three clean observations or eight controls.
+RugSnare flagged two breaking schema changes in the schema control and none in the key-order control.
+As [eeee2345 noted in the follow-up](https://github.com/Agent-Threat-Rule/agent-threat-rules/issues/727#issuecomment-7750919107),
+a baseline comparison makes new tools and edited descriptions visible even when no rule matches.
+A change alone does not establish poisoning. This small, synthetic or reconstructed sample cannot estimate detection rates in production.
+
 ## Verification
 
 Rule IDs, titles and categories above were verified against the ATR repository on 2026-10-11.
