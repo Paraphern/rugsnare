@@ -31,6 +31,13 @@ console.log('Installed runtime matches the client study manifest.');
 console.log(python('repro/approval-binding/check.py'));
 console.log(python('repro/validation-19/check.py').split('\n').filter(l => l.includes('.csv')).join('\n'));
 execute('--test', 'experiments/returning-tools/pending.test.mjs');
+execute('--test', 'tools/return-review.test.mjs');
+// Protect the exact grouping as well as the per-category counts, including on CRLF checkouts.
+const groups = JSON.parse(read('product/test/fixtures/histor-returns.json')).events;
+assert.equal(createHash('sha256').update(JSON.stringify(groups)).digest('hex'),
+  '49f44e88cf26f889c1faf8354cc1386e4547548913deca8427bed3652e4f3e6d', 'Check the HISTOR return groups against the frozen snapshot.');
+execute('--test', '--test-name-pattern=HISTOR', 'product/test/tool-return.test.js');
+console.log('Return review summary and HISTOR return groups passed on stdio and HTTP.');
 const baseline = record => {
   assert.equal(record.version, candidate);
   return { ...record, version: '1.8.0' };

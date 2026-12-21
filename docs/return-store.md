@@ -49,6 +49,16 @@ Confirmations expire after five minutes according to the operator's clock. Any s
 
 Restart proxies after review and complete discovery again. Running proxies cannot inherit the new decision. Review removes one denial. It does not update the signed pins, extend their lifetime, clear revocations, override profiles, change a destination or restore a consumed single use.
 
+### Find held tools in a large scope
+
+From a repository checkout, pipe a fresh list into the read-only summary. Use the same CLI, checkpoint directory and access profile as the proxy.
+
+```sh
+node product/src/cli.js returns list --server catalog --scope team-a | node tools/return-review.mjs
+```
+
+The helper shows only held names, with the shortest review windows first. It omits confirmation values and contract digests. The snapshot can become stale before the displayed time runs out. For a held name without current evidence, check the signed definition and request a complete listing through the proxy. Use the original `returns list` again before each individual review. Every scope update invalidates earlier confirmation values. The helper cannot change a hold or verify the source of pasted JSON.
+
 ## Storage, recovery and rollback
 
 Each scope uses a hashed filename under `.rugsnare/returns/` and a matching digest in the checkpoint directory. Without an override, the checkpoint is local to `.rugsnare/return-checkpoints/`. Both contain private operational data. Exclude both from source control. The proxy needs write access to the state and checkpoint. It does not require the private signing key. Keep the key and both directories inaccessible to untrusted clients and servers. Run untrusted children under separate filesystem permissions.

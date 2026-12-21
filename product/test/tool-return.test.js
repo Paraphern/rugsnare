@@ -27,7 +27,7 @@ function rig(t, transport, mode, { server = 'lab', baseline = item, ...settings 
   });
   const pins = { version: 1, servers: {} };
   const serverPin = ensureServer(pins, server, null);
-  for (const tool of [baseline, other]) pinTool(serverPin, tool, toolHash(tool));
+  for (const tool of [baseline, other].flat()) pinTool(serverPin, tool, toolHash(tool));
   pinTool(serverPin, unapproved, toolHash(unapproved), { approved: false });
   savePins(pins, cwd);
   ensureKeys(cwd);
@@ -95,6 +95,8 @@ function rig(t, transport, mode, { server = 'lab', baseline = item, ...settings 
     call: (name = 'lookup') => rpc('tools/call', { name, arguments: {} }, { content: [], tools: [] }),
     alerts: () => readEvents(cwd).filter(e => e.kind === 'rugsnare.alert' && e.status === 'DRIFT'),
     notices: (tool = 'lookup') => readEvents(cwd).filter(e => e.kind === 'tool-returned' && e.tool === tool),
+    forwardedNames: () => requests.filter(q => q.method === 'tools/call').map(q => q.params.name),
+    returns: () => readEvents(cwd).filter(e => e.kind === 'tool-returned'),
     calls: () => requests.filter(q => q.method === 'tools/call').length,
     revoke: () => writeFileSync(join(cwd, '.rugsnare', 'revocations.json'),
       JSON.stringify({ version: 1, revoked: [{ server, tool: 'lookup' }] })),
@@ -508,4 +510,73 @@ for (const transport of ['stdio', 'http']) {
     assert.deepEqual(r.notices(), []);
     r.unchanged();
   });
+}
+
+// Reconstruct only the changed fields and group sizes. The public snapshot's
+// names, descriptions and schemas never enter these synthetic transports.
+const histor = JSON.parse(readFileSync(new URL('fixtures/histor-returns.json', import.meta.url), 'utf8'));
+test('HISTOR return fixture preserves event membership and change counts', () => {
+  const groups = histor.events.map(e => e.items);
+  assert.deepEqual(histor.events.map(e => e.id), Array.from({ length: 81 }, (_, i) => i + 1));
+  assert.ok(groups.every(items => items.length > 0));
+  const counts = {};
+  for (const kind of groups.flat()) counts[kind] = (counts[kind] ?? 0) + 1;
+  assert.deepEqual(counts, {
+    same: 456, text: 82, input: 6, output: 7, 'text+input': 26, 'text+output': 3, 'text+input+output': 11,
+  });
+  assert.equal(groups.filter(items => items.includes('same')).length, 57);
+  assert.equal(groups.filter(items => items.every(kind => kind === 'same')).length, 46);
+});
+
+function returnedTool(tool, kind) {
+  const fields = kind.split('+');
+  return {
+    ...tool,
+    ...(fields.includes('text') && { description: 'Read an updated label.' }),
+    ...(fields.includes('input') && { inputSchema: { type: 'object', properties: { locale: { type: 'string' } } } }),
+    ...(fields.includes('output') && { outputSchema: { type: 'object', properties: { label: { type: 'string' } } } }),
+  };
+}
+
+for (const transport of ['stdio', 'http']) for (const holdOnReturn of [false, true]) {
+  const policy = holdOnReturn ? 'hold' : 'notify';
+  for (const { id, items } of histor.events) {
+    test(transport + ' HISTOR ' + policy + ' return group ' + id, async t => {
+      // Suppress the mock HTTP server's per-tool diagnostics, preserving test runner errors.
+      if (transport === 'http') {
+        const write = process.stderr.write.bind(process.stderr);
+        t.mock.method(process.stderr, 'write', (s, ...args) =>
+          typeof s === 'string' && s.startsWith('[rugsnare]') ? true : write(s, ...args));
+      }
+      const baseline = items.map((_, i) => ({ ...item, name: 'lookup_' + i }));
+      const live = baseline.map((tool, i) => returnedTool(tool, items[i]));
+      const same = live.filter((_, i) => items[i] === 'same').map(t => t.name);
+      const changed = live.filter((_, i) => items[i] !== 'same').map(t => t.name);
+      const r = rig(t, transport, 'enforce', { baseline, holdOnReturn });
+      await r.list([other, ...baseline]);
+      assert.ok((await r.call(other.name)).result);
+      await r.list([other]);
+      assert.ok((await r.call(other.name)).result);
+      assert.deepEqual(r.returns(), []);
+
+      // A new list may span pages. Don't announce a return until the last page.
+      await r.list(live, undefined, 'rest');
+      assert.deepEqual(r.returns(), []);
+      await r.list([other], 'rest');
+      const notices = r.returns();
+      assert.deepEqual(notices.map(e => e.tool).sort(), [...same].sort());
+      assert.ok(notices.every(e => e.held === holdOnReturn));
+      assert.deepEqual(r.alerts().map(e => e.tool).sort(), changed.sort());
+
+      const allowed = holdOnReturn ? [] : same;
+      for (const { name } of live) {
+        const response = await r.call(name);
+        if (allowed.includes(name)) assert.ok(response.result, name);
+        else assert.equal(response.error?.data?.reason, holdOnReturn ? 'tool-returned' : 'contract-changed', name);
+      }
+      assert.ok((await r.call(other.name)).result);
+      assert.deepEqual(r.forwardedNames(), [other.name, other.name, ...allowed, other.name]);
+      r.unchanged();
+    });
+  }
 }
