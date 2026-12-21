@@ -1,5 +1,7 @@
 # Returning tools on the development branch
 
+For the 1.9.0-rc.1 comparison, use [the release verifier](../../docs/1.9.0-rc.1.md#repeat-the-checks). The JSONL records below retain their original development version labels. The restart cases here exercise the process-only flag. [Durable scopes](../../docs/return-store.md) have separate restart, review and recovery checks.
+
 This directory extends the [project-side comparison](../../docs/research/meta-replay-2026-12.md). The published 1.8.0 package has no `--hold-on-return` option. Both candidate runs below use unreleased source based on 1.8.0. The output marks it with `candidate: true`.
 
 From the repository root, with the original revisions already fetched and Node.js 24 available, run

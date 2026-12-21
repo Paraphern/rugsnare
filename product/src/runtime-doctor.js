@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { prepareAccess } from './access.js';
+import { prepareArgumentReview } from './argument-review.js';
+import { openReturnStore } from './return-store.js';
 import { canonicalJson } from './hash.js';
 import { loadConfig } from './alerts.js';
 import { policyVersionFor } from './pins.js';
@@ -14,6 +16,30 @@ import { originalOf } from './wrap.js';
 const call = name => ({ method: 'tools/call', params: { name } });
 const count = (map, code) => map.set(code, (map.get(code) ?? 0) + 1);
 
+// Check local state before spawning a child or listening. Reuse this in
+// doctor without starting discovery, issuing a review or spending a use.
+export function preflightReviews({ cwd, server, mode, transport, endpoint, pins, accessProfile,
+  returnScope, argumentMode, allowUnsignedPins }) {
+  if (argumentMode === 'verified-read') {
+    try {
+      prepareArgumentReview({ cwd, server, mode, transport, endpoint, pins, accessProfile,
+        argumentMode, allowUnsignedPins });
+    } catch {
+      throw new Error('Cannot verify argument reviews. Check the signed pins, endpoint and profile. See rugsnare arguments --help.');
+    }
+  }
+  if (returnScope !== undefined) {
+    try {
+      const store = openReturnStore({ cwd, server, scope: returnScope, accessProfile, endpoint,
+        serverPin: Object.hasOwn(pins.servers, server) ? pins.servers[server] : undefined });
+      return store.initial.filter(row => row.held).length;
+    } catch {
+      throw new Error('Cannot verify persistent return state. Check signed pins, endpoint, scope, profile and checkpoint. See rugsnare returns --help.');
+    }
+  }
+  return 0;
+}
+
 function describeSettings(launch, config, title, print) {
   const mode = launch.mode ?? config.mode;
   const target = launch.targetMode ?? 'off';
@@ -23,8 +49,12 @@ function describeSettings(launch, config, title, print) {
   const profile = launch.accessProfile !== undefined;
   const ttl = launch.approvalMaxAge;
   const closed = launch.url || launch.failClosed || config.failMode === 'closed' ||
-    launch.holdOnReturn || profile || ttl !== undefined || target === 'enforce' || text === 'reviewed-text';
-  if (launch.holdOnReturn) print('  returning tools held until proxy restart');
+    launch.holdOnReturn || launch.returnScope !== undefined || launch.argumentMode === 'verified-read' ||
+    profile || ttl !== undefined || target === 'enforce' || text === 'reviewed-text';
+  if (launch.returnScope !== undefined) print('  persistent return holds enabled across restarts');
+  else if (launch.holdOnReturn) print('  returning tools held until proxy restart');
+  if (launch.argumentMode && launch.argumentMode !== 'off') print('  argument mode ' + launch.argumentMode);
+  if (launch.reviewOutput) print('  output review enabled (advisory)');
   const age = ttl === undefined ? 'off' : Number.isSafeInteger(ttl) ? ttl + 's' : 'invalid';
   print(`  ${title} | contract ${mode} | target ${target} | description ${text} | internal errors fail-${closed ? 'closed' : 'open'}`);
   print(`  access profile ${profile ? 'selected' : 'off'} | approval age limit ${age}`);
@@ -86,6 +116,7 @@ function inspectAccess(cwd, launch, config, auth, warn, problems) {
       return;
     }
     if (msg.startsWith('HTTP access profile requires')) problems.push('Set --access-token-env to a separate local bearer token variable containing 64 lowercase hex characters.');
+    else if (launch.returnScope !== undefined && launch.argumentMode === 'verified-read') problems.push('Use --argument-mode shadow or off with --return-scope.');
     else if (msg.startsWith('Access token')) problems.push('Use --access-token-env only with an HTTP --access-profile.');
     else if (msg.startsWith('Approval max age')) problems.push('Set --approval-max-age to an integer from 1 to 31536000 seconds.');
     else if (/^(Cannot read |Invalid JSON in |Access profile|Invalid access profile)/.test(msg)) {
@@ -104,6 +135,10 @@ function inspectAccess(cwd, launch, config, auth, warn, problems) {
   }
   for (const [code, n] of denied) warn(`[${code}] Access would block ${n} pinned tool(s). Run rugsnare explain ${code}.`);
   const endpoint = launch.url ? {url: launch.url} : {command: launch._[0], args: launch._.slice(1)};
+  try {
+    const held = preflightReviews({ ...launch, cwd, server, mode, transport, endpoint, pins: access.pins });
+    if (held) warn(`[tool-returned] Persistent holds affect ${held} tool(s). See rugsnare returns --help.`);
+  } catch (error) { problems.push(error.message); }
   if (sp?.cmd && canonicalJson(endpoint) !== canonicalJson(sp.cmd)) {
     const message = '[target-endpoint] ' + targetReasons['target-endpoint'].join(' ');
     if (launch.targetMode === 'enforce') problems.push(message);
@@ -132,7 +167,8 @@ export function runtimeDoctor({cwd = process.cwd(), pins, configs = [], flags = 
   if (pins && (Object.keys(pins.servers ?? {}).length || pins.policyVersion) && pins.policyVersion !== policyVersionFor()) {
     const message = '[POLICY] The verifier version changed. Run rugsnare migrate check and review with the previous version before migrating.';
     if (active || launch?.accessProfile !== undefined || launch?.approvalMaxAge !== undefined ||
-        launch?.cosmeticMode === 'reviewed-text' || launch?.holdOnReturn) problems.push(message);
+        launch?.cosmeticMode === 'reviewed-text' || launch?.holdOnReturn ||
+        launch?.returnScope !== undefined || launch?.argumentMode === 'verified-read') problems.push(message);
     else warn(message);
   }
   if (!launch) {

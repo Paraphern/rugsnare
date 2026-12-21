@@ -1,0 +1,17 @@
+{
+  "version": "1.9.0-rc.1",
+  "resolvableEvents": 21902,
+  "textEvents": 10313,
+  "textPairs": 41087,
+  "strictDriftPairs": 41087,
+  "digitPairs": 14190,
+  "digitOnlyEvents": 2936,
+  "eligibleDigitPairs": 0,
+  "eligiblePairs": 4,
+  "spacing": 0,
+  "finalPeriod": 4,
+  "eventsAnyEligible": 1,
+  "eventsAllTextPairsEligible": 0,
+  "eventsExclusivelyEligibleText": 0,
+  "eventsExclusivelyText": 6317
+}
