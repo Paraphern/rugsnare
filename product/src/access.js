@@ -15,10 +15,11 @@ const only = (obj, keys) => obj && typeof obj === 'object' && !Array.isArray(obj
 
 /** Opt-in restrictions, never permission grants. The profile is selected by
  * the trusted operator at process launch, never from MCP request metadata. */
-export function prepareAccess({ cwd, server, mode, transport, accessProfile, approvalMaxAge, accessToken, allowUnsignedPins = false, targetMode, cosmeticMode }) {
+export function prepareAccess({ cwd, server, mode, transport, accessProfile, approvalMaxAge, accessToken, allowUnsignedPins = false, targetMode, cosmeticMode, holdOnReturn = false }) {
+  if (typeof holdOnReturn !== 'boolean') throw new Error('holdOnReturn must be a boolean.');
   const targetEnforced = validateTargetMode(targetMode) === 'enforce';
   const keepReviewed = validateCosmeticMode(cosmeticMode) === 'reviewed-text';
-  const restricted = accessProfile !== undefined || approvalMaxAge !== undefined || targetEnforced || keepReviewed;
+  const restricted = accessProfile !== undefined || approvalMaxAge !== undefined || targetEnforced || keepReviewed || holdOnReturn;
   if (!restricted) {
     if (accessToken !== undefined) throw new Error('Access token requires an access profile');
     const { pins, verdict } = readVerifiedPins(cwd, { allowUnsignedPins });

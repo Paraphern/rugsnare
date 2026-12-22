@@ -1,3 +1,5 @@
+import { validToolPage } from './tool-pages.js';
+import { createReturnGuard, routeChanged } from './tool-return.js';
 import { prepareTargets } from './targets.js';
 import { comparePresentation } from './presentation.js';
 import readline from 'node:readline';
@@ -28,8 +30,8 @@ import { createRevocationGuard } from './revocations.js';
  * Every tools/call is logged (tool name + timestamp; args only if opted in).
  */
 
-export function createProxy({ name, server, streams, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, accessProfile, approvalMaxAge, targetMode = 'off', cosmeticMode = 'strict', accessToken, endpoint, writeOut = (s) => process.stdout.write(s + '\n'), writeErr = (s) => process.stderr.write(s + '\n') }) {
-  const access = prepareAccess({ cwd, server: name, mode, transport: 'stdio', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode });
+export function createProxy({ name, server, streams, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, holdOnReturn = false, accessProfile, approvalMaxAge, targetMode = 'off', cosmeticMode = 'strict', accessToken, endpoint, writeOut = (s) => process.stdout.write(s + '\n'), writeErr = (s) => process.stderr.write(s + '\n') }) {
+  const access = prepareAccess({ cwd, server: name, mode, transport: 'stdio', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode, holdOnReturn });
   const pins = access.pins;
   const proxySessionId = crypto.randomUUID();
   const writeNotice = writeErr;
@@ -45,6 +47,8 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   const checkRevocation = createRevocationGuard(cwd, name);
   const approvedPinHash = tool => typeof tool === 'string' && Object.hasOwn(serverPin.tools, tool)
     && serverPin.tools[tool].approved === true ? serverPin.tools[tool].hash : null;
+  const returns = createReturnGuard({ server: name, mode, transport: 'stdio', proxySessionId,
+    cwd, approvedPinHash, writeNotice, holdOnReturn });
   const evidence = createCallEvidence({ cwd, server: name, transport: 'stdio', mode, proxySessionId,
     accessProfile: access.profile, approvedPinHash,
     onCorrelationLost() {
@@ -95,12 +99,13 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     streams.server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: refresh.id, method: 'tools/list', params }) + '\n');
   }
   function invalidate() {
+    returns.invalidate();
     appliedGeneration = ++generation;
     nextCursor = undefined;
     snapshot = new Set();
     refreshFailed = false;
     if (refresh) clearTimeout(refresh.timer);
-    refresh = { tools: [], cursors: new Set(), timer: setTimeout(() => {
+    refresh = { hostUpdated: false, hostCompleted: false, tools: [], names: new Set(), cursors: new Set(), timer: setTimeout(() => {
       refresh = null;
       refreshFailed = true;
       writeErr('[rugsnare] Catalog refresh timed out. Calls remain blocked. Check the server and reconnect.');
@@ -222,6 +227,12 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // quarantine/undeclared logic takes over.
         // T-039 F-2: own-property lookups only - 'constructor'/'toString'/
         // '__proto__' must not resolve through Object.prototype.
+        if (returns.held(msg.params.name)) {
+          const tool = msg.params.name;
+          const reason = declaredTools.has(tool) ? 'tool-returned' : 'tool-absent';
+          logEvent({ kind: 'quarantine-call-block', server: name, tool, reason }, cwd);
+          return reject(msg, rpcError(reason));
+        }
         if (mode === 'enforce' && (
           catalogFailed || (snapshot !== null && !snapshot.has(msg.params.name))
           || quarantinedTools.has(msg.params.name)
@@ -259,6 +270,9 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
             logEvent({ kind: 'undeclared-tool', server: name, tool: msg.params.name, note: 'tool not in tools/list; progressive-discovery surface' }, cwd);
           }
         }
+
+        const catalogBlock = returns.check(msg.params.name, generation, appliedGeneration);
+        if (catalogBlock) return reject(msg, catalogBlock);
 
         // loop/stuck signal: same tool + same arguments, repeatedly, nothing else between
         if (LOOP_THRESHOLD > 0) {
@@ -357,8 +371,12 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         if (pendingCalls.size >= MAX_PENDING) pendingCalls.delete(pendingCalls.keys().next().value);
         pendingCalls.set(msg.id, { tool:msg.params?.name, args:canaryArgs, t0:Date.now() });
       }
+      // The stdio session lasts for the child process. Repeating initialize
+      // on that stream cannot reset return observations or existing holds.
       if (msg?.method === 'tools/list') {
-        listings.set(msg.id, { cursor: msg.params?.cursor, generation: ++generation });
+        // Bind a continuation to its actual predecessor. A server may
+        // reuse the same opaque cursor in independent catalog listings.
+        listings.set(msg.id, { cursor: msg.params?.cursor, parent: appliedGeneration, generation: ++generation });
       }
       streams.server.stdin.write(out + '\n');
       evidence.dispatched(msg);
@@ -393,13 +411,19 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       return;
     }
     const internal = privateId(msg?.id);
+    let newerHostList = false, newerCompleteList = false;
     if (internal) {
       if (!refresh || msg.id !== refresh.id) return;
       const page = msg.result?.tools;
       const cursor = msg.result?.nextCursor;
-      if (responseStatus(msg, msg.id) !== 'result-received' || !Array.isArray(page)
+      if (responseStatus(msg, msg.id) !== 'result-received' || !validToolPage(msg.result)
           || !page.every(validTool)
           || refresh.tools.length + page.length > 10000
+          || page.some(t => {
+            if (refresh.names.has(t.name)) return true;
+            refresh.names.add(t.name);
+            return false;
+          })
           || (cursor !== undefined && (typeof cursor !== 'string' || !cursor || refresh.cursors.has(cursor) || refresh.cursors.size >= 99))) {
         clearTimeout(refresh.timer);
         refresh = null;
@@ -414,10 +438,16 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         return;
       }
       clearTimeout(refresh.timer);
+      // A host can start a fresh list immediately after list_changed. Keep
+      // its newer view and use the private snapshot only as an extra gate.
+      newerHostList = refresh.hostUpdated;
+      newerCompleteList = refresh.hostCompleted;
       msg.result.tools = refresh.tools;
       refresh = null;
-      catalogFailed = false;
-      declaredTools.clear();
+      if (!newerHostList) {
+        catalogFailed = false;
+        declaredTools.clear();
+      }
     }
 
     // Vault redaction runs BEFORE canary capture and result inspection: the
@@ -446,18 +476,24 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     const listing = msg && !Object.hasOwn(msg, 'method') && listings.get(msg.id);
     if (listing) {
       listings.delete(msg.id);
-      if (listing.generation < appliedGeneration || (listing.cursor != null && listing.cursor !== nextCursor)) {
+      if (listing.generation < appliedGeneration || (listing.cursor != null &&
+          (listing.parent !== appliedGeneration || listing.cursor !== nextCursor))) {
         return reject(msg, rpcError('catalog-unavailable', {
           message: 'A newer listing superseded this response or the page cursor no longer matches.',
           action: 'Refresh tools/list from the first page before trying again.',
         }));
       }
       const status = responseStatus(msg, msg.id);
-      if (status !== 'rpc-error') {
-        appliedGeneration = listing.generation;
+      appliedGeneration = listing.generation;
+      if (status === 'rpc-error') {
+        returns.failed();
+        nextCursor = undefined;
+      } else {
+        if (refresh) refresh.hostUpdated = true;
         const cursor = msg.result?.nextCursor;
-        if (status !== 'result-received' || !Array.isArray(msg.result?.tools) || !msg.result.tools.every(validTool)
+        if (status !== 'result-received' || !validToolPage(msg.result) || !msg.result.tools.every(validTool)
             || (cursor != null && (typeof cursor !== 'string' || !cursor || cursor === listing.cursor))) {
+          returns.invalidate();
           catalogFailed = true;
           declaredTools.clear();
           nextCursor = undefined;
@@ -479,7 +515,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     // tools the server ADMITS to having. Tools called but never listed here
     // are undeclared (progressive-discovery surface).
     const conflicts = listing?.cursor != null ? new Set() : null;
-    if (Array.isArray(tools)) {
+    if (Array.isArray(tools) && !newerHostList) {
       hasSeenToolsList = true;
       for (const t of tools) {
         if (conflicts && declaredTools.has(t.name) && quarantinedTools.has(t.name)) conflicts.add(t.name);
@@ -516,6 +552,14 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       }
     }
 
+    function observeCatalog(verdicts) {
+      if (internal) {
+        if (!newerCompleteList) returns.snapshot(verdicts, newerHostList);
+      } else if (returns.page(verdicts, listing.cursor, msg.result.nextCursor) && refresh) {
+        refresh.hostCompleted = true;
+      }
+    }
+    if (Array.isArray(tools) && !tools.length) observeCatalog([]);
     if (Array.isArray(tools) && tools.length > 0) {
       const verdicts = tools.map((tool) => {
         const hash = toolHash(tool);
@@ -524,9 +568,12 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // behavioral hints changed (e.g. readOnlyHint:true -> destructive) - still drift
         const outputFlip = Boolean(pin) && (pin.outputHash ?? null) !== computeOutputHash(tool);
         const annFlip = Boolean(pin) && pin.hash === hash && pin.annotations !== undefined && !annotationsEqual(pin.annotations, tool.annotations);
-        return { tool, hash, pin, annFlip, outputFlip, status: !pin ? 'NEW' : pin.hash !== hash || outputFlip ? 'DRIFT' : annFlip ? 'DRIFT' : 'UNCHANGED' };
+        const routeFlip = Boolean(pin) && routeChanged(pin, tool);
+        const status = !pin ? 'NEW' : pin.hash !== hash || outputFlip || annFlip || routeFlip ? 'DRIFT' : 'UNCHANGED';
+        return { tool, hash, pin, annFlip, outputFlip, routeFlip, status };
       });
 
+      observeCatalog(verdicts);
       for (const v of verdicts) {
         if (v.status === 'NEW' && !v.pin) {
           pinTool(serverPin, v.tool, v.hash, { approved: false });
@@ -534,14 +581,17 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           pinsDirty = !access.signed;
           alert('NEW', v.tool.name, { hash: v.hash }); // alert in every mode: enforce quarantines, but the human must still hear it
         } else if (v.status === 'DRIFT') {
-          if (v.outputFlip && v.pin.hash === v.hash && !v.annFlip) {
-            alert('DRIFT', v.tool.name, { driftType: v.pin.outputHash == null ? 'NOTATION' : 'BREAKING', oldHash: v.pin.hash, hash: v.hash, outputSchemaChanged: true });
+          const route = v.routeFlip ? { routeChanged: true } : {};
+          if (v.routeFlip && !v.annFlip && !v.outputFlip && v.pin.hash === v.hash) {
+            alert('DRIFT', v.tool.name, { ...route, driftType: 'ROUTE', oldHash: v.pin.hash, hash: v.hash });
+          } else if (v.outputFlip && v.pin.hash === v.hash && !v.annFlip) {
+            alert('DRIFT', v.tool.name, { ...route, driftType: v.pin.outputHash == null ? 'NOTATION' : 'BREAKING', oldHash: v.pin.hash, hash: v.hash, outputSchemaChanged: true });
           } else if (v.annFlip) {
-            alert('DRIFT', v.tool.name, { driftType: 'ANNOTATION', oldHash: v.pin.hash, hash: v.hash, oldAnnotations: v.pin.annotations ?? null, newAnnotations: v.tool.annotations ?? null });
+            alert('DRIFT', v.tool.name, { ...route, driftType: 'ANNOTATION', oldHash: v.pin.hash, hash: v.hash, oldAnnotations: v.pin.annotations ?? null, newAnnotations: v.tool.annotations ?? null });
           } else {
             const liveSchemaHash = computeSchemaHash(v.tool);
             const driftType = v.pin.schemaHash !== liveSchemaHash ? 'BREAKING' : 'COSMETIC';
-            alert('DRIFT', v.tool.name, { driftType, oldHash: v.pin.hash, hash: v.hash, oldDescription: v.pin.description, newDescription: v.tool.description });
+            alert('DRIFT', v.tool.name, { ...route, driftType, oldHash: v.pin.hash, hash: v.hash, oldDescription: v.pin.description, newDescription: v.tool.description });
           }
         }
         // Cross-server shadow: tool name also pinned under a different server
@@ -569,6 +619,9 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           if (v.status !== 'UNCHANGED' || v.pin?.approved !== true || conflicts?.has(v.tool.name)) allowed.delete(v.tool.name);
         }
         const blocked = verdicts.filter((v) => !allowed.has(v.tool.name));
+        for (const v of verdicts) {
+          if (returns.held(v.tool.name) && allowed.delete(v.tool.name)) blocked.push({ ...v, status: 'RETURNED' });
+        }
         // kill-switch: a disabled tool is hidden from the contract in enforce
         for (const v of verdicts) {
           if (allowed.has(v.tool.name) && disabled.includes(v.tool.name)) {
@@ -576,9 +629,11 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
             blocked.push({ ...v, status: 'DISABLED' });
           }
         }
-        for (const v of verdicts) {
-          if (allowed.has(v.tool.name)) quarantinedTools.delete(v.tool.name);
-          else quarantinedTools.add(v.tool.name);
+        if (!newerHostList) {
+          for (const v of verdicts) {
+            if (allowed.has(v.tool.name)) quarantinedTools.delete(v.tool.name);
+            else quarantinedTools.add(v.tool.name);
+          }
         }
         if (internal) snapshot = allowed;
         if (blocked.length > 0) {

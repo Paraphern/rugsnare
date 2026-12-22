@@ -23,7 +23,8 @@ function describeSettings(launch, config, title, print) {
   const profile = launch.accessProfile !== undefined;
   const ttl = launch.approvalMaxAge;
   const closed = launch.url || launch.failClosed || config.failMode === 'closed' ||
-    profile || ttl !== undefined || target === 'enforce' || text === 'reviewed-text';
+    launch.holdOnReturn || profile || ttl !== undefined || target === 'enforce' || text === 'reviewed-text';
+  if (launch.holdOnReturn) print('  returning tools held until proxy restart');
   const age = ttl === undefined ? 'off' : Number.isSafeInteger(ttl) ? ttl + 's' : 'invalid';
   print(`  ${title} | contract ${mode} | target ${target} | description ${text} | internal errors fail-${closed ? 'closed' : 'open'}`);
   print(`  access profile ${profile ? 'selected' : 'off'} | approval age limit ${age}`);
@@ -131,7 +132,7 @@ export function runtimeDoctor({cwd = process.cwd(), pins, configs = [], flags = 
   if (pins && (Object.keys(pins.servers ?? {}).length || pins.policyVersion) && pins.policyVersion !== policyVersionFor()) {
     const message = '[POLICY] The verifier version changed. Run rugsnare migrate check and review with the previous version before migrating.';
     if (active || launch?.accessProfile !== undefined || launch?.approvalMaxAge !== undefined ||
-        launch?.cosmeticMode === 'reviewed-text') problems.push(message);
+        launch?.cosmeticMode === 'reviewed-text' || launch?.holdOnReturn) problems.push(message);
     else warn(message);
   }
   if (!launch) {

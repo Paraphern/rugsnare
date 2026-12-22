@@ -39,8 +39,12 @@ async function listen(t, server) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
-async function harness(t, respond, mode = 'enforce') {
+async function harness(t, respond, mode = 'enforce', options = {}) {
   const cwd = workspace(t);
+  if (options.holdOnReturn) {
+    ensureKeys(cwd);
+    assert.equal(signPinsFile(cwd), true);
+  }
   fs.writeFileSync(path.join(cwd, '.rugsnare/policies.json'),
     JSON.stringify({ version: 1, rules: [], disabled: ['disabled'] }));
   const received = [];
@@ -52,7 +56,7 @@ async function harness(t, respond, mode = 'enforce') {
     const response = await respond(msg, res);
     if (!res.writableEnded) res.end(JSON.stringify(response));
   }));
-  const url = await listen(t, createHttpProxy({ name: 'svc', cwd, mode, targetUrl }).server);
+  const url = await listen(t, createHttpProxy({ name: 'svc', cwd, mode, targetUrl, ...options }).server);
   const send = async msg => {
     const res = await fetch(url, { method: 'POST', headers: { connection: 'close' }, body: JSON.stringify(msg) });
     return { status: res.status, ...await res.json() };
@@ -196,4 +200,232 @@ test('HTTP late catalog responses cannot restore a tool after newer drift', asyn
   assert.equal((await first).error.data.reason, 'catalog-unavailable');
   assert.equal((await send(call(3))).error.data.reason, 'contract-changed');
   assert.deepEqual(received, [1, 2]);
+});
+
+const returns = cwd => readEvents(cwd).filter(e => e.kind === 'tool-returned' && e.tool === 'read');
+
+for (const mode of ['observe', 'enforce']) {
+  test('HTTP ' + mode + ' reports one identical return without changing default dispatch', async t => {
+    const { send, received, cwd } = await harness(t, ({ id, method }) => {
+      if (method === 'tools/call') return reply(id, { content: [] });
+      if (id === 2) return reply(id, { tools: [find] });
+      if (id === 3) return reply(id, { tools: [read], nextCursor: 'more' });
+      if (id === 4) return reply(id, { tools: [find] });
+      return reply(id, { tools: [read, find] });
+    }, mode);
+    for (const id of [1, 2, 3]) assert.ok((await send(list(id))).result);
+    assert.equal(returns(cwd).length, 0);
+    assert.ok((await send(list(4, { cursor: 'more' }))).result);
+    assert.equal(returns(cwd).length, 1);
+    assert.ok((await send(list(5))).result);
+    assert.ok((await send(call(6))).result);
+    assert.deepEqual(received, [1, 2, 3, 4, 5, 6]);
+    assert.equal(returns(cwd).length, 1);
+  });
+}
+
+test('HTTP holdOnReturn denies the first returning page and later relists only for the missing tool', async t => {
+  const { send, received } = await harness(t, ({ id, method }) => {
+    if (method === 'tools/call') return reply(id, { content: [] });
+    if (id === 3 || id === 7) return reply(id, { tools: [find] });
+    if (id === 5) return reply(id, { tools: [read], nextCursor: 'tail' });
+    return reply(id, { tools: [read, find] });
+  }, 'enforce', { holdOnReturn: true });
+  assert.ok((await send(list(1))).result);
+  assert.ok((await send(call(2))).result);
+  assert.ok((await send(list(3))).result);
+  assert.ok(['tool-absent', 'tool-returned'].includes((await send(call(4))).error?.data.reason));
+  assert.equal((await send(list(5))).result.nextCursor, 'tail');
+  assert.equal((await send(call(6))).error?.data.reason, 'tool-returned');
+  assert.ok((await send(list(7, { cursor: 'tail' }))).result);
+  assert.ok((await send(call(8, 'find'))).result);
+  for (const id of [9, 11]) {
+    assert.ok((await send(list(id))).result);
+    assert.equal((await send(call(id + 1))).error?.data.reason, 'tool-returned');
+  }
+  assert.deepEqual(received, [1, 2, 3, 5, 7, 8, 9, 11]);
+});
+
+test('HTTP holdOnReturn ignores failed page chains and stale empty catalogs', async t => {
+  let arrived, release;
+  const pending = new Promise(resolve => { arrived = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  const { send, received, cwd } = await harness(t, async ({ id, method }) => {
+    if (method === 'tools/call') return reply(id, { content: [] });
+    if (id === 2) return reply(id, { tools: [find], nextCursor: 'missing' });
+    if (id === 3) return { jsonrpc: '2.0', id, error: { code: -32001, message: 'Unavailable' } };
+    if (id === 5) { arrived(); await gate; return reply(id, { tools: [] }); }
+    return reply(id, { tools: [read, find] });
+  }, 'enforce', { holdOnReturn: true });
+  assert.ok((await send(list(1))).result);
+  assert.ok((await send(list(2))).result);
+  assert.equal((await send(list(3, { cursor: 'missing' }))).error.code, -32001);
+  assert.ok((await send(list(4))).result);
+  const late = send(list(5));
+  await pending;
+  try { assert.ok((await send(list(6))).result); } finally { release(); }
+  assert.equal((await late).error.data.reason, 'catalog-unavailable');
+  assert.ok((await send(list(7))).result);
+  assert.ok((await send(call(8))).result);
+  assert.equal(returns(cwd).length, 0);
+  assert.deepEqual(received, [1, 2, 3, 4, 5, 6, 7, 8]);
+});
+
+test('HTTP repeated initialize with the same session ID preserves observations', async t => {
+  const { send, received } = await harness(t, ({ id, method }, res) => {
+    if (method === 'initialize') {
+      res.setHeader('mcp-session-id', 'fixed');
+      return reply(id, { protocolVersion: '2025-06-18', capabilities: {}, serverInfo: { name: 'lab', version: '1' } });
+    }
+    return reply(id, { tools: id === 4 ? [find] : [read, find] });
+  }, 'enforce', { holdOnReturn: true });
+  for (const id of [1, 3]) {
+    assert.ok((await send({ id, jsonrpc: '2.0', method: 'initialize', params: {} })).result);
+    assert.ok((await send(list(id + 1))).result);
+  }
+  assert.ok((await send(list(5))).result);
+  assert.equal((await send(call(6))).error?.data.reason, 'tool-returned');
+  assert.deepEqual(received, [1, 2, 3, 4, 5]);
+});
+
+test('HTTP a new upstream session resets return observations but cannot lift an established hold', async t => {
+  const initialize = id => ({ jsonrpc: '2.0', id, method: 'initialize', params: {
+    protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fixture', version: '1' },
+  } });
+  const sessions = [];
+  const { send, received, cwd } = await harness(t, ({ id, method }, res) => {
+    if (method === 'initialize') {
+      res.setHeader('mcp-session-id', 'session-' + id);
+      return reply(id, { protocolVersion: '2025-06-18', capabilities: { tools: {} },
+        serverInfo: { name: 'fixture', version: '1' } });
+    }
+    if (method === 'tools/call') return reply(id, { content: [] });
+    sessions.push(res.req.headers['mcp-session-id']);
+    return reply(id, { tools: id === 4 || id === 7 ? [find] : [read, find] });
+  }, 'enforce', { holdOnReturn: true });
+  assert.ok((await send(initialize(1))).result);
+  assert.ok((await send(list(2))).result);
+  assert.ok((await send(initialize(3))).result);
+  assert.ok((await send(list(4))).result);
+  assert.ok((await send(list(5))).result);
+  assert.equal(returns(cwd).length, 0);
+  assert.ok((await send(call(6))).result);
+  assert.ok((await send(list(7))).result);
+  assert.ok((await send(list(8))).result);
+  assert.equal((await send(call(9))).error?.data.reason, 'tool-returned');
+  assert.ok((await send(initialize(10))).result);
+  assert.ok((await send(list(11))).result);
+  assert.equal((await send(call(12))).error?.data.reason, 'tool-returned');
+  assert.ok((await send(call(13, 'find'))).result);
+  assert.deepEqual(sessions, ['session-1', 'session-3', 'session-3', 'session-3', 'session-3', 'session-10']);
+  assert.deepEqual(received, [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13]);
+});
+
+test('HTTP an older initialize cannot replace the current upstream session', { timeout: 5000 }, async t => {
+  let entered, release;
+  const started = new Promise(resolve => { entered = resolve; });
+  const first = new Promise(resolve => { release = resolve; });
+  const sessions = [];
+  const { send } = await harness(t, async ({ id, method }, res) => {
+    if (method === 'initialize') {
+      if (id === 1) { entered(); await first; }
+      res.setHeader('mcp-session-id', 'session-' + id);
+      return reply(id, { protocolVersion: '2025-06-18', capabilities: {}, serverInfo: { name: 'lab', version: '1' } });
+    }
+    sessions.push(res.req.headers['mcp-session-id']);
+    return reply(id, { tools: [read] });
+  });
+  const initialize = id => send({ id, jsonrpc: '2.0', method: 'initialize', params: {} });
+  const earlier = initialize(1);
+  await started;
+  try { assert.ok((await initialize(2)).result); } finally { release(); }
+  assert.ok((await earlier).error);
+  assert.ok((await send(list(3))).result);
+  assert.deepEqual(sessions, ['session-2']);
+});
+
+test('HTTP a reused cursor cannot splice an old page into a newer catalog', { timeout: 5000 }, async t => {
+  let firstSent, tailSent, allowTail;
+  const first = new Promise(resolve => { firstSent = resolve; });
+  const tail = new Promise(resolve => { tailSent = resolve; });
+  const gate = new Promise(resolve => { allowTail = resolve; });
+  const { send, received, cwd } = await harness(t, async ({ id, method }) => {
+    if (method === 'tools/call') return reply(id, { content: [] });
+    if (id === 2) return reply(id, { tools: [read, find], nextCursor: 'next' });
+    if (id === 3) { firstSent(); await tail; return reply(id, { tools: [find], nextCursor: 'next' }); }
+    if (id === 4) { tailSent(); await gate; return reply(id, { tools: [] }); }
+    if (id === 5) return reply(id, { tools: [read] });
+    return reply(id, { tools: [read, find] });
+  }, 'enforce', { holdOnReturn: true });
+  assert.ok((await send(list(1))).result);
+  assert.ok((await send(list(2))).result);
+  const fresh = send(list(3));
+  await first;
+  const stale = send(list(4, { cursor: 'next' }));
+  try { assert.ok((await fresh).result); } finally { allowTail(); }
+  assert.equal((await stale).error?.data.reason, 'catalog-unavailable');
+  assert.ok((await send(list(5, { cursor: 'next' }))).result);
+  assert.ok((await send(list(6))).result);
+  assert.ok((await send(call(7))).result);
+  assert.equal(received.at(-1), 7);
+  assert.equal(returns(cwd).length, 0);
+});
+
+test('HTTP session replacement requires fresh discovery before dispatch', async t => {
+  const { send, received } = await harness(t, ({ id, method }, res) => {
+    if (method === 'initialize') {
+      res.setHeader('mcp-session-id', id < 5 ? 'session-a' : 'session-b');
+      return reply(id, { protocolVersion: '2025-06-18', capabilities: { tools: {} },
+        serverInfo: { name: 'fixture', version: '1' } });
+    }
+    return reply(id, method === 'tools/list' ? { tools: [read, find] } : { content: [] });
+  });
+  const init = id => send({ jsonrpc: '2.0', id, method: 'initialize', params: {} });
+  assert.ok((await init(1)).result);
+  assert.ok((await send(list(2))).result);
+  assert.ok((await init(3)).result);
+  assert.ok((await send(call(4))).result);
+  assert.ok((await init(5)).result);
+  const stale = await send(call(6));
+  assert.ok((await send(list(7))).result);
+  assert.ok((await send(call(8))).result);
+  assert.deepEqual(received, [1, 2, 3, 4, 5, 7, 8]);
+  assert.equal(stale.error?.data.reason, 'catalog-unavailable');
+});
+
+test('HTTP ambiguous catalogs must not cause removals', async t => {
+  const { send, cwd } = await harness(t, ({ id }) =>
+    reply(id, { tools: id === 1 ? [read, find] : id === 2 ? [find, find] : [find] }));
+  const removals = () => readEvents(cwd).filter(e => e.status === 'REMOVED' && e.tool === 'read');
+  await send(list(1));
+  await send(list(2));
+  assert.equal(removals().length, 0);
+  await send(list(3));
+  assert.equal(removals().length, 1);
+});
+
+test('HTTP pending discovery on one proxy cannot affect its namesake on another', { timeout: 5000 }, async t => {
+  let entered, finish;
+  const started = new Promise(resolve => { entered = resolve; });
+  const gate = new Promise(resolve => { finish = resolve; });
+  const options = { holdOnReturn: true };
+  const a = await harness(t, async ({ id, method }) => {
+    if (method === 'tools/call') return reply(id, { content: [] });
+    if (id === 2) { entered(); await gate; return reply(id, { tools: [changed, find] }); }
+    return reply(id, { tools: [read, find] });
+  }, 'enforce', options);
+  const b = await harness(t, ({ id, method }) =>
+    reply(id, method === 'tools/list' ? { tools: [read, find] } : { content: [] }), 'enforce', options);
+  await a.send(list(1));
+  await b.send(list(1));
+  const pending = a.send(list(2));
+  await started;
+  try {
+    assert.equal((await a.send(call(3))).error?.data.reason, 'catalog-refreshing');
+    assert.ok((await b.send(call(3))).result);
+  } finally { finish(); await pending; }
+  assert.equal((await a.send(call(4))).error?.data.reason, 'contract-changed');
+  assert.ok((await a.send(call(5, 'find'))).result);
+  assert.deepEqual(a.received, [1, 2, 5]);
+  assert.deepEqual(b.received, [1, 3]);
 });
