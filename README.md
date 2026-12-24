@@ -89,6 +89,8 @@ For a client that supports stdio MCP servers, add this entry.
 
 ## Independent checks and use of the corpus
 
+[Independent verification guide for 1.8.0](docs/independent-verification-1.8.0.md) — verify the release, reproduce the offline compatibility example, distinguish maintainer trials from independent evidence, and join the existing upgrade pilot.
+
 In [Table 8 of a December 2026 preprint](https://arxiv.org/html/2612.25397#S6.T8), researchers at Meta report how 17 defenses handled 21,902 recorded MCP changes. They [pinned the source](https://github.com/facebookresearch/mcp-tool-authorization/blob/a5e87b8dd298661d53a2495b6d21b6f10a0e6120/NOTICE.md#L167-L179) for [RugSnare 1.6.0](https://github.com/Paraphern/rugsnare/blob/d51fb0b1e55fd119d6463a497c4a8e35b9a9a5ce/product/package.json#L1-L3). Observe mode logged warnings on 99.1% of change events. Enforce mode held a tool or the whole list for review on 99.1%. In each mode, RugSnare left the returning tool itself unflagged in 57 of the 81 events where a tool reappeared.
 
 The researchers modeled how operators would respond. The percentages measure how often a change triggered a response. The study did not measure attacks prevented or prompts seen by users. [Read the methodology and our follow-up checks](docs/research/meta-replay-2026-12.md).
