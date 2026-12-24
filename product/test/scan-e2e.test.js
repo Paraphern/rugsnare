@@ -153,6 +153,7 @@ test('diff prints human-readable WAS/NOW description text for prose drift (the @
     const diff = await runCli(dir, ['diff', '--config', cfg]);
     assert.equal(diff.code, 1, 'prose drift must exit 1');
     assert.match(diff.stdout, /\[DRIFT\] execute_command \(COSMETIC\)/);
+    assert.match(diff.stdout, /\(COSMETIC\) \[REVIEW_REQUIRED\]/);
     assert.match(diff.stdout, /WAS: Run one shell command\. No chaining, pipes, or redirection\. Requires confirmation unless whitelisted\./);
     assert.match(diff.stdout, /NOW: Run a shell command on the selected server\./);
     // affordance (apify#1514): the summary line states 0 breaking explicitly -

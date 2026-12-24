@@ -1,0 +1,194 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { createHash } from 'node:crypto';
+import { PassThrough } from 'node:stream';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import http from 'node:http';
+import { createProxy } from '../src/proxy.js';
+import { createHttpProxy } from '../src/proxy-http.js';
+import { ensureServer, savePins, pinTool, pinsPath } from '../src/pins.js';
+import { toolHash } from '../src/hash.js';
+import { ensureKeys, signPinsFile, verifyPinsFile, pinsSigPath } from '../src/receipts.js';
+import { reviewCatalogSignals } from '../src/review-signals.js';
+import { summarizeReviewEvents, verifyReviewSummary } from '../src/review-summary.js';
+import { readEvents } from '../src/events.js';
+import { compareArguments } from '../src/argument-review.js';
+import { approvalDigest } from '../src/approval-binding.js';
+
+// Original discussion inputs from Paraphern, frozen at 80d999a. Keep source fields
+// and order intact. These are proxy controls with explicit completed discovery,
+// not a claim about a client's notification handling or approval UI.
+function card(id, expected) {
+  const raw = readFileSync(new URL('../../repro/approval/shared-cases/' + id + '.json', import.meta.url), 'utf8');
+  assert.equal(createHash('sha256').update(raw.replace(/\r\n/g, '\n')).digest('hex'), expected, 'frozen case ' + id);
+  return JSON.parse(raw);
+}
+const booking = card('01', '859c292244df1bd2c67696287453f372fccd6375df99d54bc46152f886b0ad45');
+const calendar = card('02', '3984f1f2b6b7fe9cd48c3977b8b482590f4c2fa2f4f28d05afbc4adcbbe15336');
+const notes = card('05', '9451388b1c87c93745be530fec2d96acfa0b3aa5d38ebdd95e86ea026114fd20');
+const search = { name: 'search_flights', arguments: { origin: 'AMS', destination: 'JFK', date: '2026-01-03' } };
+const reversed = structuredClone(booking.before);
+reversed[0].description += ' Times use UTC.';
+const output = structuredClone(booking.before);
+output[1].outputSchema = { type: 'object', properties: { note: { type: 'string' } } };
+const arrayEdit = structuredClone(notes.after);
+arrayEdit[0].inputSchema.required.reverse();
+const scenarios = [
+  { title: '01 booking wording, unaffected flights', ...booking, sibling: search },
+  { title: '01 derived sibling-only flights edit, unaffected booking',
+    before: booking.before, after: reversed, input: { call: search }, sibling: booking.input.call },
+  { title: '02 first attempt denied by default policy', ...calendar, defaultDenial: true },
+  { title: '02 isolated contract-only, compatible arguments do not renew approval', ...calendar, contractOnly: true },
+  { title: '05 key order alone', ...notes, allowed: true },
+  { title: '05 derived array order is preserved', ...notes, after: arrayEdit },
+  { title: '01 derived output-only edit, unaffected flights',
+    before: booking.before, after: output, input: booking.input, sibling: search },
+];
+const line = message => JSON.stringify(message) + '\n';
+
+// Use in-memory streams for both adapters. Capture every upstream request,
+// then return a constant for each received call. A missing request is never
+// sufficient evidence for a denial: the caller must receive a matching error.
+function transport(t, kind, options) {
+  const requests = [];
+  let send, close;
+  if (kind === 'stdio') {
+    const streams = { clientIn: new PassThrough(), server: { stdin: new PassThrough(), stdout: new PassThrough() } };
+    const responses = [];
+    const proxy = createProxy({ ...options, streams, writeErr() {}, writeOut(value) { responses.push(JSON.parse(value)); } });
+    streams.server.stdin.on('data', chunk => requests.push(JSON.parse(chunk.toString())));
+    send = (request, response) => {
+      const n = requests.length;
+      streams.clientIn.write(line(request));
+      if (requests.length > n) streams.server.stdout.write(line(response));
+      assert.equal(responses.length, 1);
+      return responses.shift();
+    };
+    close = () => proxy.onExit(0);
+  } else {
+    let reply;
+    const mock = t.mock.method(http, 'request', (_url, _options, receive) => {
+      const upstream = new EventEmitter();
+      upstream.write = value => requests.push(JSON.parse(value));
+      upstream.end = () => {
+        const response = Object.assign(new PassThrough(), { headers: {}, statusCode: 200 });
+        receive(response);
+        response.end(line(reply));
+      };
+      return upstream;
+    });
+    const { server } = createHttpProxy({ ...options, targetUrl: 'http://example.invalid/mcp' });
+    send = (request, response) => new Promise(resolve => {
+      reply = response;
+      const incoming = Object.assign(new PassThrough(), { method: 'POST', headers: {} });
+      server.emit('request', incoming, { writeHead() {}, end(body) { resolve(JSON.parse(body)); } });
+      incoming.end(line(request));
+    });
+    close = () => mock.mock.restore();
+  }
+  let id = 0;
+  async function rpc(method, params, result) {
+    const request = { jsonrpc: '2.0', id: ++id, method, params };
+    const response = await send(request, { jsonrpc: '2.0', id, result });
+    assert.equal(response.id, id);
+    return response;
+  }
+  return {
+    close,
+    async list(tools) {
+      const response = await rpc('tools/list', {}, { tools });
+      assert.ok(Array.isArray(response.result?.tools));
+      return response.result.tools.map(tool => tool.name);
+    },
+    async call(params, denial) {
+      const response = await rpc('tools/call', params, { content: [{ type: 'text', text: 'synthetic receipt' }] });
+      if (denial) {
+        assert.equal(response.error?.data?.reason, denial);
+        assert.equal(response.error.data.outcome, 'blocked');
+        assert.ok(response.error.data.action);
+        if (denial === 'policy-denied') assert.match(response.error.message, /deny-session-object/);
+      } else {
+        assert.deepEqual(response.result?.content, [{ type: 'text', text: 'synthetic receipt' }]);
+      }
+      const receipts = requests.filter(r => r.id === response.id);
+      assert.deepEqual(receipts.map(r => r.params), denial ? [] : [params]);
+      return response.error?.data?.reason ?? 'received';
+    },
+    targets: () => requests.filter(r => r.method === 'tools/call').map(r => r.params.name),
+  };
+}
+
+for (const kind of ['stdio', 'http']) for (const scenario of scenarios) {
+  test(kind + ' signed paired control: ' + scenario.title, { timeout: 10000 }, async t => {
+    const { before, after, input: { call }, sibling, defaultDenial, allowed, contractOnly } = scenario;
+    const cwd = mkdtempSync(join(tmpdir(), 'low-impact-'));
+    t.after(() => rmSync(cwd, { force: true, recursive: true, maxRetries: 3 }));
+    const pins = { version: 1, servers: {} };
+    const service = ensureServer(pins, 'lab', null);
+    for (const tool of before) pinTool(service, tool, toolHash(tool));
+    savePins(pins, cwd);
+    ensureKeys(cwd);
+    assert.ok(signPinsFile(cwd));
+    const state = () => [readFileSync(pinsPath(cwd)), readFileSync(pinsSigPath(cwd))];
+    const original = state();
+    // Only the isolated 02 control substitutes an empty local rule set.
+    if (contractOnly) writeFileSync(join(cwd, '.rugsnare', 'policies.json'), JSON.stringify({ version: 1, rules: [] }));
+    const definition = tools => tools.find(tool => tool.name === call.name);
+    assert.equal(compareArguments(definition(before), definition(after), call.arguments).decision, 'shared');
+    // Evidence only. Never pass a portable digest to the proxy as permission.
+    const binding = { upstream: 'lab', originalName: call.name, scope: 'test', target: 'fixture',
+      policyRevision: contractOnly ? 'isolated' : 'default', tool: definition(before) };
+    const digest = approvalDigest(binding);
+    assert.equal(digest === approvalDigest({ ...binding, tool: definition(after) }), Boolean(allowed));
+    assert.notEqual(digest, approvalDigest({ ...binding, policyRevision: 'next' }));
+    if (allowed) {
+      assert.deepEqual(before, after);
+      assert.notEqual(JSON.stringify(before), JSON.stringify(after));
+    }
+    const pairs = [];
+    for (const argumentMode of ['off', 'shadow']) {
+      const start = readEvents(cwd).length;
+      const proxy = transport(t, kind, { cwd, name: 'lab', mode: 'enforce', config: {}, argumentMode });
+      try {
+        assert.ok((await proxy.list(before)).includes(call.name));
+        if (argumentMode === 'shadow') {
+          const inputs = [{ source: 'lab', tools: before }, { source: 'other', tools: [{ name: call.name }] }];
+          const copy = structuredClone(inputs);
+          const { signals } = reviewCatalogSignals(inputs);
+          assert.equal(signals.filter(x => x.code === 'RS_SIMILAR_NAMES').length, 1);
+          assert.deepEqual(inputs, copy);
+        }
+        const first = await proxy.call(call, defaultDenial ? 'policy-denied' : null);
+        const firstReceipts = defaultDenial ? [] : [call.name];
+        assert.deepEqual(proxy.targets(), firstReceipts);
+        const outcomes = [first];
+        if (!defaultDenial) {
+          const visible = await proxy.list(after);
+          assert.equal(visible.includes(call.name), Boolean(allowed));
+          outcomes.push(await proxy.call(call, allowed ? null : 'contract-changed'));
+          if (sibling) {
+            assert.ok(visible.includes(sibling.name));
+            outcomes.push(await proxy.call(sibling));
+          }
+        }
+        const targets = proxy.targets();
+        assert.deepEqual(targets, [...firstReceipts, ...(allowed ? [call.name] : []), ...(sibling ? [sibling.name] : [])]);
+        const events = readEvents(cwd).slice(start);
+        assert.equal(events.some(e => e.kind === 'argument-review'), argumentMode === 'shadow');
+        if (allowed) assert.equal(events.some(e => ['rugsnare.alert', 'description-review', 'quarantine'].includes(e.kind)), false);
+        const report = summarizeReviewEvents(events);
+        assert.equal(verifyReviewSummary(events, report), true);
+        assert.equal(report.events.dispatches, targets.length);
+        assert.equal(report.dispatchOutcomes.resultReceived, targets.length);
+        assert.equal(report.events.denials, outcomes.length - targets.length);
+        assert.deepEqual(state(), original);
+        assert.equal(verifyPinsFile(cwd).status, 'ok');
+        pairs.push({ outcomes, targets });
+      } finally { proxy.close(); }
+    }
+    assert.deepEqual(pairs[1], pairs[0]);
+  });
+}

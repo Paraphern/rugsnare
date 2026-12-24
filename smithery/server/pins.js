@@ -1,3 +1,5 @@
+import { schemaEquivalence } from './schema-equivalence.js';
+import { describeTextChange } from './description-review.js';
 import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -832,8 +834,16 @@ export function compareTools(serverPin, liveTools, toolHashFn) {
         continue;
       }
 
-      const schemaChanges = schemaChanged && pin.inputSchema ? schemaDiff(pin.inputSchema, tool.inputSchema) : [];
-      const apChange = schemaChanged && detectAdditionalPropertiesDirection(pin.inputSchema, tool.inputSchema);
+      // Only a complete supported schema comparison can lower the reporting grade.
+      // Keep the original hashes, outputDelta and enforcement decisions intact.
+      const inputNotation = schemaChanged && schemaEquivalence(pin.inputSchema, tool.inputSchema);
+      const outputNotation = outputSchemaChanged && schemaEquivalence(pin.outputSchema, tool.outputSchema);
+      const representation = [
+        ...(inputNotation ? [{ field: 'inputSchema', ...inputNotation }] : []),
+        ...(outputNotation ? [{ field: 'outputSchema', ...outputNotation }] : []),
+      ];
+      const schemaChanges = schemaChanged && !inputNotation && pin.inputSchema ? schemaDiff(pin.inputSchema, tool.inputSchema) : [];
+      const apChange = schemaChanged && !inputNotation && detectAdditionalPropertiesDirection(pin.inputSchema, tool.inputSchema);
       if (apChange) schemaChanges.push(apChange);
       const notationChanges = schemaChanged && pin.inputSchema && !schemaChanges.length
         ? schemaNotationDiff(pin.inputSchema, tool.inputSchema) : [];
@@ -844,7 +854,7 @@ export function compareTools(serverPin, liveTools, toolHashFn) {
         } else if (pin.outputHash == null) {
           schemaChanges.push({ text: 'outputSchema added (response shape now declared)', direction: 'notationOnly', notationOnly: true });
         } else {
-          schemaChanges.push({ text: 'outputSchema changed (response shape differs)', direction: 'tighten' });
+          if (!outputNotation) schemaChanges.push({ text: 'outputSchema changed (response shape differs)', direction: 'tighten' });
           if (pin.outputSchema != null) diffOutput(pin.outputSchema, tool.outputSchema, '', outputDelta);
         }
       }
@@ -854,6 +864,8 @@ export function compareTools(serverPin, liveTools, toolHashFn) {
         driftType: schemaChanged || outputSchemaChanged ? gradeSchemaDrift(schemaChanges, notationChanges)
           : annotationsChanged ? 'ANNOTATION' : 'COSMETIC',
         schemaChanged, proseChanged, schemaChanges,
+        ...(representation.length && { representation }),
+        ...(proseChanged && { descriptionReview: describeTextChange(pin.description, tool.description) }),
         ...(outputSchemaChanged && { outputSchemaChanged, outputDelta }),
         ...(annotationsChanged && { annotationsChanged, oldAnnotations: pin.annotations ?? null, newAnnotations: tool.annotations ?? null }),
         ...(notationChanges.length > 0 && { notationChanges }),

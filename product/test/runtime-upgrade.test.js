@@ -37,7 +37,7 @@ for (const cmd of [['run'], ['canary', 'record']]) {
   test(cmd.join(' ') + ' stops ambiguous protection options before spawning a server', t => {
     const { invoke } = fixture(t);
     for (const tail of [
-      ['--mode', 'enforce'], ['--mode=enforce'], ['--fail-closed'],
+      ['--mode', 'enforce'], ['--mode=enforce'], ['--fail-closed'], ['--hold-on-return'],
       ['--target-mode', 'enforce'], ['--target-mode=observe'], ['--cosmetic-mode', 'reviewed-text'],
       ['--access-profile', 'hidden-value'], ['--access-token-env=hidden-value'],
       ['--approval-max-age', '10'], ['--allow-unsigned-pins'],
@@ -48,6 +48,17 @@ for (const cmd of [['run'], ['canary', 'record']]) {
     // In 1.7.3 the last occurrence would enforce, even after the separator.
     invoke([...launch, '--mode', 'observe', ...child, '--mode', 'enforce'], 2);
     assert.match(invoke([...cmd, '--help']).stdout, /1\.7\.3[\s\S]*--pass-server-options/);
+  });
+
+  test(cmd.join(' ') + ' requires signed enforce mode for holds before starting either transport', t => {
+    const { invoke } = fixture(t);
+    for (const endpoint of [child, ['--url', 'https://example.invalid/mcp']]) {
+      for (const flags of [['--mode', 'observe'], ['--mode', 'enforce'], ['--mode', 'enforce', '--allow-unsigned-pins']]) {
+        const { stderr } = invoke([...launch, '--hold-on-return', ...flags, ...endpoint], 2);
+        assert.match(stderr, /require enforce mode|require.*signed/i);
+      }
+    }
+    assert.match(invoke([...cmd, '--help']).stdout, /--hold-on-return/);
   });
 
   test(cmd.join(' ') + ' preserves server options verbatim and applies only explicit proxy flags', t => {
