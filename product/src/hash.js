@@ -110,3 +110,9 @@ export function outputHash(tool) {
 }
 
 export const short = (h) => String(h).slice(0, 16);
+
+// Supplemental evidence for reviewed-text only. Keep the public tool and
+// surface digests unchanged. Include even fields outside those digests.
+export function presentationHash(tool) {
+  return crypto.createHash('sha256').update(canonicalJson(tool)).digest('hex');
+}

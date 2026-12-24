@@ -16,12 +16,12 @@ flights-search  (node ./server.js)
 rugsnare diff: DRIFT DETECTED (3 finding(s))   # exit 1 - CI fails
 ```
 
-## Testing 1.9.0-rc.2
+## Testing 1.9.0-rc.3
 
-This candidate runs from a local package or review checkout. Stable installations stay on 1.8.0. Use a disposable project first. See the [candidate guide and evidence limits](https://github.com/Paraphern/rugsnare/blob/release/1.9-description-review/docs/1.9.0-rc.2.md) and the included [migration instructions](MIGRATION.md).
+This candidate runs from a local package or review checkout. Stable installations stay on 1.8.0. Use a disposable project first. See the [candidate guide and evidence limits](https://github.com/Paraphern/rugsnare/blob/release/1.9-description-review/docs/1.9.0-rc.3.md) and the included [migration instructions](MIGRATION.md).
 
 ```sh
-npm install --ignore-scripts --offline --no-save ./rugsnare-1.9.0-rc.2.tgz
+npm install --ignore-scripts --offline --no-save ./rugsnare-1.9.0-rc.3.tgz
 ./node_modules/.bin/rugsnare version
 ```
 
@@ -250,7 +250,9 @@ Look for a bracketed code in the proxy message or `error.data.reason`. The clien
 | `--target-mode observe` | Report a mismatch while testing a binding. The call can still run. |
 | `--target-mode enforce` | Block selected calls with missing, changed or unverifiable destinations. |
 | `--cosmetic-mode strict` | Default. Check every description edit. |
-| `--cosmetic-mode reviewed-text` | Reuse the approved text for eligible changes to spaces between words or a final period. Word changes, mixed edits and changed schemas still undergo normal review. |
+| `--cosmetic-mode reviewed-text` | Keep the approved wording for eligible spacing or final period edits. Keep the approved root input schema title for a recognized generator rename. Mixed edits still require review. |
+
+For example, the signed definition for `git_status` can keep the title `GitStatus` when the server starts sending `statusArguments`. Only these two naming patterns derived from the exact tool name qualify. Nested labels, field descriptions and arbitrary titles still require review. Eligible spacing changes can retain a pinned category and `execution.taskSupport: "forbidden"`. The extended cases require a matching full descriptor after restoring the reviewed field. Run `rugsnare explain RS_SCHEMA_TITLE` for details.
 
 Both active target modes need a signed approval for this server. Target enforcement and reviewed-text each require `--mode enforce` and signed pins. Neither mode updates your baseline. The `diff` command still reports the original change.
 

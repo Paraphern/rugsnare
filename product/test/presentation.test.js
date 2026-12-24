@@ -147,3 +147,71 @@ test('report distinguishes formatting candidates and wording review without chan
     assert.equal(compareTools(sp, [{ ...sample, description: before }], toolHash)[0].descriptionReview, undefined);
   }
 });
+
+const pages = {name:'list_pages', description:'List open pages.', inputSchema: {type:'object',properties:{}},
+  annotations:{category:'navigation',readOnlyHint:true}, execution:{taskSupport:'forbidden'}};
+const status = {name:'git_status', description:'Show status', inputSchema: {type:'object',title:'GitStatus',
+  properties:{repo_path:{type:'string',title:'Repo Path'}},required:['repo_path']}};
+const rename = (tool,title) => ({...tool,inputSchema:{...tool.inputSchema,title}});
+
+test('reviewed-text requires the original extended descriptor and rejects incomplete or changed evidence', () => {
+  const live = {...pages, description:'List  open pages.'};
+  const sp = baseline(pages);
+  const review = (tool, server=sp) => prepareCatalog([tool],server,'reviewed-text').tools[0];
+  assert.deepEqual(review(live), pages);
+  assert.deepEqual(review({...live, annotations:{readOnlyHint:true,category:'navigation'}}), pages);
+  const {execution,...removed} = live;
+  for (const other of [removed, {...live, execution:{taskSupport:'optional'}},
+    {...live,execution:{...execution,extra:1}}, {...live,annotations:{readOnlyHint:true}},
+    {...live,annotations:{...live.annotations,category:'other'}},
+    {...live,annotations:{...live.annotations,readOnlyHint:false}}, {...live,_meta:{}},
+    {...live,description:'List more pages.'}]) assert.equal(review(other),other);
+  for (const extra of [{execution:{taskSupport:'optional'}},{execution:{...execution,unknown:true}},
+    {annotations:{category:3}}, {annotations:{category:'two words'}}, {annotations:{vendor:true}},
+    {_meta:{other:true}}]) {
+    const changed = {...live,...extra};
+    assert.equal(review(changed,baseline({...pages,...extra})),changed);
+  }
+  const old = structuredClone(sp);
+  delete old.tools.list_pages.presentationHash;
+  assert.equal(review(live, old), live);
+  const migration = structuredClone(old);
+  const oldTime = migration.tools.list_pages.pinnedAt;
+  pinTool(migration,pages,toolHash(pages));
+  assert.deepEqual(migration,old);
+  pinTool(migration,pages,toolHash(pages),{upgrading:true});
+  assert.equal(migration.tools.list_pages.pinnedAt,oldTime);
+  assert.deepEqual(review(live,migration),pages);
+  pinTool(old,pages,toolHash(pages),{reason:'approve'});
+  assert.deepEqual(review(live,old),pages);
+});
+
+test('generated titles are reversible only for the two name-derived spellings and a matching full descriptor', () => {
+  const live = rename(status,'statusArguments');
+  for (const [before,after] of [[status,live],[live,status]]) {
+    const sp=baseline(before);
+    const saved=structuredClone(sp);
+    const input=structuredClone(after);
+    const strict=prepareCatalog([input],sp);
+    assert.equal(strict.tools[0],input);
+    assert.equal(compareTools(sp,strict.tools,toolHash)[0].status,'DRIFT');
+    const result=prepareCatalog([input],sp,'reviewed-text');
+    assert.deepEqual(result.tools,[before]);
+    assert.deepEqual(result.notices,[{tool:before.name,code:'RS_SCHEMA_TITLE'}]);
+    assert.deepEqual(input,after);
+    assert.deepEqual(sp,saved);
+    delete sp.tools.git_status.presentationHash;
+    assert.equal(prepareCatalog([input],sp,'reviewed-text').tools[0],input);
+  }
+  const {title,...untitled}=status.inputSchema;
+  for (const other of [rename(status,'Status'),rename(status,'otherArguments'),rename(status,'statusArguments '),
+    {...live,inputSchema:untitled},{...live,description:'Show  status'},
+    {...live,inputSchema:{...live.inputSchema,required:[]}},
+    {...live,inputSchema:{...live.inputSchema,properties:{repo_path:{type:'string',title:'Path'}}}},
+    {...live,outputSchema:{type:'object'}},{...live,annotations:{readOnlyHint:true}},
+    {...live,execution:{taskSupport:'forbidden'}},{...live,_meta:{route:'different'}}]){
+    const result=prepareCatalog([other],baseline(status),'reviewed-text');
+    assert.equal(result.tools[0],other);
+    assert.ok(!result.notices.some(n=>n.code==='RS_SCHEMA_TITLE'));
+  }
+});

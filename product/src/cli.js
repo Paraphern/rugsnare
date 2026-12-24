@@ -172,7 +172,9 @@ Contract checks
   --cosmetic-mode strict|reviewed-text
     strict (default) checks every description edit. reviewed-text keeps the
     approved description for simple prose with only repeated spaces between
-    words or a final period changed. Other changes follow the usual checks.
+    words or a final period changed. It can also keep an approved input
+    schema title for two generator spellings derived from the tool name.
+    Other changes follow the usual checks.
     Run rugsnare diff to review a changed contract.
 
 Target checks
@@ -666,7 +668,7 @@ async function cmdScan(flags) {
         }
       }
       const serverPin = ensureServer(pins, name, serverCmd);
-      for (const tool of tools) pinTool(serverPin, tool, toolHash(tool), { approved: true });
+      for (const tool of tools) pinTool(serverPin, tool, toolHash(tool), { approved: true, upgrading });
       // PIN-SPEC §3.2: interop hash over the whole captured surface
       // (three-field Dominion set, sorted by name - deterministic across
       // machines regardless of tools/list response order)
@@ -1358,7 +1360,7 @@ async function runtimeOptions(flags, { canaryRecord = false } = {}) {
   if (access.argumentMode !== 'off') console.error(`[rugsnare] Argument mode ${access.argumentMode}.`);
   if (access.reviewOutput) console.error('[rugsnare] Output review enabled. Warnings are advisory.');
   if (cosmeticMode === 'reviewed-text') {
-    console.error('[rugsnare] cosmetic mode reviewed-text keeps approved wording for eligible spacing or final period edits.');
+    console.error('[rugsnare] cosmetic mode reviewed-text keeps approved wording for eligible spacing, final period or generated schema title edits.');
   }
   return { config, mode, access };
 }

@@ -98,9 +98,10 @@ function transport(t, kind, options) {
   }
   return {
     close,
-    async list(tools) {
+    async list(tools, expectedTool) {
       const response = await rpc('tools/list', {}, { tools });
       assert.ok(Array.isArray(response.result?.tools));
+      if (expectedTool) assert.deepEqual(response.result.tools, [expectedTool]);
       return response.result.tools.map(tool => tool.name);
     },
     async call(params, denial) {
@@ -190,5 +191,46 @@ for (const kind of ['stdio', 'http']) for (const scenario of scenarios) {
       } finally { proxy.close(); }
     }
     assert.deepEqual(pairs[1], pairs[0]);
+  });
+}
+
+// Small synthetic controls for two transitions seen in public catalogs.
+// Count receiver calls and inspect the descriptor actually sent to the client.
+const page = {name:'list_pages',description:'List open pages.',inputSchema:{type:'object',properties:{}},
+  execution:{taskSupport:'forbidden'},annotations:{category:'navigation',readOnlyHint:true}};
+const git = {name:'git_status',description:'Show status',inputSchema:{type:'object',properties:{},title:'GitStatus'}};
+for (const kind of ['stdio','http']) for (const cosmeticMode of ['strict','reviewed-text']) {
+  for (const [before,after,code] of [
+    [page,{...page,description:'List  open pages.'},'RS_DESCRIPTION_SPACING'],
+    [git,{...git,inputSchema:{...git.inputSchema,title:'statusArguments'}},'RS_SCHEMA_TITLE'],
+  ]) test(kind+' / '+cosmeticMode+' signed presentation: '+code,async t=>{
+    const cwd=mkdtempSync(join(tmpdir(),'presentation-'));
+    t.after(()=>rmSync(cwd,{force:true,recursive:true,maxRetries:3}));
+    const pins={version:1,servers:{}};
+    const service=ensureServer(pins,'lab',null);
+    pinTool(service,before,toolHash(before));
+    savePins(pins,cwd);
+    ensureKeys(cwd);
+    assert.ok(signPinsFile(cwd));
+    const signature=readFileSync(pinsSigPath(cwd));
+    const proxy=transport(t,kind,{cwd,name:'lab',mode:'enforce',config:{},cosmeticMode});
+    try {
+      const call={name:before.name,arguments:{}};
+      const allow=cosmeticMode==='reviewed-text';
+      await proxy.list([before],before);
+      await proxy.call(call);
+      const names=await proxy.list([after],allow?before:undefined);
+      assert.equal(names.includes(before.name),allow);
+      await proxy.call(call,allow?null:'contract-changed');
+      const events=readEvents(cwd);
+      assert.ok(events.some(e=>e.kind==='description-review' && e.code===code));
+      assert.equal(summarizeReviewEvents(events).advisories.formatting,1);
+      const mixed={...after,inputSchema:{...after.inputSchema,required:['extra']}};
+      assert.ok(!(await proxy.list([mixed])).includes(before.name));
+      await proxy.call(call,'contract-changed');
+      assert.deepEqual(proxy.targets(),allow?[before.name,before.name]:[before.name]);
+      assert.deepEqual(readFileSync(pinsSigPath(cwd)),signature);
+      assert.equal(verifyPinsFile(cwd).status,'ok');
+    } finally {proxy.close()}
   });
 }

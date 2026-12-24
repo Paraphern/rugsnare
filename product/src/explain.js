@@ -3,7 +3,7 @@ import { diagnosticCodes, rpcError } from './diagnostics.js';
 import { targetReasons } from './targets.js';
 import { presentationNotice } from './presentation.js';
 
-const descriptions = ['RS_DESCRIPTION_PERIOD', 'RS_DESCRIPTION_SPACING', 'RS_DESCRIPTION_CHANGED'];
+const descriptions = ['RS_SCHEMA_TITLE', 'RS_DESCRIPTION_PERIOD', 'RS_DESCRIPTION_SPACING', 'RS_DESCRIPTION_CHANGED'];
 const codes = [...diagnosticCodes, ...Object.keys(targetReasons), 'target-matched', ...descriptions];
 const review = 'Сравните определения командой rugsnare diff. Подтверждайте сервер только после проверки всех изменений. Затем перезапустите прокси.';
 const revoke = 'Согласуйте восстановление доступа с оператором. Проверьте .rugsnare/revocations.json. Отзыв остаётся в силе до конца сеанса прокси.';
@@ -51,6 +51,7 @@ const ru = {
   'target-consumed': ['Разовое разрешение зарезервировано предыдущим вызовом. Это не доказывает выполнение операции.', 'Проверьте результат предыдущей операции до запроса нового разрешения. Повтор может привести к двойной записи.'],
   'target-use-unavailable': ['Прокси не смог зарезервировать разовое разрешение.', 'Проверьте доступ к .rugsnare/target-uses и место на диске. Сверьте результат предыдущей операции до повтора.'],
   'target-matched': ['Проверяемый идентификатор совпал с подтверждённым.', 'Если нужно подтвердить выполнение, проверьте журнал и состояние у исполнителя операции.'],
+  RS_SCHEMA_TITLE: ['Изменился только автоматически созданный заголовок входной схемы.', compare],
   RS_DESCRIPTION_PERIOD: ['В простом описании изменилась только точка в конце.', compare],
   RS_DESCRIPTION_SPACING: ['В простом описании изменилось только количество пробелов между словами.', compare],
   RS_DESCRIPTION_CHANGED: ['Текст описания изменился. Упрощённое сравнение не применимо.', compare],
@@ -114,7 +115,8 @@ function modes(russian) {
 Описание, --cosmetic-mode
   strict          Проверять каждую правку. Режим по умолчанию.
   reviewed-text   Показывать прежний текст при допустимой правке пробелов
-                  между словами или конечной точки в простом предложении.
+                  между словами, конечной точки или заголовка входной схемы,
+                  созданного по имени инструмента.
   Для reviewed-text и проверки цели в enforce нужны --mode enforce и
   подписанные определения. Обе проверки работают независимо.
 
@@ -143,7 +145,7 @@ Destination, --target-mode
 Description, --cosmetic-mode
   strict          Review every edit. This is the default.
   reviewed-text   Keep approved wording for eligible changes to spaces
-                  between words or the final period of a simple sentence.
+                  between words, a final period or a generated input schema title.
   Both reviewed-text and target enforcement need --mode enforce and signed
   tool definitions. You can use either check independently.
 

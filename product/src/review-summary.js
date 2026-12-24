@@ -43,7 +43,7 @@ const denials = new Set([
   'quarantine-call-block', 'kill-switch-block', 'budget-block', 'undeclared-tool-block',
   'batch-reject', 'cross-origin-reject', 'target-block', 'policy-approval-required',
 ]);
-const formatCodes = new Set(['RS_DESCRIPTION_SPACING', 'RS_DESCRIPTION_PERIOD']);
+const formatCodes = new Set(['RS_DESCRIPTION_SPACING', 'RS_DESCRIPTION_PERIOD', 'RS_SCHEMA_TITLE']);
 const outputWarnings = new Set(['mismatch', 'missing', 'unsupported', 'unavailable', 'invalid-result']);
 const uncertain = new Set(['unknown-no-request-id', 'unknown-correlation', 'unknown-no-valid-response', 'unknown-session-ended']);
 const outcomes = new Map([['result-received', 'resultReceived'], ['tool-error', 'toolError'], ['rpc-error', 'rpcError']]);

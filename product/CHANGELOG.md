@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.0-rc.3] - Candidate for review
+
+- In signed reviewed-text mode, preserve the approved wording across narrow formatting edits with a matching category and forbidden task support.
+- Recognize two generated root input schema titles derived from the tool name. Keep the original title visible to clients, report RS_SCHEMA_TITLE and retain the original signed baseline.
+- Bind these exceptions to the complete reviewed descriptor. Strict comparison remains the default. Changes to required fields, nested labels or other metadata still require review when combined with a text edit.
+
 ## [1.9.0-rc.2] - Candidate for review
 
 - Combine the first runtime candidate with an independent description verdict. Keep the existing terminal class, report formatting separately and explain mixed changes.
