@@ -617,24 +617,26 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           }
           if (v.outputFlip) route.outputSchemaChanged = true;
           if (v.annFlip) route.annotationsChanged = true;
-          const inputForm = v.pin.schemaHash !== computeSchemaHash(v.tool) && schemaEquivalence(v.pin.inputSchema, v.tool.inputSchema);
+          const inputChanged = v.pin.schemaHash !== computeSchemaHash(v.tool);
+          const inputForm = inputChanged && schemaEquivalence(v.pin.inputSchema, v.tool.inputSchema);
           const outputForm = v.outputFlip && schemaEquivalence(v.pin.outputSchema, v.tool.outputSchema);
           if (inputForm || outputForm) route.representation = [
             ...(inputForm ? [{ field: 'inputSchema', ...inputForm }] : []),
             ...(outputForm ? [{ field: 'outputSchema', ...outputForm }] : []),
           ];
-          if (v.routeFlip && !v.annFlip && !v.outputFlip && v.pin.hash === v.hash) {
-            alert('DRIFT', v.tool.name, { ...route, driftType: 'ROUTE', oldHash: v.pin.hash, hash: v.hash });
-          } else if (v.outputFlip && v.pin.hash === v.hash && !v.annFlip) {
-            alert('DRIFT', v.tool.name, { ...route, driftType: v.pin.outputHash == null || outputForm ? 'NOTATION' : 'BREAKING', oldHash: v.pin.hash, hash: v.hash, outputSchemaChanged: true });
-          } else if (v.annFlip && !v.outputFlip && v.pin.schemaHash === computeSchemaHash(v.tool)) {
-            alert('DRIFT', v.tool.name, { ...route, driftType: 'ANNOTATION', oldHash: v.pin.hash, hash: v.hash, oldAnnotations: v.pin.annotations ?? null, newAnnotations: v.tool.annotations ?? null });
-          } else {
-            const liveSchemaHash = computeSchemaHash(v.tool);
-            const driftType = (v.pin.schemaHash !== liveSchemaHash && !inputForm) || (v.outputFlip && !outputForm)
-              ? 'BREAKING' : inputForm || outputForm ? 'NOTATION' : 'COSMETIC';
-            alert('DRIFT', v.tool.name, { ...route, driftType, oldHash: v.pin.hash, hash: v.hash, oldDescription: v.pin.description, newDescription: v.tool.description });
-          }
+          // An initial output declaration carries no previous response constraint.
+          // Keep the behavioral change prominent unless a material schema edit wins.
+          const material = (inputChanged && !inputForm)
+            || (v.outputFlip && v.pin.outputHash != null && !outputForm);
+          const driftType = material ? 'BREAKING'
+            : v.annFlip ? 'ANNOTATION'
+            : inputForm || v.outputFlip ? 'NOTATION'
+            : v.routeFlip && v.pin.hash === v.hash ? 'ROUTE' : 'COSMETIC';
+          alert('DRIFT', v.tool.name, {
+            ...route, driftType, oldHash: v.pin.hash, hash: v.hash,
+            ...(v.annFlip && { oldAnnotations: v.pin.annotations ?? null, newAnnotations: v.tool.annotations ?? null }),
+            ...(v.pin.hash !== v.hash && { oldDescription: v.pin.description, newDescription: v.tool.description }),
+          });
         }
         // Cross-server shadow: tool name also pinned under a different server
         const otherServer = Object.keys(pins.servers ?? {}).find(

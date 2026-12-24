@@ -137,3 +137,24 @@ test('offline CLI reports advisories without failures and checks a summary again
   assert.equal(call('risk-check','lab','summary','other','record.json').status,1);
   assert.equal(verifyPinsFile(cwd).status,'ok');
 });
+
+test('mixed drift preserves annotations ahead of notation and retains stricter schema changes', t => {
+  const { sp } = setup(t);
+  const next = structuredClone(tool);
+  next.annotations.readOnlyHint = false;
+  next.description = 'Update one';
+  next.outputSchema = { type: 'object' };
+  const report = () => compareTools(sp, [next], toolHash)[0];
+  const initial = report();
+  assert.equal(initial.driftType, 'ANNOTATION');
+  assert.equal(initial.annotationsChanged, true);
+  assert.equal(initial.outputSchemaChanged, true);
+  assert.equal(initial.descriptionReview.kind, 'REVIEW_REQUIRED');
+  next.inputSchema.properties.period.enum.reverse();
+  assert.equal(report().driftType, 'ANNOTATION');
+  assert.equal(report().representation[0].code, 'RS_ENUM_ORDER');
+  next.inputSchema.required = ['period'];
+  assert.equal(report().driftType, 'BREAKING');
+  assert.equal(report().annotationsChanged, true);
+  assert.equal(report().representation, undefined);
+});

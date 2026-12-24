@@ -859,10 +859,14 @@ export function compareTools(serverPin, liveTools, toolHashFn) {
         }
       }
       const paywall = proseChanged && detectPaywallIntroduction(pin.description, tool.description);
+      const grade = schemaChanged || outputSchemaChanged
+        ? gradeSchemaDrift(schemaChanges, notationChanges) : 'COSMETIC';
+      // Behavioral hints take precedence over presentation and notation only.
+      const driftType = annotationsChanged && (grade === 'NOTATION' || grade === 'COSMETIC')
+        ? 'ANNOTATION' : grade;
       result.push({
         tool: tool.name, status: 'DRIFT', oldHash: pin.hash, hash,
-        driftType: schemaChanged || outputSchemaChanged ? gradeSchemaDrift(schemaChanges, notationChanges)
-          : annotationsChanged ? 'ANNOTATION' : 'COSMETIC',
+        driftType,
         schemaChanged, proseChanged, schemaChanges,
         ...(representation.length && { representation }),
         ...(proseChanged && { descriptionReview: describeTextChange(pin.description, tool.description) }),
