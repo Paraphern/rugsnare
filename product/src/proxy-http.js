@@ -107,7 +107,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   }
 
   const alert = (status, tool, extra = {}) => {
-    const msg = `[rugsnare] ${status}: ${label(name)}/${label(tool)}${extra.driftType ? ` (${extra.driftType})` : ''}`;
+    const msg = `[rugsnare] ${status}: ${label(name)}/${label(tool)}${extra.driftType ? ` (${extra.driftType}${extra.descriptionReview ? ' / ' + extra.descriptionReview.kind : ''})` : ''}`;
     process.stderr.write(msg + '\n');
     logEvent({ kind: 'rugsnare.alert', status, server: name, tool, mode, ...extra }, cwd);
   };
@@ -210,6 +210,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
       } else if (v.status === 'DRIFT') {
         alert('DRIFT', v.tool, {
           driftType: v.driftType,
+          ...(v.descriptionReview && { descriptionReview: v.descriptionReview }),
           oldHash: v.oldHash,
           hash: v.hash,
           oldDescription: v.oldDescription,

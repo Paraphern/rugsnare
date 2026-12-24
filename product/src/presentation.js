@@ -1,3 +1,4 @@
+import { formatChange } from './description-review.js';
 import { annotationsEqual } from './pins.js';
 import { outputHash, proseHash, schemaHash, toolHash } from './hash.js';
 
@@ -14,16 +15,6 @@ export function presentationNotice(code, mode = 'strict') {
   return mode === 'reviewed-text'
     ? reason + ' RugSnare kept the approved description. Other checks still apply.'
     : reason + ' Strict text comparison still flags this edit. Run rugsnare diff to review it.';
-}
-
-// A deliberately small grammar for plain sentences. A difference in words,
-// spacing at a boundary, punctuation inside the text or a mixed edit stays
-// subject to normal drift checks. Never collapse arbitrary Unicode whitespace.
-const prose = /^\p{Lu}\p{Ll}+(?: +\p{Ll}+)+\.?$/u;
-function formatChange(before, after) {
-  if (before.length > 512 || after.length > 512 || !prose.test(before) || !prose.test(after)) return null;
-  if (before + '.' === after || after + '.' === before) return 'RS_DESCRIPTION_PERIOD';
-  return before.replace(/ +/g, ' ') === after.replace(/ +/g, ' ') ? 'RS_DESCRIPTION_SPACING' : null;
 }
 
 const descriptorKeys = new Set(['name', 'description', 'inputSchema', 'outputSchema', 'annotations', 'icons']);

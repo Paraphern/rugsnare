@@ -1,5 +1,6 @@
 import { prepareTargets } from './targets.js';
 import { comparePresentation } from './presentation.js';
+import { describeTextChange } from './description-review.js';
 import readline from 'node:readline';
 import crypto from 'node:crypto';
 import {toolHash, schemaHash as computeSchemaHash, outputHash as computeOutputHash, short, canonicalJson} from './hash.js';
@@ -141,7 +142,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     const payload = { kind: 'rugsnare.alert', status, server: name, tool, mode, ...extra };
     // Propagate driftType for debounced summary classification
     if (extra.driftType) payload.driftType = extra.driftType;
-    writeErr(`[rugsnare] ${status}: ${label(name)}/${label(tool)}${extra.driftType ? ` (${extra.driftType})` : ''}${extra.oldHash ? ` ${short(extra.oldHash)} -> ${short(extra.hash)}` : ''}`);
+    writeErr(`[rugsnare] ${status}: ${label(name)}/${label(tool)}${extra.driftType ? ` (${extra.driftType}${extra.descriptionReview ? ' / ' + extra.descriptionReview.kind : ''})` : ''}${extra.oldHash ? ` ${short(extra.oldHash)} -> ${short(extra.hash)}` : ''}`);
     logEvent(payload, cwd);
     queueAlert(config, payload, cwd);
   };
@@ -541,7 +542,9 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           } else {
             const liveSchemaHash = computeSchemaHash(v.tool);
             const driftType = v.pin.schemaHash !== liveSchemaHash ? 'BREAKING' : 'COSMETIC';
-            alert('DRIFT', v.tool.name, { driftType, oldHash: v.pin.hash, hash: v.hash, oldDescription: v.pin.description, newDescription: v.tool.description });
+            const review = (v.pin.description ?? '') !== (v.tool.description ?? '')
+              ? describeTextChange(v.pin.description, v.tool.description) : null;
+            alert('DRIFT', v.tool.name, { driftType, oldHash: v.pin.hash, hash: v.hash, oldDescription: v.pin.description, newDescription: v.tool.description, ...(review && { descriptionReview: review }) });
           }
         }
         // Cross-server shadow: tool name also pinned under a different server

@@ -39,8 +39,9 @@ async function listen(t, server) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
-async function harness(t, respond, mode = 'enforce') {
+async function harness(t, respond, mode = 'enforce', cosmeticMode = 'strict') {
   const cwd = workspace(t);
+  if (cosmeticMode === 'reviewed-text') { ensureKeys(cwd); signPinsFile(cwd); }
   fs.writeFileSync(path.join(cwd, '.rugsnare/policies.json'),
     JSON.stringify({ version: 1, rules: [], disabled: ['disabled'] }));
   const received = [];
@@ -52,7 +53,7 @@ async function harness(t, respond, mode = 'enforce') {
     const response = await respond(msg, res);
     if (!res.writableEnded) res.end(JSON.stringify(response));
   }));
-  const url = await listen(t, createHttpProxy({ name: 'svc', cwd, mode, targetUrl }).server);
+  const url = await listen(t, createHttpProxy({ name: 'svc', cwd, mode, cosmeticMode, targetUrl }).server);
   const send = async msg => {
     const res = await fetch(url, { method: 'POST', headers: { connection: 'close' }, body: JSON.stringify(msg) });
     return { status: res.status, ...await res.json() };
@@ -197,3 +198,30 @@ test('HTTP late catalog responses cannot restore a tool after newer drift', asyn
   assert.equal((await send(call(3))).error.data.reason, 'contract-changed');
   assert.deepEqual(received, [1, 2]);
 });
+
+for (const cosmeticMode of ['strict', 'reviewed-text']) {
+  for (const [label, candidate] of [
+    ['unchanged', read],
+    ['formatting', { ...read, description: 'Read  an item' }],
+    ['scope change', { ...read, description: 'Read a complete item' }],
+  ]) {
+    for (let trial = 1; trial <= 10; trial++) {
+      test(`HTTP inert catalog transition: ${cosmeticMode} / ${label} / ${trial}`, async t => {
+        const { send, received, cwd } = await harness(t, msg => reply(msg.id, msg.method === 'tools/list'
+          ? { tools: [msg.id === 1 ? read : candidate, find] } : { content: [] }), 'enforce', cosmeticMode);
+        assert.ok((await send(list(1))).result);
+        assert.ok((await send(call(2))).result);
+        assert.ok((await send(list(3))).result);
+        const response = await send(call(4));
+        const allowed = label === 'unchanged' || (label === 'formatting' && cosmeticMode === 'reviewed-text');
+        assert.equal(received.includes(4), allowed);
+        if (!allowed) {
+          assert.equal(response.error.data.reason, 'contract-changed');
+          const alerts = readEvents(cwd).filter(e => e.kind === 'rugsnare.alert' && e.status === 'DRIFT');
+          assert.equal(alerts.at(-1)?.descriptionReview?.kind, label === 'formatting' ? 'FORMAT_CANDIDATE' : 'REVIEW_REQUIRED');
+        }
+        else assert.ok(response.result);
+      });
+    }
+  }
+}

@@ -125,3 +125,25 @@ test('duplicates, unknown names, malformed values and inherited pins never recei
   const malformed = [{ ...changed, inputSchema: cycle }];
   assert.equal(prepareCatalog(malformed, sp, 'reviewed-text').tools, malformed);
 });
+
+test('report distinguishes formatting candidates and wording review without changing the existing enforcement contract', () => {
+  for (const [before, after, expected] of [
+    ['Read sample', 'Read  sample', 'FORMAT_CANDIDATE'],
+    ['Read sample', 'Read sample.', 'FORMAT_CANDIDATE'],
+    ['Read sample', 'Read complete sample', 'REVIEW_REQUIRED'],
+    ['Read sample', 'Read example', 'REVIEW_REQUIRED'],
+  ]) {
+    const sp = baseline({ ...sample, description: before });
+    const incoming = { ...sample, description: after };
+    const finding = compareTools(sp, [incoming], toolHash)[0];
+    assert.equal(finding.status, 'DRIFT');
+    assert.equal(finding.descriptionReview.kind, expected);
+    assert.equal(typeof finding.descriptionReview.message, 'string');
+    const prepared = prepareCatalog([incoming], sp, 'reviewed-text');
+    assert.equal(compareTools(sp, prepared.tools, toolHash)[0].status,
+      expected === 'FORMAT_CANDIDATE' ? 'UNCHANGED' : 'DRIFT');
+    const mixed = { ...incoming, inputSchema: { type: 'object', properties: { format: { type: 'string' } } } };
+    assert.equal(compareTools(sp, prepareCatalog([mixed], sp, 'reviewed-text').tools, toolHash)[0].status, 'DRIFT');
+    assert.equal(compareTools(sp, [{ ...sample, description: before }], toolHash)[0].descriptionReview, undefined);
+  }
+});

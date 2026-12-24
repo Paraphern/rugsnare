@@ -191,6 +191,8 @@ Look for a bracketed code in the proxy message or `error.data.reason`. The clien
 
 Both active target modes need a signed approval for this server. Target enforcement and reviewed-text each require `--mode enforce` and signed pins. Neither mode updates your baseline. The `diff` command still reports the original change.
 
+Description-only drift reports retain the historical `COSMETIC` class for compatibility, but now provide a separate `descriptionReview` verdict in JSON, terminal output and runtime drift events. `FORMAT_CANDIDATE` identifies a narrow formatting change; it is not permission to accept the tool. `REVIEW_REQUIRED` means the wording needs human review. Review the complete contract before approval. Neither label establishes malicious intent, and neither changes enforcement or signed-pin requirements.
+
 For a tool with a verified signed definition and a top-level string field `workspaceId`, independently verify the intended ID, then restrict calls to that destination. Use the command and arguments from your approved server configuration.
 
 ```sh

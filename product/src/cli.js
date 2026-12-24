@@ -382,12 +382,13 @@ function printVerdict(server, verdicts, json) {
   }
   for (const v of verdicts) {
     const hashes = v.oldHash ? ` ${short(v.oldHash)} -> ${short(v.hash)}` : v.hash ? ` ${short(v.hash)}` : '';
-    const driftLabel = v.driftType ? ` (${v.driftType})` : '';
+    const driftLabel = v.driftType ? ` (${v.driftType}${v.descriptionReview ? ' / ' + v.descriptionReview.kind : ''})` : '';
     // prompt/resource verdicts carry {item, kind}; tools carry {tool}
     const target = v.tool ?? `${v.item}${v.kind ? ` (${v.kind})` : ''}`;
     const source = v.route ? ` [${JSON.stringify(v.route.server)} / ${JSON.stringify(v.route.upstreamIdentity)}]` : '';
     const prior = v.previousPublicName ? ` (previously ${JSON.stringify(v.previousPublicName)})` : '';
     console.log(`  [${STATUS_ICON[v.status] ?? v.status}] ${target}${source}${prior}${driftLabel}${hashes}`);
+    if (v.descriptionReview) console.log(`      ${v.descriptionReview.message}`);
     // PIN-SPEC v1.1 classes: identity/policy drift is not a tool finding
     if (v.driftType === 'IDENTITY' && v.identityChanged) {
       const moved = Object.entries(v.identityChanged).map(([k, { from, to }]) => `${k}: ${from ?? 'absent'} -> ${to ?? 'absent'}`).join(', ');

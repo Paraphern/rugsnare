@@ -1,3 +1,4 @@
+import { describeTextChange } from './description-review.js';
 import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -854,6 +855,7 @@ export function compareTools(serverPin, liveTools, toolHashFn) {
         driftType: schemaChanged || outputSchemaChanged ? gradeSchemaDrift(schemaChanges, notationChanges)
           : annotationsChanged ? 'ANNOTATION' : 'COSMETIC',
         schemaChanged, proseChanged, schemaChanges,
+        ...(proseChanged && { descriptionReview: describeTextChange(pin.description, tool.description) }),
         ...(outputSchemaChanged && { outputSchemaChanged, outputDelta }),
         ...(annotationsChanged && { annotationsChanged, oldAnnotations: pin.annotations ?? null, newAnnotations: tool.annotations ?? null }),
         ...(notationChanges.length > 0 && { notationChanges }),
