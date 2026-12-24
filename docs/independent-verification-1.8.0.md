@@ -13,6 +13,10 @@ This page separates a reproducible installation and offline compatibility demons
 
 The archive SHA-256 is `30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca`. See [source commit](https://github.com/Paraphern/rugsnare/commit/1ea7e05e8c9e744f06a55f6cb599998e3ac4baf0) and [provenance](https://search.sigstore.dev/?logIndex=4460510488). The normal project test count is 688 for this release. The offline example checks declared compatibility, not actual backend behavior.
 
+### Maintainer verification on 24 December 2026
+
+A clean temporary install from the official npm registry with an empty npm cache and lifecycle scripts disabled matched the published SHA-256 and reported version 1.8.0. With Node.js 24.24.0 and npm 11.21.3, the release-pinned offline example exited 1 (two compatible, two breaking); the unchanged control exited 0 (two compatible). No server or model was launched. This is a new maintainer-side smoke check, not an independent pilot. npm emitted a warning about the environment's deprecated `http-proxy` config; the download, digest check and installation all succeeded.
+
 ## Published evidence for 1.8.0
 
 The [client trial report](../repro/approval/results-1.8.0/README.md) records 540 completed sessions and 180 additional target-binding sessions, using real Claude Code, Codex CLI and Copilot CLI programs with scripted local providers and inert receivers. These are maintainer-run measurements, not human decisions or hosted model tests. Counts below are separate subsets of the published [summary CSV](../repro/approval/results-1.8.0/summary.csv).
