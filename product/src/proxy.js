@@ -1,5 +1,12 @@
+import { schemaEquivalence } from './schema-equivalence.js';
+import { prepareArgumentReview } from './argument-review.js';
+import { createOutputReview } from './output-review.js';
+import { validToolPage } from './tool-pages.js';
+import { createReturnGuard, routeChanged } from './tool-return.js';
 import { prepareTargets } from './targets.js';
+import { catalogQuarantine } from './catalog-quarantine.js';
 import { comparePresentation } from './presentation.js';
+import { describeTextChange } from './description-review.js';
 import readline from 'node:readline';
 import crypto from 'node:crypto';
 import {toolHash, schemaHash as computeSchemaHash, outputHash as computeOutputHash, short, canonicalJson} from './hash.js';
@@ -10,7 +17,7 @@ import { evaluateCall, loadPolicies as loadPoliciesForProxy } from './policies.j
 import { canaryEnabled, appendTrace, capPayload, MAX_PENDING } from './canary.js';
 import { scanResult, resultSummary } from './results.js';
 import { loadVault, substituteArgs, redactResult } from './vault.js';
-import { prepareAccess } from './access.js';
+import { prepareAccess, recheckAccess } from './access.js';
 import { createCallEvidence, responseStatus } from './call-evidence.js';
 import { rpcError, requestId, budgetError, policyError, quarantineDescription, label } from './diagnostics.js';
 import { createRevocationGuard } from './revocations.js';
@@ -28,8 +35,11 @@ import { createRevocationGuard } from './revocations.js';
  * Every tools/call is logged (tool name + timestamp; args only if opted in).
  */
 
-export function createProxy({ name, server, streams, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, accessProfile, approvalMaxAge, targetMode = 'off', cosmeticMode = 'strict', accessToken, endpoint, writeOut = (s) => process.stdout.write(s + '\n'), writeErr = (s) => process.stderr.write(s + '\n') }) {
-  const access = prepareAccess({ cwd, server: name, mode, transport: 'stdio', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode });
+export function createProxy({ name, server, streams, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, holdOnReturn = false, returnScope, argumentMode = 'off', accessProfile, approvalMaxAge, targetMode = 'off', reviewOutput = false, cosmeticMode = 'strict', quarantineScope = 'tool', accessToken, endpoint, writeOut = (s) => process.stdout.write(s + '\n'), writeErr = (s) => process.stderr.write(s + '\n') }) {
+  if (typeof reviewOutput !== 'boolean') throw new Error('reviewOutput must be a boolean.');
+  if (returnScope !== undefined) holdOnReturn = true;
+  const requireParsedCall = quarantineScope === 'catalog' || targetMode === 'enforce' || argumentMode === 'verified-read' || returnScope !== undefined;
+  const access = prepareAccess({ cwd, server: name, mode, transport: 'stdio', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode, quarantineScope, holdOnReturn, returnScope, argumentMode });
   const pins = access.pins;
   const proxySessionId = crypto.randomUUID();
   const writeNotice = writeErr;
@@ -39,14 +49,30 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       transport:'stdio', proxySessionId}, cwd);
     writeNotice(`[rugsnare] ${label(name)}/${tool} [${code}] ${message}`);
   }
+  const review = prepareArgumentReview({ cwd, server: name, mode, argumentMode, pins, transport: 'stdio',
+    endpoint, accessProfile, allowUnsignedPins });
   const serverPin = ensureServer(pins, name, null);
+  const group = catalogQuarantine(quarantineScope, serverPin, reason =>
+    logEvent({ kind: 'catalog-scope', server: name, transport: 'stdio', proxySessionId, reason }, cwd));
   const activePolicies = loadPoliciesForProxy(cwd);
   let pinsDirty = false;
   const checkRevocation = createRevocationGuard(cwd, name);
+  const lateCheck = returnScope !== undefined || argumentMode === 'verified-read'
+    ? msg => recheckAccess(msg, { checkRevocation, access, server: name, transport: 'stdio', mode, proxySessionId, cwd })
+    : () => undefined;
   const approvedPinHash = tool => typeof tool === 'string' && Object.hasOwn(serverPin.tools, tool)
     && serverPin.tools[tool].approved === true ? serverPin.tools[tool].hash : null;
+  const returns = createReturnGuard({ server: name, mode, transport: 'stdio', proxySessionId,
+    cwd, approvedPinHash, writeNotice, holdOnReturn, returnScope, accessProfile, endpoint, serverPin });
+  // Secret vault (v0.7): placeholders go out, secrets come back scrubbed.
+  // The model writes {{VAULT:name}}; logging/canary/policies all operate on
+  // the PLACEHOLDER form - only the bytes on the wire to the server change.
+  const vault = loadVault(cwd);
+
   const evidence = createCallEvidence({ cwd, server: name, transport: 'stdio', mode, proxySessionId,
     accessProfile: access.profile, approvedPinHash,
+    onResult: reviewOutput ? createOutputReview({ cwd, server: name, serverPin, transport: 'stdio',
+      proxySessionId, writeNotice, vault }) : undefined,
     onCorrelationLost() {
       writeErr('[rugsnare] A request ID was reused or the session exceeded 4096 IDs. ' +
         'RugSnare can no longer match calls to replies reliably. Reconnect with unique IDs. Verify outstanding operations before retrying.');
@@ -95,12 +121,15 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     streams.server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: refresh.id, method: 'tools/list', params }) + '\n');
   }
   function invalidate() {
+    group?.invalidate();
+    review.invalidate();
+    returns.invalidate();
     appliedGeneration = ++generation;
     nextCursor = undefined;
     snapshot = new Set();
     refreshFailed = false;
     if (refresh) clearTimeout(refresh.timer);
-    refresh = { tools: [], cursors: new Set(), timer: setTimeout(() => {
+    refresh = { hostUpdated: false, hostCompleted: false, tools: [], names: new Set(), cursors: new Set(), timer: setTimeout(() => {
       refresh = null;
       refreshFailed = true;
       writeErr('[rugsnare] Catalog refresh timed out. Calls remain blocked. Check the server and reconnect.');
@@ -121,11 +150,6 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   const LOOP_THRESHOLD = Number.isInteger(config?.loopThreshold) ? config.loopThreshold : 5;
   let loopRun = { fingerprint: null, count: 0, alerted: false };
 
-  // Secret vault (v0.7): placeholders go out, secrets come back scrubbed.
-  // The model writes {{VAULT:name}}; logging/canary/policies all operate on
-  // the PLACEHOLDER form - only the bytes on the wire to the server change.
-  const vault = loadVault(cwd);
-
   function writeClientError(id, error) {
     try { writeOut(JSON.stringify({ jsonrpc: '2.0', id, error })); }
     catch { logEvent({ kind: 'diagnostic-write-failed', server: name, reason: error.data.reason }, cwd); }
@@ -141,7 +165,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     const payload = { kind: 'rugsnare.alert', status, server: name, tool, mode, ...extra };
     // Propagate driftType for debounced summary classification
     if (extra.driftType) payload.driftType = extra.driftType;
-    writeErr(`[rugsnare] ${status}: ${label(name)}/${label(tool)}${extra.driftType ? ` (${extra.driftType})` : ''}${extra.oldHash ? ` ${short(extra.oldHash)} -> ${short(extra.hash)}` : ''}`);
+    writeErr(`[rugsnare] ${status}: ${label(name)}/${label(tool)}${extra.driftType ? ` (${extra.driftType})${extra.descriptionReview ? ' [' + extra.descriptionReview.kind + ']' : ''}` : ''}${extra.oldHash ? ` ${short(extra.oldHash)} -> ${short(extra.hash)}` : ''}`);
     logEvent(payload, cwd);
     queueAlert(config, payload, cwd);
   };
@@ -161,7 +185,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     try {
       msg = JSON.parse(line);
     } catch {
-      if (targetMode === 'enforce') return reject(null, rpcError('invalid-json'));
+      if (requireParsedCall) return reject(null, rpcError('invalid-json'));
       // Non-JSON line from the client (protocol noise) - forward untouched, same as server->client.
       // Not a proxy failure: don't pollute the event log with proxy-fail-open entries.
       logEvent({ kind: 'client-nonjson', server: name, len: line.length }, cwd);
@@ -222,6 +246,20 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // quarantine/undeclared logic takes over.
         // T-039 F-2: own-property lookups only - 'constructor'/'toString'/
         // '__proto__' must not resolve through Object.prototype.
+        const groupReason = group?.reason(generation, appliedGeneration);
+        if (groupReason) {
+          logEvent({ kind: 'quarantine-call-block', server: name, tool: msg.params.name, reason: groupReason }, cwd);
+          return reject(msg, rpcError(groupReason));
+        }
+        review.observe(msg);
+        if (returns.held(msg.params.name)) {
+          const tool = msg.params.name;
+          const reason = declaredTools.has(tool) ? 'tool-returned' : 'tool-absent';
+          logEvent({ kind: 'quarantine-call-block', server: name, tool, reason }, cwd);
+          return reject(msg, rpcError(reason, returnScope === undefined ? {} : {
+            action: 'Use rugsnare returns list, review the current definition with returns review, then restart.',
+          }));
+        }
         if (mode === 'enforce' && (
           catalogFailed || (snapshot !== null && !snapshot.has(msg.params.name))
           || quarantinedTools.has(msg.params.name)
@@ -259,6 +297,9 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
             logEvent({ kind: 'undeclared-tool', server: name, tool: msg.params.name, note: 'tool not in tools/list; progressive-discovery surface' }, cwd);
           }
         }
+
+        const catalogBlock = returns.check(msg.params.name, generation, appliedGeneration);
+        if (catalogBlock) return reject(msg, catalogBlock);
 
         // loop/stuck signal: same tool + same arguments, repeatedly, nothing else between
         if (LOOP_THRESHOLD > 0) {
@@ -347,8 +388,8 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     // upstream cannot interpret a different occurrence of a duplicate key.
     let out = lineToSend ?? line;
     try {
-      if (targetMode === 'enforce' && msg?.method === 'tools/call') out = JSON.stringify(msg);
-      const error = targets.check(msg);
+      if (requireParsedCall && msg?.method === 'tools/call') out = JSON.stringify(msg);
+      const error = review.check(msg, generation, appliedGeneration) || returns.beforeDispatch(msg) || lateCheck(msg) || targets.check(msg);
       if (error) return reject(msg, error);
     } catch { return reject(msg, rpcError('proxy-fail-closed')); }
     try {
@@ -357,8 +398,14 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         if (pendingCalls.size >= MAX_PENDING) pendingCalls.delete(pendingCalls.keys().next().value);
         pendingCalls.set(msg.id, { tool:msg.params?.name, args:canaryArgs, t0:Date.now() });
       }
+      // The stdio session lasts for the child process. Repeating initialize
+      // on that stream cannot reset return observations or existing holds.
       if (msg?.method === 'tools/list') {
-        listings.set(msg.id, { cursor: msg.params?.cursor, generation: ++generation });
+        // Bind a continuation to its actual predecessor. A server may
+        // reuse the same opaque cursor in independent catalog listings.
+        review.invalidate();
+        if (msg.params?.cursor == null) returns.begin();
+        listings.set(msg.id, { cursor: msg.params?.cursor, parent: appliedGeneration, generation: ++generation });
       }
       streams.server.stdin.write(out + '\n');
       evidence.dispatched(msg);
@@ -393,13 +440,19 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       return;
     }
     const internal = privateId(msg?.id);
+    let newerHostList = false, newerCompleteList = false;
     if (internal) {
       if (!refresh || msg.id !== refresh.id) return;
       const page = msg.result?.tools;
       const cursor = msg.result?.nextCursor;
-      if (responseStatus(msg, msg.id) !== 'result-received' || !Array.isArray(page)
+      if (responseStatus(msg, msg.id) !== 'result-received' || !validToolPage(msg.result)
           || !page.every(validTool)
           || refresh.tools.length + page.length > 10000
+          || page.some(t => {
+            if (refresh.names.has(t.name)) return true;
+            refresh.names.add(t.name);
+            return false;
+          })
           || (cursor !== undefined && (typeof cursor !== 'string' || !cursor || refresh.cursors.has(cursor) || refresh.cursors.size >= 99))) {
         clearTimeout(refresh.timer);
         refresh = null;
@@ -414,10 +467,16 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         return;
       }
       clearTimeout(refresh.timer);
+      // A host can start a fresh list immediately after list_changed. Keep
+      // its newer view and use the private snapshot only as an extra gate.
+      newerHostList = refresh.hostUpdated;
+      newerCompleteList = refresh.hostCompleted;
       msg.result.tools = refresh.tools;
       refresh = null;
-      catalogFailed = false;
-      declaredTools.clear();
+      if (!newerHostList) {
+        catalogFailed = false;
+        declaredTools.clear();
+      }
     }
 
     // Vault redaction runs BEFORE canary capture and result inspection: the
@@ -446,18 +505,28 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     const listing = msg && !Object.hasOwn(msg, 'method') && listings.get(msg.id);
     if (listing) {
       listings.delete(msg.id);
-      if (listing.generation < appliedGeneration || (listing.cursor != null && listing.cursor !== nextCursor)) {
+      if (listing.generation < appliedGeneration || (listing.cursor != null &&
+          (listing.parent !== appliedGeneration || listing.cursor !== nextCursor))) {
         return reject(msg, rpcError('catalog-unavailable', {
           message: 'A newer listing superseded this response or the page cursor no longer matches.',
           action: 'Refresh tools/list from the first page before trying again.',
         }));
       }
       const status = responseStatus(msg, msg.id);
-      if (status !== 'rpc-error') {
-        appliedGeneration = listing.generation;
+      appliedGeneration = listing.generation;
+      if (status === 'rpc-error') {
+        group?.invalidate();
+        review.invalidate();
+        returns.failed();
+        nextCursor = undefined;
+      } else {
+        if (refresh) refresh.hostUpdated = true;
         const cursor = msg.result?.nextCursor;
-        if (status !== 'result-received' || !Array.isArray(msg.result?.tools) || !msg.result.tools.every(validTool)
+        if (status !== 'result-received' || !validToolPage(msg.result) || !msg.result.tools.every(validTool)
             || (cursor != null && (typeof cursor !== 'string' || !cursor || cursor === listing.cursor))) {
+          review.invalidate();
+          returns.invalidate();
+          group?.invalidate();
           catalogFailed = true;
           declaredTools.clear();
           nextCursor = undefined;
@@ -472,14 +541,23 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       }
     }
     const catalog = internal || (listing && !msg.error);
-    if (catalog) comparePresentation(msg.result,serverPin,cosmeticMode,reportPresentation);
+    if (catalog) {
+      // Only a complete, current list can support a reviewed argument exception.
+      // An older private refresh cannot supersede a newer host response.
+      if (generation === appliedGeneration && (internal ? !newerHostList :
+          !refresh && listing.cursor == null && msg.result.nextCursor == null)) {
+        msg.result.tools = review.prepare(msg.result.tools);
+      } else review.invalidate();
+      comparePresentation(msg.result, serverPin, cosmeticMode, reportPresentation);
+      if (!newerHostList) group?.page(msg.result.tools, listing?.cursor, msg.result.nextCursor);
+    }
     const tools = catalog ? msg.result.tools : undefined;
 
     // Populate the declared surface: every tools/list response tells us which
     // tools the server ADMITS to having. Tools called but never listed here
     // are undeclared (progressive-discovery surface).
     const conflicts = listing?.cursor != null ? new Set() : null;
-    if (Array.isArray(tools)) {
+    if (Array.isArray(tools) && !newerHostList) {
       hasSeenToolsList = true;
       for (const t of tools) {
         if (conflicts && declaredTools.has(t.name) && quarantinedTools.has(t.name)) conflicts.add(t.name);
@@ -516,17 +594,28 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       }
     }
 
+    function observeCatalog(verdicts) {
+      if (internal) {
+        if (!newerCompleteList) returns.snapshot(verdicts, newerHostList);
+      } else if (returns.page(verdicts, listing.cursor, msg.result.nextCursor, undefined, listing.generation === generation) && refresh) {
+        refresh.hostCompleted = true;
+      }
+    }
+    if (Array.isArray(tools) && !tools.length) observeCatalog([]);
     if (Array.isArray(tools) && tools.length > 0) {
       const verdicts = tools.map((tool) => {
         const hash = toolHash(tool);
         const pin = Object.hasOwn(serverPin.tools, tool.name) ? serverPin.tools[tool.name] : undefined;
-        // annotation flip with an identical hash: text+schema unchanged, but the
-        // behavioral hints changed (e.g. readOnlyHint:true -> destructive) - still drift
+        // Behavioral hints can change alongside wording or a schema edit.
+        // Keep this signal independent of the primary structural grade.
         const outputFlip = Boolean(pin) && (pin.outputHash ?? null) !== computeOutputHash(tool);
-        const annFlip = Boolean(pin) && pin.hash === hash && pin.annotations !== undefined && !annotationsEqual(pin.annotations, tool.annotations);
-        return { tool, hash, pin, annFlip, outputFlip, status: !pin ? 'NEW' : pin.hash !== hash || outputFlip ? 'DRIFT' : annFlip ? 'DRIFT' : 'UNCHANGED' };
+        const annFlip = Boolean(pin) && pin.annotations !== undefined && !annotationsEqual(pin.annotations, tool.annotations);
+        const routeFlip = Boolean(pin) && routeChanged(pin, tool);
+        const status = !pin ? 'NEW' : pin.hash !== hash || outputFlip || annFlip || routeFlip ? 'DRIFT' : 'UNCHANGED';
+        return { tool, hash, pin, annFlip, outputFlip, routeFlip, status };
       });
 
+      observeCatalog(verdicts);
       for (const v of verdicts) {
         if (v.status === 'NEW' && !v.pin) {
           pinTool(serverPin, v.tool, v.hash, { approved: false });
@@ -534,15 +623,32 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           pinsDirty = !access.signed;
           alert('NEW', v.tool.name, { hash: v.hash }); // alert in every mode: enforce quarantines, but the human must still hear it
         } else if (v.status === 'DRIFT') {
-          if (v.outputFlip && v.pin.hash === v.hash && !v.annFlip) {
-            alert('DRIFT', v.tool.name, { driftType: v.pin.outputHash == null ? 'NOTATION' : 'BREAKING', oldHash: v.pin.hash, hash: v.hash, outputSchemaChanged: true });
-          } else if (v.annFlip) {
-            alert('DRIFT', v.tool.name, { driftType: 'ANNOTATION', oldHash: v.pin.hash, hash: v.hash, oldAnnotations: v.pin.annotations ?? null, newAnnotations: v.tool.annotations ?? null });
-          } else {
-            const liveSchemaHash = computeSchemaHash(v.tool);
-            const driftType = v.pin.schemaHash !== liveSchemaHash ? 'BREAKING' : 'COSMETIC';
-            alert('DRIFT', v.tool.name, { driftType, oldHash: v.pin.hash, hash: v.hash, oldDescription: v.pin.description, newDescription: v.tool.description });
+          const route = v.routeFlip ? { routeChanged: true } : {};
+          if ((v.pin.description ?? '') !== (v.tool.description ?? '')) {
+            route.descriptionReview = describeTextChange(v.pin.description, v.tool.description);
           }
+          if (v.outputFlip) route.outputSchemaChanged = true;
+          if (v.annFlip) route.annotationsChanged = true;
+          const inputChanged = v.pin.schemaHash !== computeSchemaHash(v.tool);
+          const inputForm = inputChanged && schemaEquivalence(v.pin.inputSchema, v.tool.inputSchema);
+          const outputForm = v.outputFlip && schemaEquivalence(v.pin.outputSchema, v.tool.outputSchema);
+          if (inputForm || outputForm) route.representation = [
+            ...(inputForm ? [{ field: 'inputSchema', ...inputForm }] : []),
+            ...(outputForm ? [{ field: 'outputSchema', ...outputForm }] : []),
+          ];
+          // An initial output declaration carries no previous response constraint.
+          // Keep the behavioral change prominent unless a material schema edit wins.
+          const material = (inputChanged && !inputForm)
+            || (v.outputFlip && v.pin.outputHash != null && !outputForm);
+          const driftType = material ? 'BREAKING'
+            : v.annFlip ? 'ANNOTATION'
+            : inputForm || v.outputFlip ? 'NOTATION'
+            : v.routeFlip && v.pin.hash === v.hash ? 'ROUTE' : 'COSMETIC';
+          alert('DRIFT', v.tool.name, {
+            ...route, driftType, oldHash: v.pin.hash, hash: v.hash,
+            ...(v.annFlip && { oldAnnotations: v.pin.annotations ?? null, newAnnotations: v.tool.annotations ?? null }),
+            ...(v.pin.hash !== v.hash && { oldDescription: v.pin.description, newDescription: v.tool.description }),
+          });
         }
         // Cross-server shadow: tool name also pinned under a different server
         const otherServer = Object.keys(pins.servers ?? {}).find(
@@ -569,6 +675,9 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
           if (v.status !== 'UNCHANGED' || v.pin?.approved !== true || conflicts?.has(v.tool.name)) allowed.delete(v.tool.name);
         }
         const blocked = verdicts.filter((v) => !allowed.has(v.tool.name));
+        for (const v of verdicts) {
+          if (returns.held(v.tool.name) && allowed.delete(v.tool.name)) blocked.push({ ...v, status: 'RETURNED' });
+        }
         // kill-switch: a disabled tool is hidden from the contract in enforce
         for (const v of verdicts) {
           if (allowed.has(v.tool.name) && disabled.includes(v.tool.name)) {
@@ -576,9 +685,11 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
             blocked.push({ ...v, status: 'DISABLED' });
           }
         }
-        for (const v of verdicts) {
-          if (allowed.has(v.tool.name)) quarantinedTools.delete(v.tool.name);
-          else quarantinedTools.add(v.tool.name);
+        if (!newerHostList) {
+          for (const v of verdicts) {
+            if (allowed.has(v.tool.name)) quarantinedTools.delete(v.tool.name);
+            else quarantinedTools.add(v.tool.name);
+          }
         }
         if (internal) snapshot = allowed;
         if (blocked.length > 0) {

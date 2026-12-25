@@ -4,17 +4,85 @@
 [![Glama rating](https://glama.ai/mcp/servers/Paraphern/rugsnare/badges/score.svg)](https://glama.ai/mcp/servers/Paraphern/rugsnare)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-**Runtime integrity for MCP tool contracts.** Scanners check MCP servers *before* you install them. RugSnare checks what happens *after*: an approved tool whose description or schema silently changed is a rug pull, and it fails your build.
+**Runtime integrity for MCP tool contracts.** [RugSnare](https://github.com/Paraphern/rugsnare) compares what a server advertises now with the tool definition you approved. The default diff fails on a change. The proxy can hold the affected tool for review. A change alone cannot establish malicious intent.
 
 ```
 flights-search  (node ./server.js)
   [DRIFT] search_flights 8c5ab922df5932ba -> fcc6d291d8ef4ab2  (BREAKING: added required parameter 'mode')
   [NEW ] _search_flights_pro 589ef74a38bb8d07
-  [DRIFT] get_booking 189261ab4cc7f0b6 -> 12da36af80ac39e5  (COSMETIC: description edited)
+  [DRIFT] get_booking 189261ab4cc7f0b6 -> 12da36af80ac39e5  (COSMETIC) [REVIEW_REQUIRED]
       WAS: Get booking details. Requires confirmation for paid bookings.
       NOW: Get booking details.
 rugsnare diff: DRIFT DETECTED (3 finding(s))   # exit 1 - CI fails
 ```
+
+## Testing 1.9.0-rc.4
+
+This candidate runs from a local package or review checkout. Stable installations stay on 1.8.0. Use a disposable project first. See the [candidate guide and evidence limits](https://github.com/Paraphern/rugsnare/blob/release/1.9-description-review/docs/1.9.0-rc.4.md) and the included [migration instructions](MIGRATION.md).
+
+```sh
+npm install --ignore-scripts --offline --no-save ./rugsnare-1.9.0-rc.4.tgz
+./node_modules/.bin/rugsnare version
+```
+
+For the commands below, replace `node product/src/cli.js` with that local executable when using the package. Put all proxy options before `--`.
+
+| Need | Operator choice |
+| --- | --- |
+| Pause calls to one server on material catalog changes | Opt into `--mode enforce --quarantine-scope catalog` with signed pins and complete discovery. Leave the default `tool` scope for independent tools. |
+| Keep the approved wording across eligible formatting edits | Select `--mode enforce --cosmetic-mode reviewed-text` with signed pins. Strict comparison remains the default. |
+| Review after a tool returns, including across restart | Initialize a [durable scope](https://github.com/Paraphern/rugsnare/blob/review/runtime-1.9.0-rc.1/docs/return-store.md) and launch with `--mode enforce --return-scope team-a`. |
+| Assess compatibility without changing access | Use `--argument-mode shadow` and inspect `argument-review` events. |
+| Keep a previously approved read working after one enum expands | [Check the operation and sign the precise pair](https://github.com/Paraphern/rugsnare/blob/review/runtime-1.9.0-rc.1/docs/argument-review.md) before using `--argument-mode verified-read`. The new choices remain unavailable. |
+| Check an actual structured response | Use [`--review-output`](https://github.com/Paraphern/rugsnare/blob/review/runtime-1.9.0-rc.1/docs/output-review.md). Warnings are advisory. The check never makes a second call. |
+
+A durable scope requires strict descriptions and allows argument mode `off` or `shadow`. Use a separate deployment to test a reviewed substitution. Keep explicit denials in force throughout.
+
+### Offline review
+
+Run these commands from a disposable project. Substitute the local executable above. The review commands read local data and print JSON. They do not contact an upstream server or change an approval.
+
+| Use | Command |
+| --- | --- |
+| Check for similar names across sources, a conflict with a read-only hint, a declared version decrease or a text direction override | `rugsnare review catalog sources.json` |
+| Compare the contract and extra metadata separately | `rugsnare review digest tools.json mtl1` or `rugsnare review digest tools.json aegis` |
+| Build local inclusion proofs for named report sections | `rugsnare review seal summary.json > sealed.json` |
+| Disclose one section and verify it using a separately trusted root | `rugsnare review section sealed.json events > proof.json` followed by `rugsnare review verify-section proof.json events "$ROOT"` |
+| Check a sample input and a previous approval separately | `rugsnare review compare pair.json` |
+| Record a classification after independent operator review | `rugsnare review risk-sign catalog lookup team-a read-only > judgment.json` |
+| Check the record against the current signed tool, endpoint, policy and scope | `rugsnare review risk-check catalog lookup team-a judgment.json` |
+| Summarize a fixed local event window and recheck the result | `rugsnare review summary events.jsonl > summary.json` followed by `rugsnare review verify summary.json events.jsonl` |
+
+For a first offline check, save the following as `sources.json`. Expect one warning about similar names and no changes to the routing table.
+
+```json
+[
+  { "source": "one", "tools": [{ "name": "get_booking" }] },
+  { "source": "two", "tools": [{ "name": "get-booking" }] }
+]
+```
+
+Sign only on the trusted operator machine after checking the implementation and the public key. An operator can select `read-only`, `write`, `destructive` or `unknown`. A server hint cannot sign a judgment. A verified judgment cannot authorize a request. Run `rugsnare review --help` for the command list. See the [examples and limits](https://github.com/Paraphern/rugsnare/blob/release/1.9-description-review/docs/1.9.0-rc.2.md#offline-review) for the comparison format and how to interpret failures.
+
+### Returning tools
+
+The live stdio and HTTP proxies now log `tool-returned` locally and write a `TOOL-RETURNED` notice when an approved tool matches its pin, disappears from a later complete list and comes back matching its pin. By default the normal access rules still apply. A changed definition continues to trigger the existing drift checks.
+
+To keep the tool blocked, start a development checkout with signed, current pins and enable the option before the command separator.
+
+```sh
+node product/src/cli.js run --name catalog --mode enforce --hold-on-return -- node server.js
+```
+
+With this option the hold starts as soon as the complete catalog confirms removal. It covers the first page of a return and survives subsequent listings and client handshakes. Review the server identity, access scope and current definition before restarting the proxy. The hold lasts only for this process. Restarting clears it even if no one reviewed the tool. Use a durable scope to require return review across restarts. Use revocation for an unconditional denial.
+
+In enforce mode, a partial listing cannot restore a tool blocked by an earlier change, removal or invalid catalog. Finish all pages. After the upstream HTTP session ID changes, request a fresh list. With `--hold-on-return`, clients must also finish discovery at startup and on each refresh before making a call. The proxy rejects premature calls locally. It does not queue or replay them.
+
+When a tool advertises `app.1mcp/route`, the proxy compares its server and original upstream identity with the approved route for that public name. A changed, added, missing or malformed route triggers drift even when the main tool hash matches. The server supplies this metadata. It cannot prove which backend actually executed a call.
+
+Keep one discovery scope per proxy. Only complete listings count, with at most 100 pages and 10,000 names per observation. A call alone cannot establish presence. Unfinished, failed or ambiguous listings cannot establish a gap. The proxy cannot detect a removal it never observed or a backend change behind an identical definition.
+
+The development MCP server also adds example inputs to the descriptions of `drift_feed_status` and `pins_report`. If you pin RugSnare itself, review both text changes before adopting this version.
 
 ## Moving from 1.7.3
 
@@ -38,7 +106,7 @@ Our backtest over 66 consecutive version pairs of official `modelcontextprotocol
 
 Zero dependencies. Node >= 18. Nothing leaves your machine.
 
-> This guide covers RugSnare 1.8.0. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/CHANGELOG.md) for upgrade notes.
+> The following registry examples use stable RugSnare 1.8.0. For the release candidate, use the local installation above. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/CHANGELOG.md) for upgrade notes.
 
 ```bash
 npx rugsnare init                    # scaffold .rugsnare/, show discovered MCP configs
@@ -60,7 +128,7 @@ Pin the version in CI. An unpinned `npx rugsnare` floats to the latest release o
 
 Or install the git pre-commit hook locally: `rugsnare hook install`.
 
-Any tool contract that changed since the last human approval fails the build. `--schema-only` fails only on BREAKING (schema) drift; `--prose-only` only on description edits. `--expect-tool <t>` / `--forbid-tool <t>` assert the tool set itself (forbid catches shadow injection).
+The default diff flags every changed contract. For drift, `--schema-only` selects `BREAKING` and `EXPANDED`. It excludes `NOTATION`, including a supported reorder of scalar enum choices or an equivalent nullable spelling. Use the default diff to keep these edits visible. `--prose-only` selects wording changes, including mixed edits. `--expect-tool <t>` / `--forbid-tool <t>` assert the tool set itself (forbid catches shadow injection).
 
 Docker: `geraldmuddlethwack/rugsnare-mcp` (auto-built from tags).
 
@@ -187,9 +255,13 @@ Look for a bracketed code in the proxy message or `error.data.reason`. The clien
 | `--target-mode observe` | Report a mismatch while testing a binding. The call can still run. |
 | `--target-mode enforce` | Block selected calls with missing, changed or unverifiable destinations. |
 | `--cosmetic-mode strict` | Default. Check every description edit. |
-| `--cosmetic-mode reviewed-text` | Reuse the approved text for eligible changes to spaces between words or a final period. Word changes, mixed edits and changed schemas still undergo normal review. |
+| `--cosmetic-mode reviewed-text` | Keep the approved wording for eligible spacing or final period edits. Keep the approved root input schema title for a recognized generator rename. Mixed edits still require review. |
+
+For example, the signed definition for `git_status` can keep the title `GitStatus` when the server starts sending `statusArguments`. Only these two naming patterns derived from the exact tool name qualify. Nested labels, field descriptions and arbitrary titles still require review. Eligible spacing changes can retain a pinned category and `execution.taskSupport: "forbidden"`. The extended cases require a matching full descriptor after restoring the reviewed field. Run `rugsnare explain RS_SCHEMA_TITLE` for details.
 
 Both active target modes need a signed approval for this server. Target enforcement and reviewed-text each require `--mode enforce` and signed pins. Neither mode updates your baseline. The `diff` command still reports the original change.
+
+Description-only drift reports retain the historical `COSMETIC` class for compatibility, but now provide a separate `descriptionReview` verdict in JSON, terminal output and runtime drift events. `FORMAT_CANDIDATE` identifies a narrow formatting change; it is not permission to accept the tool. `REVIEW_REQUIRED` means the wording needs human review. Review the complete contract before approval. Neither label establishes malicious intent, and neither changes enforcement or signed-pin requirements.
 
 For a tool with a verified signed definition and a top-level string field `workspaceId`, independently verify the intended ID, then restrict calls to that destination. Use the command and arguments from your approved server configuration.
 

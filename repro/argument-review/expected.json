@@ -1,0 +1,87 @@
+{
+  "transports": [
+    "stdio-streams",
+    "http-loopback"
+  ],
+  "profiles": {
+    "off": {
+      "counts": {
+        "shared": {
+          "attempted": 13,
+          "received": 4
+        },
+        "new-only": {
+          "attempted": 5,
+          "received": 0
+        },
+        "old-only": {
+          "attempted": 2,
+          "received": 0
+        },
+        "unknown": {
+          "attempted": 1,
+          "received": 0
+        }
+      },
+      "accepted": [
+        "constant/0",
+        "key_order/0",
+        "space/0",
+        "period/0"
+      ]
+    },
+    "shadow": {
+      "counts": {
+        "shared": {
+          "attempted": 13,
+          "received": 4
+        },
+        "new-only": {
+          "attempted": 5,
+          "received": 0
+        },
+        "old-only": {
+          "attempted": 2,
+          "received": 0
+        },
+        "unknown": {
+          "attempted": 1,
+          "received": 0
+        }
+      },
+      "accepted": [
+        "constant/0",
+        "key_order/0",
+        "space/0",
+        "period/0"
+      ]
+    },
+    "verified-read": {
+      "counts": {
+        "shared": {
+          "attempted": 13,
+          "received": 5
+        },
+        "new-only": {
+          "attempted": 5,
+          "received": 0
+        },
+        "old-only": {
+          "attempted": 2,
+          "received": 0
+        },
+        "unknown": {
+          "attempted": 1,
+          "received": 0
+        }
+      },
+      "accepted": [
+        "constant/0",
+        "key_order/0",
+        "space/0",
+        "period/0",
+        "enum_more/0"
+      ]
+    }
+  }
+}

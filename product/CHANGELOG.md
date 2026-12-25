@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.9.0-rc.4] - Candidate for review
+
+- Report selected invisible characters, similar parameter names, read-only conflicts and nested delivery endpoints during offline review. Warnings have no authority over calls.
+- Compare contract and metadata digests with two explicit profiles. Export inclusion proofs for individual report sections and check them against a separately retained root.
+- Offer signed, opt-in catalog quarantine on stdio and HTTP. A recognized formatting or representation change alone never extends a hold to unaffected tools. The default scope remains one tool.
+
+## [1.9.0-rc.3] - Candidate for review
+
+- In signed reviewed-text mode, preserve the approved wording across narrow formatting edits with a matching category and forbidden task support.
+- Recognize two generated root input schema titles derived from the tool name. Keep the original title visible to clients, report RS_SCHEMA_TITLE and retain the original signed baseline.
+- Bind these exceptions to the complete reviewed descriptor. Strict comparison remains the default. Changes to required fields, nested labels or other metadata still require review when combined with a text edit.
+
+## [1.9.0-rc.2] - Candidate for review
+
+- Combine the first runtime candidate with an independent description verdict. Keep the existing terminal class, report formatting separately and explain mixed changes.
+- Label supported scalar enum reordering and equivalent nullable notation while retaining drift. Check [migration guidance](MIGRATION.md) for filtered CI jobs.
+- Add offline catalog warnings, independent signed operator classifications, sample input and approval comparisons, and local event summaries with a recomputation check.
+- Preserve the strict runtime default, existing denials and signed opt-in modes. Include the modules needed by the packaged diagnostic server.
+- Add paired receiver controls for booking, calendar and notes. Keep the prior real-client evidence attached to its original build.
+
+## [1.9.0-rc.1] - Candidate for review
+
+- Report matching returns on stdio and HTTP. Enforce complete discovery for return holds, recheck access before forwarding and compare advertised upstream routes.
+- Add a process-only hold and a durable, signed-baseline workflow for explicit review after a gap. Review never clears independent restrictions.
+- Compare actual inputs with both schemas in shadow mode. Allow a signed, read-only exception for a single top-level string enum expansion, limited to inputs accepted on both sides.
+- Check the visible structured result of the original request against the reviewed output schema on request. Record a verdict without payload values.
+- Add examples to the two diagnostic tool descriptions. Review both changes when pinning this server.
+- See [MIGRATION.md](MIGRATION.md) for staging, explicit rollback denials and recovery. No automatic changes to installed pins or published versions.
+
 ## [1.8.0] - 2026-12-18
 
 - Check the exact signed bytes used by the proxy and refuse changes to a signed baseline without the matching signer. Verify the configured HTTP endpoint before sending stored credentials.

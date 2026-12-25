@@ -18,7 +18,7 @@ function read(...args) {
 
 test('every runtime reason and text notice has English and Russian help', () => {
   const codes = [...diagnosticCodes, ...Object.keys(targetReasons), 'target-matched',
-    'RS_DESCRIPTION_SPACING', 'RS_DESCRIPTION_PERIOD', 'RS_DESCRIPTION_CHANGED'];
+    'RS_SCHEMA_TITLE', 'RS_DESCRIPTION_SPACING', 'RS_DESCRIPTION_PERIOD', 'RS_DESCRIPTION_CHANGED'];
   for (const lang of ['en', 'ru']) {
     const list = read('list', '--lang', lang);
     assert.deepEqual(list.split('\n').map(line => line.split(' ')[0]).sort(), [...codes].sort());

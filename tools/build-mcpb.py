@@ -14,7 +14,7 @@ for name in ("package.json", "manifest.json"):
     metadata["version"] = version
     files[name] = (json.dumps(metadata, indent=2, ensure_ascii=False) + "\n").encode()
 
-for name in ("mcp-server.js", "pins.js", "hash.js", "version.js", "jsonfile.js"):
+for name in ("mcp-server.js", "pins.js", "hash.js", "version.js", "jsonfile.js", "description-review.js", "schema-equivalence.js"):
     files["server/" + name] = (root / "product/src" / name).read_bytes()
 
 output = root / "site/download" / f"rugsnare-{version}.mcpb"

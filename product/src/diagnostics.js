@@ -13,8 +13,10 @@ const messages = {
   'tool-revoked': ['Emergency revocation blocks this tool.', operator],
   'tool-unapproved': ['Tool is quarantined or has not been approved. No approved definition is available for this name.', review],
   'contract-changed': ['Tool is quarantined because its definition differs from the approved version.', review],
+  'catalog-changed': ['The operator selected catalog quarantine. The tool set or a material definition changed.', review],
   'catalog-refreshing': ['Tool is quarantined while the server catalog refreshes.', 'Wait for rediscovery to finish, then check tools/list before trying again.'],
   'catalog-unavailable': ['Tool is quarantined because the catalog refresh failed or timed out.', 'Check the server and reconnect to obtain a complete catalog.'],
+  'tool-returned': ['This approved tool disappeared from a complete catalog and is held for this proxy session.', 'Ask the operator to check the server identity, access scope and current definition before restarting the proxy.'],
   'tool-absent': ['Tool is quarantined because the refreshed catalog does not authorize this name.', 'Refresh tools/list and check the server and tool name.'],
   'tool-undeclared': ['Tool was never listed in tools/list. The server has not declared it to this session.', 'Refresh tools/list and verify the exact tool name with the operator.'],
   'tool-disabled': ['The operator disabled this tool in policies.json.', 'Ask the operator to review the disabled list before using the tool.'],
@@ -79,7 +81,8 @@ export function quarantineDescription(blocked) {
   });
   const more = blocked.length > items.length ? ' and ' + (blocked.length - items.length) + ' more' : '';
   return `[RUGSNARE] ${blocked.length} tool definition(s) quarantined on this server. ${items.join(', ')}${more}. ` +
-    'Changed, new or conflicting definitions require review with rugsnare diff. Disabled tools require operator review of policies.json.';
+    'Changed, new or conflicting definitions require review with rugsnare diff. Disabled tools require operator review of policies.json.' +
+    (blocked.some(v => v.status === 'RETURNED') ? ' Review returning tools with the operator before restarting this proxy.' : '');
 }
 
 export function requestId(msg) {
