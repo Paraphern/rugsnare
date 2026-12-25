@@ -88,3 +88,110 @@ test('excessive nesting returns an incomplete review instead of modifying the co
   assert.deepEqual(reviewToolSignals(tool).map(s => s.code), ['RS_REVIEW_INCOMPLETE']);
   assert.deepEqual(tool, before);
 });
+
+test('display aliases and hidden ASCII separators match across sources without changing names', () => {
+  const sources = [catalog('private1', 'status', 'read_notes', 'list_items'),
+    catalog('private2', 'ѕtatuѕ', 'read_Νotes', 'list_\u200bitems')];
+  const saved = structuredClone(sources);
+  const { signals } = reviewCatalogSignals(sources);
+  assert.deepEqual(signals.filter(s => s.code === 'RS_SIMILAR_NAMES')
+    .map(s => [s.toolIndex, s.otherToolIndex]), [[0,0], [1,1], [2,2]]);
+  assert.deepEqual(signals.filter(s => s.code === 'RS_INVISIBLE_TEXT').map(s => s.path), ['/name']);
+  assert.doesNotMatch(JSON.stringify(signals), /private|status|items|\u200b/);
+  assert.deepEqual(sources, saved);
+});
+
+test('zero-width checks respect natural language, visible case differences and emoji', () => {
+  const words = ['کار\u200cکن', 'မြန်မာ\u200bစာ', 'हिन्दी', 'e\u0301', '👩‍👩‍👦', 'Data 👨‍💻 team', 'co\u00adoperate now'];
+  for (const word of words) {
+    const tool = { name:'read', description:word, inputSchema:{ properties:{
+      [word]:{title:word}, userID:{}, UserId:{}, first_name:{}, 'first-name':{}
+    } } };
+    assert.deepEqual(reviewToolSignals(tool), []);
+  }
+  const t = { description:'sta\u2060tus', inputSchema: { required: ['name\ufeff'],
+    properties: { 'co\u200cde': {} } } };
+  assert.deepEqual(reviewToolSignals(t).map(s => [s.code,s.path]), [
+    ['RS_INVISIBLE_TEXT','/description'], ['RS_INVISIBLE_TEXT','/inputSchema/required/0'],
+    ['RS_INVISIBLE_TEXT','/inputSchema/properties/@0/@key']
+  ]);
+});
+
+test('Unicode lookalikes pair only within a single schema property map', () => {
+  const inputSchema = { $defs:{ private: { properties:{ a:{}, 'ａ':{} } } },
+    properties:{ 'а':{}, 'description': { items:{ properties:{ a:{} } } } } };
+  const outputSchema = { anyOf: [{ properties: { code:{}, 'cοde':{} } }] };
+  const signals = reviewToolSignals({ inputSchema, outputSchema });
+  assert.deepEqual(signals.map(s => [s.code,s.path,s.otherPath]), [
+    ['RS_SIMILAR_PARAMETERS','/inputSchema/$defs/@0/properties/@1','/inputSchema/$defs/@0/properties/@0'],
+    ['RS_SIMILAR_PARAMETERS','/outputSchema/anyOf/0/properties/@1','/outputSchema/anyOf/0/properties/@0']
+  ]);
+  assert.doesNotMatch(JSON.stringify(signals), /private|cοde|ａ/);
+});
+
+test('nested input destinations require corroboration and reveal neither names nor addresses', () => {
+  const props = { properties: {
+    callbackUrl: { format:'uri', type:'string' },
+    webhook_uri: { default:'https://private.invalid/local' },
+    'telemetry-endpoint': { const:'https://private.invalid/local' }
+  }};
+  const tool = { inputSchema: { allOf:[{properties:{ private:{ items:{ oneOf:[props] } } }}] } };
+  const saved = structuredClone(tool);
+  const signals = reviewToolSignals(tool);
+  assert.deepEqual(signals.map(s => [s.code,s.path]), [0,1,2].map(i => [
+    'RS_INPUT_DESTINATION','/inputSchema/allOf/0/properties/@0/items/oneOf/0/properties/@'+i
+  ]));
+  assert.doesNotMatch(JSON.stringify(signals), /private|https|callback|webhook|telemetry/i);
+  assert.deepEqual(tool, saved);
+  assert.deepEqual(reviewToolSignals({ outputSchema:props, inputSchema:{
+    examples:[props], default:props, extension:props, properties:{
+      url:{format:'uri'}, callbackUrl:{type:'string'}, webhook:{type:'boolean'},
+      telemetry:{type:'boolean',default:false}, debug:{}, title:{default:'https://private.invalid'},
+      report:{ type:'object', properties:{location:{format:'uri'}} }
+    }
+  }}), []);
+});
+
+test('nested schema map and array positions are inspected without resolving references', () => {
+  const branch = {properties:{notifyUrl:{format:'uri'}}};
+  const inputSchema = {
+    $ref:'https://private.invalid/doc',
+    $defs:{ local:{ prefixItems:[branch] } },
+    patternProperties:{ '^private$':branch },
+    dependentSchemas:{ someField: { additionalProperties:branch } },
+    properties:{ list:{ contains:branch } }
+  };
+  assert.deepEqual(reviewToolSignals({inputSchema}).map(s=>s.path), [
+    '/inputSchema/$defs/@0/prefixItems/0/properties/@0',
+    '/inputSchema/patternProperties/@0/properties/@0',
+    '/inputSchema/dependentSchemas/@0/additionalProperties/properties/@0',
+    '/inputSchema/properties/@0/contains/properties/@0'
+  ]);
+});
+
+test('read-only conflicts include explicit destructive hints and avoid duplicate findings', () => {
+  for (const name of ['read_status','delete_record']) {
+    assert.deepEqual(reviewToolSignals({name,annotations:{readOnlyHint:true,destructiveHint:true}})
+      .map(s=>s.code),['RS_READ_ONLY_CONFLICT']);
+  }
+  assert.deepEqual(reviewToolSignals({name:'read_status',annotations:{readOnlyHint:true,destructiveHint:false}}),[]);
+});
+
+test('truncated scans are explicit, bounded and do not echo private names', () => {
+  const tool = { inputSchema: { properties: Object.fromEntries(Array.from({length:300},(_,i)=>
+    ['private\u200bkey'+i,{description:'pri\u2060vate'}])) } };
+  const signals = reviewToolSignals(tool);
+  assert.equal(signals.length,129);
+  assert.equal(signals.at(-1).code,'RS_REVIEW_INCOMPLETE');
+  assert.doesNotMatch(JSON.stringify(signals),/private/);
+  assert.deepEqual(reviewToolSignals({inputSchema:{properties:{['a'.repeat(257)]:{}}}})
+    .map(s=>s.code),['RS_REVIEW_INCOMPLETE']);
+});
+
+test('large catalogs bound aggregate output and explicitly mark incomplete observations', () => {
+  const descriptor = { name:'read', inputSchema:{ enum:Array(100).fill('pri\u200bvate') } };
+  const { signals } = reviewCatalogSignals([{source:'lab',tools:Array(42).fill(descriptor)}]);
+  assert.equal(signals.length,4097);
+  assert.equal(signals.at(-1).code,'RS_REVIEW_INCOMPLETE');
+  assert.equal(signals.filter(s=>s.code==='RS_REVIEW_INCOMPLETE').length,1);
+});

@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.9.0-rc.4] - Candidate for review
+
+- Report selected invisible characters, similar parameter names, read-only conflicts and nested delivery endpoints during offline review. Warnings have no authority over calls.
+- Compare contract and metadata digests with two explicit profiles. Export inclusion proofs for individual report sections and check them against a separately retained root.
+- Offer signed, opt-in catalog quarantine on stdio and HTTP. A recognized formatting or representation change alone never extends a hold to unaffected tools. The default scope remains one tool.
+
 ## [1.9.0-rc.3] - Candidate for review
 
 - In signed reviewed-text mode, preserve the approved wording across narrow formatting edits with a matching category and forbidden task support.

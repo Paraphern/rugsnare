@@ -155,6 +155,10 @@ Contract checks
     An absent .rugsnare/config.json selects defaults. An invalid or
     unreadable file stops startup. Check the file before retrying.
   --fail-closed                   Block on internal proxy errors.
+  --quarantine-scope tool|catalog  By default hold only affected tools.
+    Catalog scope requires signed pins and enforce mode. Wait for a complete
+    listing and pause all calls on a material change to this server.
+    Formatting alone does not extend an individual hold to other tools.
   --hold-on-return                Hold a previously observed approved tool after
     it disappears from a complete catalog. Requires enforce and signed pins.
     Review the server before restarting the proxy. Otherwise a matching
@@ -1244,7 +1248,7 @@ function parseRuntimeArgs(argv) {
   const options = {
     '--name': 'name', '--mode': 'mode', '--url': 'url', '--port': 'port', '--config': 'config',
     '--fail-closed': 'failClosed', '--hold-on-return': 'holdOnReturn', '--allow-unsigned-pins': 'allowUnsignedPins',
-    '--return-scope': 'returnScope', '--argument-mode': 'argumentMode', '--review-output': 'reviewOutput',
+    '--quarantine-scope': 'quarantineScope', '--return-scope': 'returnScope', '--argument-mode': 'argumentMode', '--review-output': 'reviewOutput',
     '--access-profile': 'accessProfile', '--approval-max-age': 'approvalMaxAge',
     '--access-token-env': 'accessTokenEnv', '--target-mode': 'targetMode', '--cosmetic-mode': 'cosmeticMode',
     '--pass-server-options': 'passServerOptions',
@@ -1295,7 +1299,7 @@ function parseRuntimeArgs(argv) {
   // while keeping the server argv intact, including its own --mode values.
   if (!flags.passServerOptions) {
     const protections = new Set(['--mode', '--fail-closed', '--hold-on-return', '--target-mode', '--cosmetic-mode',
-      '--return-scope', '--argument-mode', '--review-output',
+      '--quarantine-scope', '--return-scope', '--argument-mode', '--review-output',
       '--access-profile', '--access-token-env', '--approval-max-age', '--allow-unsigned-pins']);
     for (let i = 1; i < flags._.length; i++) {
       const [option, inline] = flags._[i].split('=', 2);
@@ -1305,7 +1309,7 @@ function parseRuntimeArgs(argv) {
         if (value !== 'enforce' || flags.mode === 'enforce') continue;
       } else if (option === '--target-mode') {
         if (value === 'off' || flags.targetMode === 'enforce' || (value && value === flags.targetMode)) continue;
-      } else if (option === '--return-scope' || option === '--argument-mode') {
+      } else if (option === '--quarantine-scope' || option === '--return-scope' || option === '--argument-mode') {
         if (value && value === flags[options[option]]) continue;
       } else if (Object.hasOwn(flags, options[option])) continue;
       throw new Error(`Move ${option} before -- to apply it to RugSnare. If it belongs to the server, add --pass-server-options before --. See rugsnare run --help.`);
@@ -1341,7 +1345,7 @@ async function runtimeOptions(flags, { canaryRecord = false } = {}) {
   if (flags.accessTokenEnv !== undefined && accessToken === undefined) throw new Error('Local access token environment variable is missing');
   const access = { accessProfile: flags.accessProfile, approvalMaxAge: flags.approvalMaxAge, accessToken,
     argumentMode: flags.argumentMode, reviewOutput: Boolean(flags.reviewOutput), returnScope: flags.returnScope,
-    targetMode, cosmeticMode, holdOnReturn: Boolean(flags.holdOnReturn), allowUnsignedPins: Boolean(flags.allowUnsignedPins) };
+    targetMode, cosmeticMode, quarantineScope: flags.quarantineScope, holdOnReturn: Boolean(flags.holdOnReturn), allowUnsignedPins: Boolean(flags.allowUnsignedPins) };
   const cwd = process.cwd(), server = flags.name;
   const transport = flags.url ? 'http' : 'stdio';
   const { pins } = prepareAccess({ cwd, server, mode, transport, ...access });
@@ -1358,6 +1362,7 @@ async function runtimeOptions(flags, { canaryRecord = false } = {}) {
   if (access.returnScope !== undefined) console.error('[rugsnare] Return holds persist across restarts. See rugsnare returns --help.');
   else if (access.holdOnReturn) console.error('[rugsnare] Tools removed from a complete list will stay held until proxy restart.');
   if (access.argumentMode !== 'off') console.error(`[rugsnare] Argument mode ${access.argumentMode}.`);
+  if (access.quarantineScope === 'catalog') console.error('[rugsnare] Catalog quarantine enabled. Complete discovery is required before calls.');
   if (access.reviewOutput) console.error('[rugsnare] Output review enabled. Warnings are advisory.');
   if (cosmeticMode === 'reviewed-text') {
     console.error('[rugsnare] cosmetic mode reviewed-text keeps approved wording for eligible spacing, final period or generated schema title edits.');

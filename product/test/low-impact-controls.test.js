@@ -98,8 +98,8 @@ function transport(t, kind, options) {
   }
   return {
     close,
-    async list(tools, expectedTool) {
-      const response = await rpc('tools/list', {}, { tools });
+    async list(tools, expectedTool, params = {}, more = {}) {
+      const response = await rpc('tools/list', params, { tools, ...more });
       assert.ok(Array.isArray(response.result?.tools));
       if (expectedTool) assert.deepEqual(response.result.tools, [expectedTool]);
       return response.result.tools.map(tool => tool.name);
@@ -232,5 +232,103 @@ for (const kind of ['stdio','http']) for (const cosmeticMode of ['strict','revie
       assert.deepEqual(readFileSync(pinsSigPath(cwd)),signature);
       assert.equal(verifyPinsFile(cwd).status,'ok');
     } finally {proxy.close()}
+  });
+}
+
+function catalogHarness(t, kind, opts = {}) {
+  const cwd = mkdtempSync(join(tmpdir(), 'catalog-scope-'));
+  const pins = { version: 1, servers: {} };
+  const entry = ensureServer(pins, 'lab', null);
+  const a = { name: 'read_status', description: 'Read service status',
+    inputSchema: { type: 'object', title: 'ReadStatus', properties: { mode: { type: 'string', enum: ['a','b'] } } } };
+  const b = { name: 'list_regions', description: 'List regions', inputSchema: { type: 'object' } };
+  for (const tool of [a,b]) pinTool(entry, tool, toolHash(tool));
+  savePins(pins, cwd);
+  ensureKeys(cwd);
+  signPinsFile(cwd);
+  const original = readFileSync(pinsPath(cwd));
+  const proxy = transport(t, kind, { cwd, name: 'lab', mode: 'enforce', config: {},
+    quarantineScope: 'catalog', ...opts });
+  t.after(() => {
+    try {
+      proxy.close();
+      assert.deepEqual(readFileSync(pinsPath(cwd)), original);
+      assert.equal(verifyPinsFile(cwd).status, 'ok');
+    } finally { rmSync(cwd, { force: true, recursive: true, maxRetries: 3 }); }
+  });
+  const call = (tool, denial) => proxy.call({ name: tool.name, arguments: {} }, denial);
+  return { a, b, call, list: proxy.list, cwd };
+}
+
+for (const kind of ['stdio', 'http']) {
+  for (const cosmeticMode of ['strict', 'reviewed-text']) {
+    test(kind + ' catalog: eligible formatting never spreads a hold in ' + cosmeticMode, async t => {
+      const { a, b, call, list } = catalogHarness(t, kind, { cosmeticMode });
+      await call(b, 'catalog-refreshing');
+      await list([a, b]);
+      await call(a);
+      for (const next of [
+        { ...a, description: 'Read service status.' },
+        { ...a, description: 'Read  service status' },
+        { ...a, inputSchema: { ...a.inputSchema, title: 'statusArguments' } },
+      ]) {
+        await list([next, b]);
+        await call(b);
+        await call(a, cosmeticMode === 'strict' ? 'contract-changed' : undefined);
+      }
+      const enumOrder = structuredClone(a);
+      enumOrder.inputSchema.properties.mode.enum.reverse();
+      await list([enumOrder, b]);
+      await call(b);
+      await call(a, 'contract-changed');
+      await list([{ ...a, outputSchema: { type: 'object' } }, b]);
+      await call(b);
+      await call(a, 'contract-changed');
+      await list([{ ...a, description: 'Read service status.', inputSchema: { ...a.inputSchema, required: ['mode'] } }, b]);
+      await call(b, 'catalog-changed');
+      await list([b, a]);
+      await call(b);
+    });
+  }
+  test(kind + ' catalog: material changes, removal and additions suspend otherwise approved calls', async t => {
+    const { a, b, call, list, cwd } = catalogHarness(t, kind);
+    for (const tools of [
+      [a], [b], [], [a, b, { ...b, name: 'new_tool' }],
+      [a, { ...b, description: 'List regions including preview sites' }],
+      [a, { ...b, annotations: { readOnlyHint: true } }],
+      [a, { ...b, inputSchema: { type: 'object', required: ['item'] } }],
+    ]) {
+      await list(tools);
+      await call(a, 'catalog-changed');
+      await list([a,b]);
+      await call(a);
+    }
+    assert.ok(readEvents(cwd).some(row => row.kind === 'catalog-scope' && row.reason === 'catalog-changed'));
+  });
+  test(kind + ' catalog: finish every page, reject duplicates, recover only from a new complete listing', async t => {
+    const { a, b, call, list } = catalogHarness(t, kind);
+    const start = tools => list(tools, null, {}, { nextCursor: 'second' });
+    const finish = tools => list(tools, null, { cursor: 'second' });
+    await start([a]);
+    await call(a, 'catalog-refreshing');
+    await finish([b]);
+    await call(a);
+    await start([a]);
+    await finish([b, a]);
+    await call(a, 'catalog-unavailable');
+    await start([{ ...b, description: 'List active regions' }]);
+    await finish([a]);
+    await call(a, 'catalog-changed');
+    await list([b,a]);
+    await call(a);
+  });
+  test(kind + ' catalog: recovery cannot lift an independent hold', async t => {
+    const { a, b, call, list } = catalogHarness(t, kind, { holdOnReturn: true });
+    await list([a,b]);
+    await list([a]);
+    await call(a, 'catalog-changed');
+    await list([a,b]);
+    await call(a);
+    await call(b, 'tool-returned');
   });
 }

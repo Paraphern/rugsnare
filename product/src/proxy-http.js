@@ -3,6 +3,7 @@ import { createOutputReview } from './output-review.js';
 import { validToolPage } from './tool-pages.js';
 import { createReturnGuard, routeChanged } from './tool-return.js';
 import { prepareTargets } from './targets.js';
+import { catalogQuarantine } from './catalog-quarantine.js';
 import { comparePresentation } from './presentation.js';
 import http from 'node:http';
 import https from 'node:https';
@@ -54,10 +55,10 @@ export function assertSeparateToken(url, token, headers = {}) {
  * The proxy listens on a local port; point your MCP client at it.
  */
 
-export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, holdOnReturn = false, returnScope, argumentMode = 'off', accessProfile, approvalMaxAge, targetMode = 'off', reviewOutput = false, cosmeticMode = 'strict', accessToken }) {
+export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, holdOnReturn = false, returnScope, argumentMode = 'off', accessProfile, approvalMaxAge, targetMode = 'off', reviewOutput = false, cosmeticMode = 'strict', quarantineScope = 'tool', accessToken }) {
   if (typeof reviewOutput !== 'boolean') throw new Error('reviewOutput must be a boolean.');
   if (returnScope !== undefined) holdOnReturn = true;
-  const access = prepareAccess({ cwd, server: name, mode, transport: 'http', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode, holdOnReturn, returnScope, argumentMode });
+  const access = prepareAccess({ cwd, server: name, mode, transport: 'http', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode, quarantineScope, holdOnReturn, returnScope, argumentMode });
   assertCredentialEndpoint(targetUrl, authConfig);
   const targetHeaders = resolveAuth(authConfig ?? {});
   assertSeparateToken(targetUrl, accessToken, targetHeaders);
@@ -73,6 +74,8 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   const review = prepareArgumentReview({ cwd, server: name, mode, argumentMode, pins, transport: 'http',
     endpoint: { url: targetUrl }, accessProfile, allowUnsignedPins });
   const serverPin = ensureServer(pins, name, { url: targetUrl });
+  const group = catalogQuarantine(quarantineScope, serverPin, reason =>
+    logEvent({ kind: 'catalog-scope', server: name, transport: 'http', proxySessionId, reason }, cwd));
   let pinsDirty = false;
   const checkRevocation = createRevocationGuard(cwd, name);
   const lateCheck = returnScope !== undefined || argumentMode === 'verified-read'
@@ -118,6 +121,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
   let sessionId = null;
   let handshakeGeneration = 0;
   function invalidateCatalog(order) {
+    group?.invalidate();
     review.invalidate();
     returns.invalidate();
     appliedCatalog = order;
@@ -367,6 +371,11 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           // Fail-closed for unknown-in-session names (REVIEW T-031 / T-034);
           // T-039 F-2: own-property lookups only - proto names must not
           // resolve through Object.prototype.
+          const groupReason = group?.reason(catalogSequence, appliedCatalog);
+          if (groupReason) {
+            logEvent({ kind: 'quarantine-call-block', server: name, tool: msg.params.name, reason: groupReason }, cwd);
+            return reject(msg, rpcError(groupReason));
+          }
           review.observe(msg);
           if (returns.held(msg.params.name)) {
             const tool = msg.params.name;
@@ -530,6 +539,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           }));
         }
         if (listing && response?.error) {
+          group?.invalidate();
           review.invalidate();
           returns.failed();
           nextCursor = undefined;
@@ -555,6 +565,7 @@ export function createHttpProxy({ name, targetUrl, authConfig = {}, mode = 'obse
           comparePresentation(response.result, serverPin, cosmeticMode, reportPresentation);
           const tools = response.result.tools;
           const verdicts = inspectToolsList(tools, cursor, next, order === catalogSequence);
+          group?.page(tools, cursor, next);
           if (!cursor) {
             declaredTools.clear();
             quarantinedTools.clear();

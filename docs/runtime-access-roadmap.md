@@ -1,8 +1,23 @@
 # Runtime MCP integrity roadmap
 
-**19 December 2026 · Stable [1.8.0](https://github.com/Paraphern/rugsnare/releases/tag/v1.8.0) · Proposed 1.9 work**
+**25 December 2026 · Stable [1.8.0](https://github.com/Paraphern/rugsnare/releases/tag/v1.8.0) · 1.9 release candidates**
 
 Keep each tool call within the permission the operator reviewed. Preserve routine work where we can demonstrate the call is still covered. Start with stale approvals, then measure how much unnecessary quarantine we can safely remove. The periods below are planning windows. Each step depends on the evidence from the previous one. There is no release date.
+
+## 1.9 review update · 25 December 2026
+
+[RC4 in draft PR #84](../docs/1.9.0-rc.4.md) adds six items. The first five operate on local files. The last one is an optional runtime restriction. Review and promotion remain separate decisions.
+
+| Priority | Implemented for review | Acceptance check |
+| --- | --- | --- |
+| High | Extend Unicode review for lookalike names and hidden characters | Show positions without disclosing input fields. Do not normalize the names used for calls. |
+| High | Review nested schema parameters | Identify visually similar siblings and potential delivery endpoints. Keep ordinary URI arguments quiet. |
+| High | Separate contract and extra metadata digests | A metadata-only edit changes only the extras digest and affected per-tool pin. Leave existing signed pins and surfaceHash alone. |
+| Medium | Produce Merkle inclusion proofs for named report sections | Verify one section using an independently supplied root. Reject modified values, wrong names and incorrect paths. |
+| Medium | Compare MTL/1 catalogs | Check the pinned draft vectors. Keep the alternate HU-AEGIS extras calculation explicit. |
+| Medium | Offer catalog-wide quarantine per server | Exercise stdio and HTTP. Keep the default per-tool scope. Require explicit selection, signed pins and enforce mode. |
+
+The release decision still needs evidence of continued service. Count requests actually delivered to an unaffected tool separately from requests held for review. A signal in an offline report cannot revoke or confer authorization. A formatting-only change recognized by the proxy must never extend one tool's hold to its neighbors.
 
 ## What drives the priorities
 

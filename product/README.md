@@ -16,12 +16,12 @@ flights-search  (node ./server.js)
 rugsnare diff: DRIFT DETECTED (3 finding(s))   # exit 1 - CI fails
 ```
 
-## Testing 1.9.0-rc.3
+## Testing 1.9.0-rc.4
 
-This candidate runs from a local package or review checkout. Stable installations stay on 1.8.0. Use a disposable project first. See the [candidate guide and evidence limits](https://github.com/Paraphern/rugsnare/blob/release/1.9-description-review/docs/1.9.0-rc.3.md) and the included [migration instructions](MIGRATION.md).
+This candidate runs from a local package or review checkout. Stable installations stay on 1.8.0. Use a disposable project first. See the [candidate guide and evidence limits](https://github.com/Paraphern/rugsnare/blob/release/1.9-description-review/docs/1.9.0-rc.4.md) and the included [migration instructions](MIGRATION.md).
 
 ```sh
-npm install --ignore-scripts --offline --no-save ./rugsnare-1.9.0-rc.3.tgz
+npm install --ignore-scripts --offline --no-save ./rugsnare-1.9.0-rc.4.tgz
 ./node_modules/.bin/rugsnare version
 ```
 
@@ -29,6 +29,8 @@ For the commands below, replace `node product/src/cli.js` with that local execut
 
 | Need | Operator choice |
 | --- | --- |
+| Pause calls to one server on material catalog changes | Opt into `--mode enforce --quarantine-scope catalog` with signed pins and complete discovery. Leave the default `tool` scope for independent tools. |
+| Keep the approved wording across eligible formatting edits | Select `--mode enforce --cosmetic-mode reviewed-text` with signed pins. Strict comparison remains the default. |
 | Review after a tool returns, including across restart | Initialize a [durable scope](https://github.com/Paraphern/rugsnare/blob/review/runtime-1.9.0-rc.1/docs/return-store.md) and launch with `--mode enforce --return-scope team-a`. |
 | Assess compatibility without changing access | Use `--argument-mode shadow` and inspect `argument-review` events. |
 | Keep a previously approved read working after one enum expands | [Check the operation and sign the precise pair](https://github.com/Paraphern/rugsnare/blob/review/runtime-1.9.0-rc.1/docs/argument-review.md) before using `--argument-mode verified-read`. The new choices remain unavailable. |
@@ -43,6 +45,9 @@ Run these commands from a disposable project. Substitute the local executable ab
 | Use | Command |
 | --- | --- |
 | Check for similar names across sources, a conflict with a read-only hint, a declared version decrease or a text direction override | `rugsnare review catalog sources.json` |
+| Compare the contract and extra metadata separately | `rugsnare review digest tools.json mtl1` or `rugsnare review digest tools.json aegis` |
+| Build local inclusion proofs for named report sections | `rugsnare review seal summary.json > sealed.json` |
+| Disclose one section and verify it using a separately trusted root | `rugsnare review section sealed.json events > proof.json` followed by `rugsnare review verify-section proof.json events "$ROOT"` |
 | Check a sample input and a previous approval separately | `rugsnare review compare pair.json` |
 | Record a classification after independent operator review | `rugsnare review risk-sign catalog lookup team-a read-only > judgment.json` |
 | Check the record against the current signed tool, endpoint, policy and scope | `rugsnare review risk-check catalog lookup team-a judgment.json` |

@@ -13,6 +13,7 @@ const messages = {
   'tool-revoked': ['Emergency revocation blocks this tool.', operator],
   'tool-unapproved': ['Tool is quarantined or has not been approved. No approved definition is available for this name.', review],
   'contract-changed': ['Tool is quarantined because its definition differs from the approved version.', review],
+  'catalog-changed': ['The operator selected catalog quarantine. The tool set or a material definition changed.', review],
   'catalog-refreshing': ['Tool is quarantined while the server catalog refreshes.', 'Wait for rediscovery to finish, then check tools/list before trying again.'],
   'catalog-unavailable': ['Tool is quarantined because the catalog refresh failed or timed out.', 'Check the server and reconnect to obtain a complete catalog.'],
   'tool-returned': ['This approved tool disappeared from a complete catalog and is held for this proxy session.', 'Ask the operator to check the server identity, access scope and current definition before restarting the proxy.'],

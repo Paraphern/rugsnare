@@ -1,4 +1,4 @@
-# Testing 1.9.0-rc.3 from 1.8.0
+# Testing 1.9.0-rc.4 from 1.8.0
 
 Keep 1.8.0 installed separately. Work in a protected test copy with disposable credentials and inert servers before making a deployment decision. Set `OLD` and `RC` to absolute paths to the two executables. Use the same reviewed project directory and launch configuration for both. Stop other writers first.
 
@@ -14,7 +14,9 @@ Keep 1.8.0 installed separately. Work in a protected test copy with disposable c
 
 Replace the example endpoint with the exact signed command or use the signed HTTP URL. Complete discovery through all pages. A newly initialized scope has no prior observation history. Carry pre-existing denials forward explicitly. Keep the signer separate from untrusted processes. See [return review and recovery](https://github.com/Paraphern/rugsnare/blob/review/runtime-1.9.0-rc.1/docs/return-store.md).
 
-## Moving from RC1 or RC2
+## Moving from RC1, RC2 or RC3
+
+RC4 keeps the default per-tool scope. The verifier policy includes the package version, so review that change first. The offline digest and proof commands never migrate a grant. For an optional catalog-wide pause, use signed pins with `--mode enforce --quarantine-scope catalog` and finish discovery. Test a valid call, a changed sibling, and recovery after a complete approved list. Removing this flag returns to per-tool scope. Older proxies do not provide this restriction. Stop the affected route before a downgrade if the organization requires it.
 
 Keep the previous candidate archive and original operator evidence. Work on a separate copy. Verify the signed baseline with `migrate check` and back it up before changing anything. Use the same reviewed endpoint, scope, profile, checkpoint directory and restrictions. If any of these cannot be confirmed, keep the deployment stopped. Never initialize over an existing return checkpoint.
 

@@ -4,6 +4,7 @@ import { createOutputReview } from './output-review.js';
 import { validToolPage } from './tool-pages.js';
 import { createReturnGuard, routeChanged } from './tool-return.js';
 import { prepareTargets } from './targets.js';
+import { catalogQuarantine } from './catalog-quarantine.js';
 import { comparePresentation } from './presentation.js';
 import { describeTextChange } from './description-review.js';
 import readline from 'node:readline';
@@ -34,11 +35,11 @@ import { createRevocationGuard } from './revocations.js';
  * Every tools/call is logged (tool name + timestamp; args only if opted in).
  */
 
-export function createProxy({ name, server, streams, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, holdOnReturn = false, returnScope, argumentMode = 'off', accessProfile, approvalMaxAge, targetMode = 'off', reviewOutput = false, cosmeticMode = 'strict', accessToken, endpoint, writeOut = (s) => process.stdout.write(s + '\n'), writeErr = (s) => process.stderr.write(s + '\n') }) {
+export function createProxy({ name, server, streams, mode = 'observe', config, cwd = process.cwd(), allowUnsignedPins = false, holdOnReturn = false, returnScope, argumentMode = 'off', accessProfile, approvalMaxAge, targetMode = 'off', reviewOutput = false, cosmeticMode = 'strict', quarantineScope = 'tool', accessToken, endpoint, writeOut = (s) => process.stdout.write(s + '\n'), writeErr = (s) => process.stderr.write(s + '\n') }) {
   if (typeof reviewOutput !== 'boolean') throw new Error('reviewOutput must be a boolean.');
   if (returnScope !== undefined) holdOnReturn = true;
-  const requireParsedCall = targetMode === 'enforce' || argumentMode === 'verified-read' || returnScope !== undefined;
-  const access = prepareAccess({ cwd, server: name, mode, transport: 'stdio', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode, holdOnReturn, returnScope, argumentMode });
+  const requireParsedCall = quarantineScope === 'catalog' || targetMode === 'enforce' || argumentMode === 'verified-read' || returnScope !== undefined;
+  const access = prepareAccess({ cwd, server: name, mode, transport: 'stdio', accessProfile, approvalMaxAge, accessToken, allowUnsignedPins, targetMode, cosmeticMode, quarantineScope, holdOnReturn, returnScope, argumentMode });
   const pins = access.pins;
   const proxySessionId = crypto.randomUUID();
   const writeNotice = writeErr;
@@ -51,6 +52,8 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
   const review = prepareArgumentReview({ cwd, server: name, mode, argumentMode, pins, transport: 'stdio',
     endpoint, accessProfile, allowUnsignedPins });
   const serverPin = ensureServer(pins, name, null);
+  const group = catalogQuarantine(quarantineScope, serverPin, reason =>
+    logEvent({ kind: 'catalog-scope', server: name, transport: 'stdio', proxySessionId, reason }, cwd));
   const activePolicies = loadPoliciesForProxy(cwd);
   let pinsDirty = false;
   const checkRevocation = createRevocationGuard(cwd, name);
@@ -118,6 +121,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
     streams.server.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: refresh.id, method: 'tools/list', params }) + '\n');
   }
   function invalidate() {
+    group?.invalidate();
     review.invalidate();
     returns.invalidate();
     appliedGeneration = ++generation;
@@ -242,6 +246,11 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         // quarantine/undeclared logic takes over.
         // T-039 F-2: own-property lookups only - 'constructor'/'toString'/
         // '__proto__' must not resolve through Object.prototype.
+        const groupReason = group?.reason(generation, appliedGeneration);
+        if (groupReason) {
+          logEvent({ kind: 'quarantine-call-block', server: name, tool: msg.params.name, reason: groupReason }, cwd);
+          return reject(msg, rpcError(groupReason));
+        }
         review.observe(msg);
         if (returns.held(msg.params.name)) {
           const tool = msg.params.name;
@@ -506,6 +515,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
       const status = responseStatus(msg, msg.id);
       appliedGeneration = listing.generation;
       if (status === 'rpc-error') {
+        group?.invalidate();
         review.invalidate();
         returns.failed();
         nextCursor = undefined;
@@ -516,6 +526,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
             || (cursor != null && (typeof cursor !== 'string' || !cursor || cursor === listing.cursor))) {
           review.invalidate();
           returns.invalidate();
+          group?.invalidate();
           catalogFailed = true;
           declaredTools.clear();
           nextCursor = undefined;
@@ -538,6 +549,7 @@ export function createProxy({ name, server, streams, mode = 'observe', config, c
         msg.result.tools = review.prepare(msg.result.tools);
       } else review.invalidate();
       comparePresentation(msg.result, serverPin, cosmeticMode, reportPresentation);
+      if (!newerHostList) group?.page(msg.result.tools, listing?.cursor, msg.result.nextCursor);
     }
     const tools = catalog ? msg.result.tools : undefined;
 

@@ -5,16 +5,24 @@ import { reviewCatalogSignals } from './review-signals.js';
 import { parseReviewEvents, summarizeReviewEvents, verifyReviewSummary, MAX_REVIEW_BYTES } from './review-summary.js';
 import { signRiskReview, verifyRiskReview } from './risk-review.js';
 import { compareArguments } from './argument-review.js';
+import { digestCatalog, digestComponents, digestAegisCatalog, sealReport, extractSection, verifySection } from './catalog-evidence.js';
 import { approvalDigest } from './approval-binding.js';
 
 const help = `Offline review. No upstream calls, pin edits or permission changes.
   rugsnare review catalog FILE.json       review an array of local source catalogs
+  rugsnare review digest FILE.json [mtl1|aegis|components]   compare complete local catalog data
+  rugsnare review seal REPORT.json        build proofs for named top-level sections
+  rugsnare review section SEALED.json NAME   export one section and its inclusion proof
+  rugsnare review verify-section PROOF.json NAME ROOT   check against an independently retained root
   rugsnare review compare FILE.json       compare two complete approval bindings and sample arguments
   rugsnare review summary [EVENTS.jsonl]   aggregate a retained window or the local events log
   rugsnare review verify REPORT.json [EVENTS.jsonl]   recompute and check a summary
   rugsnare review risk-sign SERVER TOOL SCOPE LEVEL   write a signed judgment to stdout
   rugsnare review risk-check SERVER TOOL SCOPE FILE.json   verify against the signed baseline
 
+A full seal contains all section values. Treat it and tool names as private.
+A proof establishes inclusion only. Record the expected SHA-384 root separately.
+Digest profiles are offline evidence and do not replace signed pins.
 Use read-only, write, destructive or unknown after operator review. Only sign on
 a trusted machine. Verify the baseline public key separately. Catalog warnings
 are advisory. A matching record or accepted input never authorizes a call.`;
@@ -68,6 +76,29 @@ function inspect(catalogs) {
 export function runReview([cmd, ...args]) {
   if (!cmd || cmd === '--help' || cmd === '-h') return console.log(help);
   const show = value => console.log(JSON.stringify(value,null,2));
+  if (cmd === 'digest' && [1, 2].includes(args.length)) {
+    const [file, profile = 'mtl1'] = args;
+    const profiles = { mtl1: digestCatalog, aegis: digestAegisCatalog, components: digestComponents };
+    if (!Object.hasOwn(profiles, profile)) throw new Error('Choose mtl1, aegis or components.');
+    const result = profiles[profile](json(file));
+    if (profile === 'components' && (result.contract.error || result.extras.error)) process.exitCode = 1;
+    return show(result);
+  }
+  if (cmd === 'seal' && args.length === 1) {
+    // Limit the resulting file to the same reader budget as section extraction.
+    const sealed = JSON.stringify(sealReport(json(args[0])));
+    if (Buffer.byteLength(sealed) + 1 > MAX_REVIEW_BYTES) throw new Error('Choose a smaller report to seal.');
+    return console.log(sealed);
+  }
+  if (cmd === 'section' && args.length === 2) {
+    return console.log(JSON.stringify(extractSection(json(args[0]), args[1])));
+  }
+  if (cmd === 'verify-section' && args.length === 3) {
+    const proof = json(args[0]);
+    const valid = proof?.name === args[1] && verifySection(proof, args[2]);
+    if (!valid) process.exitCode = 1;
+    return show({ valid });
+  }
   if (cmd === 'catalog' && args.length === 1) return show(inspect(json(args[0])));
   if (cmd === 'compare' && args.length === 1) return show(compareReview(json(args[0])));
   if (cmd === 'summary' && args.length <= 1) return show(summarizeReviewEvents(parseReviewEvents(read(args[0] ?? eventsPath()))));

@@ -18,7 +18,7 @@ const only = (obj, keys) => obj && typeof obj === 'object' && !Array.isArray(obj
 
 /** Opt-in restrictions, never permission grants. The profile is selected by
  * the trusted operator at process launch, never from MCP request metadata. */
-export function prepareAccess({ cwd, server, mode, transport, accessProfile, approvalMaxAge, accessToken, allowUnsignedPins = false, targetMode, cosmeticMode, holdOnReturn = false, returnScope, argumentMode }) {
+export function prepareAccess({ cwd, server, mode, transport, accessProfile, approvalMaxAge, accessToken, allowUnsignedPins = false, targetMode, cosmeticMode, quarantineScope = 'tool', holdOnReturn = false, returnScope, argumentMode }) {
   if (typeof holdOnReturn !== 'boolean') throw new Error('holdOnReturn must be a boolean.');
   const verifiedRead = validateArgumentMode(argumentMode) === 'verified-read';
   if (returnScope !== undefined && verifiedRead) {
@@ -29,7 +29,10 @@ export function prepareAccess({ cwd, server, mode, transport, accessProfile, app
   if (returnScope !== undefined && keepReviewed) {
     throw new Error('Review durable returns against the original description. Use strict text comparison with --return-scope.');
   }
-  const restricted = accessProfile !== undefined || approvalMaxAge !== undefined || targetEnforced || keepReviewed || holdOnReturn || returnScope !== undefined || verifiedRead;
+  if (!['tool', 'catalog'].includes(quarantineScope)) {
+    throw new Error('Invalid quarantine scope. Use --quarantine-scope tool or catalog.');
+  }
+  const restricted = quarantineScope === 'catalog' || accessProfile !== undefined || approvalMaxAge !== undefined || targetEnforced || keepReviewed || holdOnReturn || returnScope !== undefined || verifiedRead;
   if (!restricted) {
     if (accessToken !== undefined) throw new Error('Access token requires an access profile');
     const { pins, verdict } = readVerifiedPins(cwd, { allowUnsignedPins });

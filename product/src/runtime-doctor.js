@@ -48,7 +48,8 @@ function describeSettings(launch, config, title, print) {
     || !['strict','reviewed-text'].includes(text)) return false;
   const profile = launch.accessProfile !== undefined;
   const ttl = launch.approvalMaxAge;
-  const closed = launch.url || launch.failClosed || config.failMode === 'closed' ||
+  if (launch.quarantineScope === 'catalog') print('  catalog quarantine enabled, complete discovery required');
+  const closed = launch.quarantineScope === 'catalog' || launch.url || launch.failClosed || config.failMode === 'closed' ||
     launch.holdOnReturn || launch.returnScope !== undefined || launch.argumentMode === 'verified-read' ||
     profile || ttl !== undefined || target === 'enforce' || text === 'reviewed-text';
   if (launch.returnScope !== undefined) print('  persistent return holds enabled across restarts');
@@ -166,7 +167,7 @@ export function runtimeDoctor({cwd = process.cwd(), pins, configs = [], flags = 
   const active = ['enforce', 'observe'].includes(launch?.targetMode);
   if (pins && (Object.keys(pins.servers ?? {}).length || pins.policyVersion) && pins.policyVersion !== policyVersionFor()) {
     const message = '[POLICY] The verifier version changed. Run rugsnare migrate check and review with the previous version before migrating.';
-    if (active || launch?.accessProfile !== undefined || launch?.approvalMaxAge !== undefined ||
+    if (launch?.quarantineScope === 'catalog' || active || launch?.accessProfile !== undefined || launch?.approvalMaxAge !== undefined ||
         launch?.cosmeticMode === 'reviewed-text' || launch?.holdOnReturn ||
         launch?.returnScope !== undefined || launch?.argumentMode === 'verified-read') problems.push(message);
     else warn(message);

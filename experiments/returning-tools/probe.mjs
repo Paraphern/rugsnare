@@ -173,7 +173,7 @@ else {
   for (const root of roots) {
     const cli = resolve(root, 'product/src/cli.js');
     const version = JSON.parse(fs.readFileSync(resolve(root, 'product/package.json'), 'utf8')).version;
-    const versions = candidate ? ['1.8.0', '1.9.0-rc.1', '1.9.0-rc.2', '1.9.0-rc.3'] : ['1.6.0', '1.8.0'];
+    const versions = candidate ? ['1.8.0', '1.9.0-rc.1', '1.9.0-rc.2', '1.9.0-rc.3', '1.9.0-rc.4'] : ['1.6.0', '1.8.0'];
     assert.ok(versions.includes(version), 'Use a documented checkout for the selected run');
     if (restart) {
       for (const scenario of ['same', 'revoked', 'text']) {
