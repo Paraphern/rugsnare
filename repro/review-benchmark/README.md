@@ -42,3 +42,7 @@ For the whole catalog rule the 24 extra reviews include 18 unaffected tools unde
 Keep all IDs and provide exactly one JSON object per line, in any order. For example, the first row can be written as `{"id":"unchanged/tool/strict/album/before","decision":"keep"}`. Use `keep`, `review` or `unknown`. An unknown counts against exactness and paired success. It stays separate from a wrong decision. Missing, extra or duplicate IDs fail validation. Extra keeps and reviews are counted by row.
 
 The rules, fixture names and expected treatment are visible. This exercise tests conformance to a chosen rubric. Record prior exposure, freeze predictions before scoring, and label any amendments separately. A scored prediction cannot grant access or establish what ran. The policy and controls were prepared with AI assistance.
+
+## What information does the decision require?
+
+The [information comparison](METHOD.md) groups observations that become indistinguishable after removing selected fields. It also provides an export for independent implementations, a way to freeze predictions before comparison and an itemized discrepancy report. The optional supplement uses Python 3.12 and Node 24.

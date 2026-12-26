@@ -2,9 +2,17 @@
 
 26 December 2026 · Working plan for [RugSnare](https://github.com/Paraphern/rugsnare) · [Runtime roadmap](../runtime-access-roadmap.md)
 
-An existing call still works with the new schema. Can the operator rely on the original approval? Can a different tool on the same server continue? How long does review take? These questions need separate observations. The first [offline benchmark](../../repro/review-benchmark/README.md) compares six simple rules on 96 before/after pairs. It requires no accounts or dependencies beyond Node.js.
+An existing call still works with the new schema. Can the operator rely on the original approval? Can a different tool on the same server continue? How long does review take? These questions need separate observations. The first [offline benchmark](../../repro/review-benchmark/README.md) compares six simple rules on 96 before/after pairs. The core exercise uses Node.js alone. The optional analysis also uses Python 3.12.
 
 The ordering below reflects research priorities. Numeric targets guide sampling and review. They carry no release commitment, institutional endorsement or claim of adoption. Keep the stable workflow unchanged while the experiments run.
+
+### Study record · 26 December 2026
+
+- [x] Specify the [prospective diagnostic comparison](diagnostic-study.md), including four separate commitments, empty inputs, checks for single-family dependence and the distinction between coverage and observed differences. Enrollment and independent registration remain open.
+- [x] Separate the earlier [trace recount](https://github.com/ossf/ai-ml-security/issues/64#issuecomment-7953581789), [direct client trials](https://github.com/ossf/ai-ml-security/issues/64#issuecomment-7956212070) and [separate mock gate](https://github.com/ossf/ai-ml-security/issues/64#issuecomment-8071535348) on shared cases 01, 02 and 05. These do not count as submissions to the 96-pair exercise.
+- [x] Compare [seven views of the same observations](../../repro/review-benchmark/METHOD.md). Without scope, 18 groups of identical post-refresh observations require conflicting answers. A deterministic rule using only that view must make at least 18 errors in 96 forced choices, or abstain on at least 36 rows to avoid all errors.
+- [x] Add an [export and submission check](../../repro/review-benchmark/METHOD.md#run-the-open-exercise-with-a-separate-implementation) that freezes the prediction file and method record before comparison. The open exercise remains reproducible from public information.
+- [ ] Obtain an independently dated selection plan and the first consented, frozen assessment. Reconcile every discrepancy before counting it toward the replication target.
 
 ## 1. Reserve new release families for evaluation
 
