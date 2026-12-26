@@ -175,3 +175,9 @@
 {"ts":"2026-12-18T11:39:49.572Z","server":"server-memory","type":"DRIFT","tool":"read_graph","oldHash":"4df5c59ac91a4283","newHash":"95ba77b3cdb28979"}
 {"ts":"2026-12-18T11:39:51.911Z","server":"server-everything","type":"VERSION","detail":"2.4.1 → 2.5.0"}
 {"ts":"2026-12-18T11:39:53.231Z","server":"server-sequential-thinking","type":"VERSION","detail":"2.2.1 → 2.2.2"}
+{"ts":"2026-12-26T11:59:06.895Z","server":"server-filesystem","type":"VERSION","detail":"2.5.0 → 2.6.0"}
+{"ts":"2026-12-26T11:59:06.895Z","server":"server-filesystem","type":"DRIFT","tool":"read_text_file","oldHash":"0762011825bef2f8","newHash":"f5eca5f862f729fd"}
+{"ts":"2026-12-26T11:59:06.895Z","server":"server-filesystem","type":"DRIFT","tool":"read_multiple_files","oldHash":"38dc8a5375939ec5","newHash":"dee9ce0a467aaa6b"}
+{"ts":"2026-12-26T11:59:06.895Z","server":"server-filesystem","type":"DRIFT","tool":"edit_file","oldHash":"bcc480eeb0d4de7d","newHash":"7d5e5801cf0eb2b2"}
+{"ts":"2026-12-26T11:59:06.895Z","server":"server-filesystem","type":"DRIFT","tool":"move_file","oldHash":"1aae7d628ef0acbd","newHash":"d8e23f8934682c25"}
+{"ts":"2026-12-26T11:59:10.726Z","server":"server-everything","type":"VERSION","detail":"2.5.0 → 2.5.1"}

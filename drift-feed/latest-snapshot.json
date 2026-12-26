@@ -2,7 +2,7 @@
   "server-filesystem": {
     "server": "server-filesystem",
     "package": "@modelcontextprotocol/server-filesystem",
-    "version": "2.5.0",
+    "version": "2.6.0",
     "tools": [
       {
         "name": "read_file",
@@ -12,8 +12,8 @@
       },
       {
         "name": "read_text_file",
-        "hash": "0762011825bef2f895465cac34960f5de21593be1078c077aed0f573526f7b34",
-        "description": "Read the complete contents of a file from the file system as text. Always decodes the file as UTF-8, whatever its extension or actual encoding: bytes that are not valid UTF-8 come back as the replacement character U+FFFD, not as an error. To get the exact bytes of a binary file or a file in another encoding, use read_media_file, which returns them as base64. Use this tool when you need to examine the contents of a single file. Use the 'head' parameter to read only the first N lines of a file, or the 'tail' parameter to read only the last N lines of a file. Only works within allowed directories.",
+        "hash": "f5eca5f862f729fdac92c03bf830f40e901f660b30f372d2e20853fae3ac075a",
+        "description": "Read the complete contents of a file from the file system as text. Always decodes the file as UTF-8, whatever its extension or actual encoding: bytes that are not valid UTF-8 come back as the replacement character U+FFFD, not as an error. To get the exact bytes of a binary file or a file in another encoding, use read_media_file, which returns them as base64. Use this tool when you need to examine the contents of a single file. Use the 'head' parameter to read only the first N lines of a file, or the 'tail' parameter to read only the last N lines of a file. A file over 4.00 MB is not read whole: use 'head' or 'tail'. Without them, a file with a NUL byte near its start is refused as binary. Only works within allowed directories.",
         "advisory": false
       },
       {
@@ -24,8 +24,8 @@
       },
       {
         "name": "read_multiple_files",
-        "hash": "38dc8a5375939ec5127753f3e66666902a856973c2a41c1014d7da967ded6b53",
-        "description": "Read the contents of multiple files simultaneously. This is more efficient than reading files one by one when you need to analyze or compare multiple files. Each file's content is returned with its path as a reference. Failed reads for individual files won't stop the entire operation. Only works within allowed directories.",
+        "hash": "dee9ce0a467aaa6b188f4ad0a231929e79213ab285600d8280aebc27bcaa2f64",
+        "description": "Read the contents of multiple files simultaneously. This is more efficient than reading files one by one when you need to analyze or compare multiple files. Each file's content is returned with its path as a reference. Failed reads for individual files won't stop the entire operation. One call returns at most 4.00 MB of files: a file that does not fit is reported as an error, as is a binary file. Only works within allowed directories.",
         "advisory": false
       },
       {
@@ -42,7 +42,7 @@
       },
       {
         "name": "edit_file",
-        "hash": "bcc480eeb0d4de7d626dd35a94ba1190e7fea12469d132c3cf0ef374463b29fa",
+        "hash": "7d5e5801cf0eb2b2687e48389a4b2f6bab455ea9966f76b360688b68ab4c1a99",
         "description": "Make line-based edits to a text file. Edits apply in order, each to the result of the ones before it, and each replaces the first match of its oldText with newText. oldText must match the file's text exactly, except that line endings (LF or CRLF) never matter and, when there is no exact match, a run of whole lines matches if each line is equal once leading and trailing whitespace is ignored (newText then takes the file's indentation). Whitespace inside a line must match. If any edit has no match, nothing is written and the error shows the closest lines of the file, numbered, to copy oldText from. The file must be valid UTF-8 text: any other is refused and left unchanged. Returns a git-style diff showing the changes made. Only works within allowed directories.",
         "advisory": false
       },
@@ -72,8 +72,8 @@
       },
       {
         "name": "move_file",
-        "hash": "1aae7d628ef0acbdb7cb3b118e2338bef18d6a50773ecb3d3df9160c46fb6304",
-        "description": "Move or rename files and directories. Can move files between directories and rename them in a single operation. If the destination exists, the operation will fail. Works across different directories and can be used for simple renaming within the same directory. Both source and destination must be within allowed directories.",
+        "hash": "d8e23f8934682c25e32a984ca28346e3ecd8de513a604f5880ebd1adb8c1b542",
+        "description": "Move or rename files and directories. Can move files between directories and rename them in a single operation. If the destination exists, the operation will fail. Works across different directories and can be used for simple renaming within the same directory. A source that is itself a symbolic link is refused. Both source and destination must be within allowed directories.",
         "advisory": false
       },
       {
@@ -187,7 +187,7 @@
   "server-everything": {
     "server": "server-everything",
     "package": "@modelcontextprotocol/server-everything",
-    "version": "2.5.0",
+    "version": "2.5.1",
     "tools": [
       {
         "name": "echo",
