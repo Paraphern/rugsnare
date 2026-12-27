@@ -14,6 +14,12 @@ This monitor reads published material locally. An external scheduled task suppli
 6. Monitor [documented interface lists](doc-sources.json) for the four archive members plus A042. Fingerprint names and, where covered, argument names. Check the right repository and path. A075 is a frozen extension manifest. Record document changes separately from catalog evidence. Check for new static sources on a missing or aging series. Keep a distinct series for every method or release channel. A tool list recorded as the declared version can differ from one recorded as latest.
 7. For research, log both the eligible denominator and uncertainty. Compare results with and without log boundaries, quantify repeat rates and equal-size changes, and reproduce any new pattern with an inert control before proposing it for product use. Label internal repetitions as such. Exclude these 100 known observations from the unseen-family test. Keep detailed history and decisions private.
 
+## Interpreting repeated measurements
+
+The [revised method](METHOD.md) separates the publication window from observation time. Read research.observations_v2 in the output for the daily ledger, full record, trailing seven days and the fixed follow-up. Status on a member describes the last source result. Use new_dates to identify new daily events. Preserve separate research notes outside observations_v2.
+
+For one-time migration from a state without by_member, supply the original signed gzip files for **every** historical publication together with --previous. Exact replay must recover each accepted publication and the stored daily member histories. The new status and counter maps are added only after this check. Old dates are excluded from new_dates. Retain the old state and stop if any check fails.
+
 ## First five daily files
 
 The 23–27 December 2026 files contained 371,096 rows including 480 matched rows for the same 96 identities. Of 384 adjacent pairs, 331 repeated a timestamp. Of the 53 later readings, four bridged the predecessor and current logs. One boundary had different digest values. Excluding those four leaves **49 comparable observations on 28 members, with 23 digest changes on 18 members**. In 16 of 23 the count was constant. Five of 38 comparable annotation pairs changed, each alongside a catalog difference. An independent internal SQL calculation including the boundaries found 24 differences, 17 at constant size.
@@ -32,7 +38,7 @@ At the last file's creation time only 16 of the 96 records were at most 24 hours
 Use Python 3.12 with cryptography for signed files and Node 22 or 24 for the RugSnare confirmation. Run inside this directory, outside the installed product. The output must be a new path. Keep the last accepted state until both checks succeed. The files named by the five IDs in DOCS contain the unmodified UTF-8 documents specified by doc-sources.json.
 
 ```sh
-python3 -B test_watch.py
+python3 -B -m unittest discover -p 'test_*.py'
 python3 -B watch.py --sdw "$SDW_DIR" --sdw-blob "$MANIFEST_BLOB" --docs "$DOCS" --out "$SEED" "$DAYS"/*.jsonl.gz
 node confirm.mjs "$SEED"
 python3 -B watch.py --previous "$SEED" --sdw-blob "$MANIFEST_BLOB" --docs "$DOCS" --out "$NEXT" "$NEW_DAY"

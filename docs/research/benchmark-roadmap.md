@@ -1,6 +1,6 @@
 # Research roadmap for MCP upgrade decisions
 
-26 December 2026 · Working plan for [RugSnare](https://github.com/Paraphern/rugsnare) · [Runtime roadmap](../runtime-access-roadmap.md)
+27 December 2026 · Working plan for [RugSnare](https://github.com/Paraphern/rugsnare) · [Runtime roadmap](../runtime-access-roadmap.md)
 
 An existing call still works with the new schema. Can the operator rely on the original approval? Can a different tool on the same server continue? How long does review take? These questions need separate observations. The first [offline benchmark](../../repro/review-benchmark/README.md) compares six simple rules on 96 before/after pairs. The core exercise uses Node.js alone. The optional analysis also uses Python 3.12.
 
@@ -12,6 +12,9 @@ The ordering below reflects research priorities. Numeric targets guide sampling 
 - [x] Compare full saved definitions, saved hash series and catalog digests in distinct tracks. Check the version inside the snapshot, method boundaries and filtered observations. Comparing tool counts alone missed 136 of the 218 observed transitions with changed catalogs in this panel.
 - [x] Add [persistent local state for all 100 positions](../../repro/archive-panel/MONITOR.md) with 96 signed daily archive routes and four release archive routes. Keep documentation signals separate. Distinguish repeated records, failed retrievals and changes of observation method. Check the catalog key against the previous and original values using the pinned RugSnare routine.
 - [x] Replay 23–27 Dec. Exclude 331 repeated readings and four log transitions from 384 adjacent pairs. Record 23 catalog changes in 49 comparable pairs, including 16 with equal counts. A sensitivity check including the four boundaries gives 24 of 53. Compare annotation digests only when recorded on both sides.
+- [x] Apply [two observation clocks](../../repro/archive-panel/METHOD.md). Of 49 pairs detected through the five releases, 21 have both readings inside the publication window. Six of these changed. Repeat the calculations with equal member weights and omit each member in turn.
+- [x] Replay all eight schedules retaining the endpoints. Validate disagreement at matched tool and interval level on static release data and on 4,096 controlled pairs. Keep independent assessment and internal replay counts separate.
+- [ ] Evaluate the fixed follow-up from the 27 December opening file through 3 January. Report missing dates and coverage first. Withhold the endpoint comparison until complete. Revisit field coverage on a separate package family.
 - [ ] At each new publication, compare observation age, unchanged counts, missing data and confirmed changes by source and cohort. Review withdrawal of packages and alternative archived sources weekly. Keep the package and any hosted successor distinct. Build a repeatable control for each new pattern before discussing a policy change.
 
 - [x] Open a [voluntary intake route](../../repro/review-benchmark/JOIN.md) for separate implementations, metadata contributors and an independent steward. The public packet contains 192 synthetic rows. Its optional Python checker records the submitted bytes without grading them.

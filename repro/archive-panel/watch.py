@@ -12,6 +12,7 @@ import re
 
 from check import check, require
 from documented import fingerprint
+from study import calculate, PRESENT
 
 HERE = Path(__file__).resolve().parent
 ROUTES = 'd12afd2657ee07abfefcee792809984fd573f1517d7db39873ff3308342b897e'
@@ -111,6 +112,7 @@ def load_day(path, routes):
     require(len(lines) == header['rows'], 'row count')
     day = when.date().isoformat()
     result = {}
+    counters = {}
     seen = set()
     for line in lines:
         require(len(line) <= 2**21, 'oversize row')
@@ -139,8 +141,10 @@ def load_day(path, routes):
             val = x['annotationsDigest']
             obs['ann'] = None if val is None else digest(val)
         result[key] = obs
+        if type(x.get('changes')) is int and x['changes'] >= 0:
+            counters[key]=x['changes']
     return dict(day=day, at=header['createdAt'], rows=header['rows'], sha256=sha(path.read_bytes()),
-                body=header['rowsSha256'], tree=header['treeHead']['treeSize'], data=result)
+                body=header['rowsSha256'], tree=header['treeHead']['treeSize'], source_counts=counters, data=result)
 
 
 def blank(routes):
@@ -196,7 +200,7 @@ def update(state, batch):
     issue = batch['day']
     prior = state['history']
     if prior and issue <= prior[-1]['day']:
-        require(any(h['day']==issue and h['body']==batch['body'] for h in prior), 'stale or conflicting publication')
+        require(any(h['day']==issue and h['body']==batch['body'] and h['at']==batch['at'] and h['tree']==batch['tree'] for h in prior), 'stale or conflicting publication')
         return False
     if prior:
         require(batch['tree'] >= prior[-1]['tree'], 'tree size regressed')
@@ -205,6 +209,7 @@ def update(state, batch):
     meta['review'] = sorted(k for k in SDW if k in batch['data'])
     statuses = Counter()
     meta['steps'] = []
+    meta['by_member'] = {}
     for key, slot in state['members'].items():
         if key in SDW:
             continue
@@ -215,6 +220,7 @@ def update(state, batch):
             anchor = slot.get('segment',slot['first'])
             meta['steps'].append(dict(id=key, status=slot['status'], before=prev, after=curr,
                                       start=anchor['digest'], versus_start=anchor['digest']!=curr['digest']))
+        meta['by_member'][key] = slot['status']
         statuses[slot['status']] += 1
     meta['status'] = dict(statuses)
     require(sum(statuses.values()) == 96, 'missing route')
@@ -295,7 +301,9 @@ def doc_update(state, folder):
 def summary(state):
     group = [v for k,v in state['members'].items() if k not in SDW]
     last = state['history'][-1]
-    dates = [utc(x['last']['at']) for x in group if x['last']]
+    valid = [v for k,v in state['members'].items() if k not in SDW and v['last'] and
+             ('by_member' not in last or last['by_member'][k] in PRESENT)]
+    dates = [utc(x['last']['at']) for x in valid]
     actions = [step for h in state['history'] for step in h['steps']]
     paired = [s for s in actions if s['status']!='boundary']
     require(len(paired)==sum(s['steps'] for s in group), 'interval accounting')
@@ -310,8 +318,32 @@ def summary(state):
         changes=sum(s['changes'] for s in group),same_size=sum(s['fixed'] for s in group),
         within_24h=sum(utc(last['at'])-t<=timedelta(hours=24) for t in dates),
         within_7d=sum(utc(last['at'])-t<=timedelta(days=7) for t in dates),
-        predecessor=sum(bool(s['last'] and s['last']['origin']=='predecessor') for s in group),
+        predecessor=sum(bool(s['last'] and s['last']['origin']=='predecessor') for s in valid),
         sdw_status=dict(Counter(state['members'][k]['status'] for k in SDW)))
+
+
+def restore_coverage(state, routes, batches):
+    # The first monitor did not store per-ID status for each publication.
+    # Require exact source replay, never infer missing IDs from totals.
+    previous = state['history']
+    if not previous or all('by_member' in d for d in previous):
+        return
+    replay=blank(routes)
+    for batch in batches:
+        if batch['day']<=previous[-1]['day']:
+            update(replay,batch)
+    clean=[{k:v for k,v in day.items() if k not in ('by_member','source_counts')} for day in replay['history']]
+    require(clean==previous, 'supply every original signed day for one-time coverage replay')
+    for key in routes.keys()-SDW:
+        for field in ('first','last','steps','changes','fixed','boundaries','events','segment'):
+            require(state['members'][key].get(field)==replay['members'][key].get(field),'seed drift')
+    state['history']=replay['history']
+
+
+def attach(state, routes):
+    metrics=calculate(state,routes)
+    state.setdefault('research',{})['observations_v2']=metrics
+    return metrics
 
 
 def main():
@@ -333,15 +365,16 @@ def main():
     state['checked']=datetime.now(timezone.utc).isoformat(timespec='seconds').replace('+00:00','Z')
     state['issues']=[]
     batches=sorted((load_day(path,routes) for path in args.archives),key=lambda d:d['day'])
+    restore_coverage(state,routes,batches)
+    previous_metrics = state.get('research',{}).get('observations_v2')
+    if previous_metrics is not None:
+        require(calculate(state,routes)==previous_metrics,'previous research mismatch')
     new_dates=[b['day'] for b in batches if update(state,b)]
     require(state['history'], 'need at least one signed daily file')
-    if not new_dates:
-        for k,slot in state['members'].items():
-            if k not in SDW:
-                slot['status']='no_new_day'
     sdw_update(state,routes,args.sdw,args.sdw_blob)
     doc_update(state,args.docs)
     state['summary']=summary(state)
+    metrics=attach(state,routes)
     state['new_dates']=new_dates
     state['issues']=[k for k,s in state['members'].items() if s['status'] in
         ('check_required','identity_changed','missing','older','incomplete') or
@@ -353,12 +386,23 @@ def main():
             state['issues'].extend(day['review'])
             if day['gap_days']:
                 state['issues'].append('date_gap')
+    for row in metrics['published']:
+        if row['day'] in new_dates:
+            state['issues'].extend(row['gaps'])
+            if row['counter_review']:
+                state['issues'].append('counter_review')
+                state['issues'].extend(row['counter_review'])
+            if row['delayed']:
+                state['issues'].append('delayed_reading')
+    state['issues']=sorted(set(state['issues']))
     state.setdefault('checks',[]).append(dict(at=state['checked'],days=new_dates,
         sdw_blob=args.sdw_blob,docs={k:s['doc_status'] for k,s in state['members'].items() if 'doc_status' in s},
         issues=state['issues']))
     with args.out.open('xb') as f:
         f.write(packed(state)+b'\n')
-    print(json.dumps({**state['summary'],'ingested':new_dates,'review':state['issues']},indent=2))
+    print(json.dumps({**state['summary'],'ingested':new_dates,'review':state['issues'],
+                      'new_publications':[d for d in metrics['published'] if d['day'] in new_dates],
+                      'fully_inside':metrics['full']['fully_inside']['all']},indent=2))
 
 
 if __name__=='__main__':
