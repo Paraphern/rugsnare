@@ -72,6 +72,7 @@ jobs:
       - run: node observatory/series.mjs
       - run: node observatory/controls.mjs
       - run: cp observatory/roster-change.json direct/roster-change.json
+      - run: node observatory/study.mjs direct > direct/study.json
       - name: Record within-day reproducibility separately
         run: |
           if node -e "process.exit(require('./direct/report.json').summary.retry ? 0 : 1)"; then
