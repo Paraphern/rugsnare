@@ -4,6 +4,8 @@
 
 In this archived panel, tool counts stayed constant in **136 of 218 intervals with a catalog change**. Full-history checks found a change for 83 of 100 members. Restricting the same panel to the last comparable interval per member found 52. This difference is sensitive to observation frequency, release windows, fields and source coverage. The results describe these records only.
 
+[Repeated observations](MONITOR.md) now follow the same 100 identities. The daily series and the original historical study have separate denominators.
+
 ## Panel
 
 [Members](members.csv) represent 100 MCP packages or hosted deployments in 17 broad application areas. The roster is for offline archival comparison. It contains no endpoint instructions, runs no installations and does not change the live feed. A hosted deployment and a package have different histories.
