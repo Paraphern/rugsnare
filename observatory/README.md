@@ -1,5 +1,7 @@
 # RugSnare direct observations
 
+The [1,000-profile study](scale/README.md) combines the original 100 below and [900 additional packages](https://github.com/Paraphern/rugsnare/actions/workflows/direct-900.yml). Its `portfolio.json` joins reports only for the same UTC day. The two collectors retain separate histories.
+
 [Daily runs](https://github.com/Paraphern/rugsnare/actions/workflows/direct-100.yml) · [100 fixed identities](members.json) · [Workflow](../.github/workflows/direct-100.yml)
 
 The collector requests a daily listing for the 100 current IDs (A001–A074, R001 and A076–A100). The schedule requests 01:27 UTC (04:27 Moscow time). GitHub controls actual start times. Updating the roster on main also requests a collection. Use **Run workflow** on main for a retry. The six-member public drift feed continues separately. The direct series has no dependency on a third-party snapshot corpus. It uses primary package releases and two public hosted catalogs.
