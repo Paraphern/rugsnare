@@ -1,0 +1,30 @@
+name: Check local profiles
+on:
+  push:
+    branches: ['observatory/local-19']
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'Paraphern/rugsnare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node --test observatory/contract.test.mjs
+      - run: node observatory/check.mjs ${{ matrix.group }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: local-${{ matrix.group }}
+          path: trial/*.json
+          retention-days: 1
+          if-no-files-found: error
