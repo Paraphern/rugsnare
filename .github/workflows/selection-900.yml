@@ -1,0 +1,38 @@
+name: RugSnare offline contract qualification
+on:
+  push:
+    branches: ['observatory/selection-900']
+    paths: ['observatory/scale/members-*.json']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'Paraphern/rugsnare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      max-parallel: 15
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            observatory
+            product/src
+            drift-feed
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node --test observatory/contract.test.mjs
+      - run: node observatory/scale/collect.mjs ${{ matrix.shard }}
+      - run: python3 observatory/scale/metadata.py ${{ matrix.shard }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: q-${{ matrix.shard }}
+          path: out/*.json
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
