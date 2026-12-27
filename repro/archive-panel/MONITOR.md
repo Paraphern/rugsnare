@@ -11,7 +11,7 @@ This monitor reads published material locally. An external scheduled task suppli
 3. Identify distinct observations by member and lastObserved. A fresh publication may repeat a previous observation. A missing row, delay or unchanged publication is not a fresh unchanged catalog. Preserve the first and most recent valid values and mark intermediate gaps. A switch of provider log or dependency pins begins a separate segment. Retain the old initial value. Compare within each segment against both the preceding value and the segment origin. Dates are UTC.
 4. A changed digest means a different recorded catalog under the source rule. HISTOR covers name, description, input schema and output schema. Track annotations separately. An absent annotationsDigest gives no comparison, a recorded null means no annotations. These files omit details needed to infer the particular field edited, version causality or runtime effects. A transition in the archive does not establish a product failure, an incident or a need to change approvals.
 5. For A034, A061, A075 and A090 use the public [SDW Lab release series](https://github.com/flying-coyote/sdw-lab-benchmarks/tree/ec0aa2ee966978bd03926f963214ea2d8651b7b7/mcp-manifest-drift-20/export-atr727). Recheck the upstream manifest blob and read only published JSON fixtures whose SHA-256 is listed. Compare by release time inside each protocol segment. A stationary manifest provides no fresh observation. The source does not promise daily updates. Preserve the historical npm entry for [the deprecated Stripe integration](https://github.com/stripe/ai/blob/335fe82ee80360ef58431ed621446dcc5ecad105/README.md). Never substitute a hosted service.
-6. Monitor [documented interface lists](doc-sources.json) for the four archive members plus A042. Fingerprint names and, where covered, argument names. Check the right repository and path. A075 is a frozen extension manifest. Record document changes separately from catalog evidence. Check for new static sources on a missing or aging series. Keep a distinct series for every method or release channel. A tool list recorded as the declared version can differ from one recorded as latest.
+6. Monitor [documented interface lists](doc-sources.json) for the four archive members plus A042, A043 and A094. Fingerprint names and, where covered, argument names. Check the right repository and path. A075 is a frozen extension manifest. Record document changes separately from catalog evidence. Check for new static sources on a missing or aging series. Keep a distinct series for every method or release channel. A tool list recorded as the declared version can differ from one recorded as latest.
 7. For research, log both the eligible denominator and uncertainty. Compare results with and without log boundaries, quantify repeat rates and equal-size changes, and reproduce any new pattern with an inert control before proposing it for product use. Label internal repetitions as such. Exclude these 100 known observations from the unseen-family test. Keep detailed history and decisions private.
 
 ## Interpreting repeated measurements
@@ -19,6 +19,14 @@ This monitor reads published material locally. An external scheduled task suppli
 The [revised method](METHOD.md) separates the publication window from observation time. Read research.observations_v2 in the output for the daily ledger, full record, trailing seven days and the fixed follow-up. Status on a member describes the last source result. Use new_dates to identify new daily events. Preserve separate research notes outside observations_v2.
 
 For one-time migration from a state without by_member, supply the original signed gzip files for **every** historical publication together with --previous. Exact replay must recover each accepted publication and the stored daily member histories. The new status and counter maps are added only after this check. Old dates are excluded from new_dates. Retain the old state and stop if any check fails.
+
+## Coverage and supplementary counts
+
+See [historical coverage](BACKFILL.md) for all 72 members lacking a daily pair in the opening period. The daily reason and current observation age are calculated on every run. Only the daily source advances the daily denominator.
+
+For a separate size-only series, obtain MANIFEST.csv at a fixed [Lowdown Data](https://github.com/PetShopBros/lowdown-data) commit, and the stdio_sandbox gzip files for dates after research.secondary_counts_v1.through. Include all dates from 23 October 2026 on initialization. Keep MANIFEST.csv and each YYYY-MM-DD.csv.gz together. Pass --counts DIR --counts-revision COMMIT_SHA to watch.py. GitHub repository and revision must be checked by the caller. The reader verifies paths, contiguous dates, file sizes, row counts, digests and correspondence to the roster. Baseline ingestion emits no alerts. Later additions appear under secondary.new_days and secondary.new_size_changes in the command output. Never treat a size observation as a digest or a failed attempt as zero.
+
+If the supplementary source is unavailable, omit both options. The command reports secondary.checked=false and retains previous evidence. Never reissue old signals on an unchecked run. Keep source failures visible. Only commit the candidate state after the local confirmation succeeds.
 
 ## First five daily files
 
@@ -35,7 +43,7 @@ At the last file's creation time only 16 of the 96 records were at most 24 hours
 
 ## Offline execution
 
-Use Python 3.12 with cryptography for signed files and Node 22 or 24 for the RugSnare confirmation. Run inside this directory, outside the installed product. The output must be a new path. Keep the last accepted state until both checks succeed. The files named by the five IDs in DOCS contain the unmodified UTF-8 documents specified by doc-sources.json.
+Use Python 3.12 with cryptography for signed files and Node 22 or 24 for the RugSnare confirmation. Run inside this directory, outside the installed product. The output must be a new path. Keep the last accepted state until both checks succeed. The files named by the seven IDs in DOCS contain the unmodified UTF-8 documents specified by doc-sources.json.
 
 ```sh
 python3 -B -m unittest discover -p 'test_*.py'

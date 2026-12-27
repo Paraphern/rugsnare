@@ -1,5 +1,6 @@
 """Replay signed public metadata locally. No installation, network, or MCP client."""
 import argparse
+from secondary import supplement
 import base64
 from collections import Counter
 import csv
@@ -16,7 +17,7 @@ from study import calculate, PRESENT
 
 HERE = Path(__file__).resolve().parent
 ROUTES = 'd12afd2657ee07abfefcee792809984fd573f1517d7db39873ff3308342b897e'
-DOCS = '5cd4eb377831b0bb2149884773d6702103322f9f6008cb07472df64bd27174e7'
+DOCS = 'f055344e050c361b1704700e0cef36366e01aa39eee8209601bd44a17965d037'
 ISSUER = 'did:key:z6Mko1qrqDuDGZmbYanhUTadkRZ5JUWPfY7mUnZVcjPaVc3u'
 PUBLIC = bytes.fromhex('7f3650c327e3d00b6a77117e9714b829a6c1b42a364c38420ae363a3e0bad1c4')
 METHOD = 'MTL/1 tool-set digest (sha256-<base64>)'
@@ -349,6 +350,8 @@ def attach(state, routes):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--previous', type=Path)
+    p.add_argument('--counts', type=Path)
+    p.add_argument('--counts-revision')
     p.add_argument('--docs', type=Path)
     p.add_argument('--sdw', type=Path)
     p.add_argument('--sdw-blob')
@@ -376,6 +379,7 @@ def main():
     state['summary']=summary(state)
     metrics=attach(state,routes)
     state['new_dates']=new_dates
+    secondary=supplement(state,routes,args.counts,args.counts_revision,normalized)
     state['issues']=[k for k,s in state['members'].items() if s['status'] in
         ('check_required','identity_changed','missing','older','incomplete') or
         s.get('doc_status') in ('unavailable','format_review')]
@@ -396,11 +400,11 @@ def main():
                 state['issues'].append('delayed_reading')
     state['issues']=sorted(set(state['issues']))
     state.setdefault('checks',[]).append(dict(at=state['checked'],days=new_dates,
-        sdw_blob=args.sdw_blob,docs={k:s['doc_status'] for k,s in state['members'].items() if 'doc_status' in s},
+        sdw_blob=args.sdw_blob,counts_revision=args.counts_revision,docs={k:s['doc_status'] for k,s in state['members'].items() if 'doc_status' in s},
         issues=state['issues']))
     with args.out.open('xb') as f:
         f.write(packed(state)+b'\n')
-    print(json.dumps({**state['summary'],'ingested':new_dates,'review':state['issues'],
+    print(json.dumps({**state['summary'],'ingested':new_dates,'review':state['issues'],'secondary':secondary,
                       'new_publications':[d for d in metrics['published'] if d['day'] in new_dates],
                       'fully_inside':metrics['full']['fully_inside']['all']},indent=2))
 

@@ -12,6 +12,12 @@
     "ref": "default"
   },
   {
+    "id": "A043",
+    "repo": "repowise-dev/repowise",
+    "path": "docs/agent/MCP_TOOLS.md",
+    "ref": "default"
+  },
+  {
     "id": "A061",
     "repo": "grafana/mcp-grafana",
     "path": "docs/sources/reference/mcp-tools-table.md",
@@ -27,6 +33,12 @@
     "id": "A090",
     "repo": "hashicorp/web-unified-docs",
     "path": "content/terraform-mcp-server/v1.x/docs/mcp-server/reference.mdx",
+    "ref": "default"
+  },
+  {
+    "id": "A094",
+    "repo": "ihor-sokoliuk/mcp-searxng",
+    "path": "docs/tools.md",
     "ref": "default"
   }
 ]
