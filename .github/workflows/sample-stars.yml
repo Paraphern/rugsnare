@@ -1,0 +1,25 @@
+name: Check RugSnare sampling metadata
+on:
+  push:
+    branches: ['observatory/selection-900']
+    paths: ['observatory/sampling/repositories.json']
+permissions:
+  contents: read
+jobs:
+  sample:
+    if: github.repository == 'Paraphern/rugsnare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: observatory/sampling
+      - run: python3 observatory/sampling/stars.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stars
+          path: stars.json
+          retention-days: 7
