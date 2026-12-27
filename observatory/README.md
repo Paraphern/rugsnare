@@ -46,3 +46,11 @@ With a first report and the eight later parts for the same UTC date, run `node o
 1. Audit startup failures against supported public launch profiles. Keep access-dependent cases open until an appropriate owner-controlled test environment exists.
 2. On the next observed date, tabulate matched pairs by package source and separately for the original 28 and other 72 research IDs. Record coverage losses as well as additions.
 3. After seven days, compare continuous and gapped coverage, within-version changes, metadata-only updates and sensitivity to same-day instability. Keep the 100 identities fixed.
+
+## First-day repeatability study · 2026-12-27
+
+The [first attempt](https://github.com/Paraphern/rugsnare/actions/runs/52091231930) yielded 69 complete catalogs. Corrected launch profiles and resolving an identical wrapper entry point brought the [second attempt](https://github.com/Paraphern/rugsnare/actions/runs/52091658414) to 81. Of the 72 IDs with no within-window archival comparison in the December 23–27 study, 61 produced a direct baseline. The [main run](https://github.com/Paraphern/rugsnare/actions/runs/52092136510) reproduced 81 available catalogs and 98 package metadata readings. The observed profiles contained 2,639 tools in total, counting repeated names across profiles. These are first-day results, with no cross-day pairs.
+
+* A041 had one varying description on the same name across three attempts at version 0.3.9. Its catalog stayed at 25 names. Count this as within-version variability. Confirm the cause independently before discounting future differences.
+* A096 moved from 4.12.2 to 4.13.0 between attempts. All 36 names matched, but one input schema and a different description changed. The original main run marked a version transition as different_setup. Replaying the same parts with the updated comparator separates release_catalog_change from release_same_catalog and from a real profile boundary. The first accepted version remains the daily baseline.
+* The remaining 79 profiles matched exactly between the accepted daily state and main. Nineteen IDs had only release evidence. No first-day difference enters the inter-day numerator.
