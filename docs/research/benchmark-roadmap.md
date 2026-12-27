@@ -6,6 +6,12 @@ An existing call still works with the new schema. Can the operator rely on the o
 
 The ordering below reflects research priorities. Numeric targets guide sampling and review. They carry no release commitment, institutional endorsement or claim of adoption. Keep the stable workflow unchanged while the experiments run.
 
+### Study record · 27 December 2026
+
+- [x] Open a [voluntary intake route](../../repro/review-benchmark/JOIN.md) for separate implementations, metadata contributors and an independent steward. The public packet contains 192 synthetic rows. Its optional Python checker records the submitted bytes without grading them.
+- [ ] Obtain three to five independent assessments. Count each group once, preserving all retries, explicit abstentions, method records and unresolved disagreements. An expression of interest does not count as a submission.
+- [ ] Before reviewing any new schema outcomes, have a separate steward verify release chronology, permissions and lineage. Record missing releases and unsuccessful observations. Two observation dates for one package version do not form a release pair.
+
 ### Study record · 26 December 2026
 
 - [x] Specify the [prospective diagnostic comparison](diagnostic-study.md), including four separate commitments, empty inputs, checks for single-family dependence and the distinction between coverage and observed differences. Enrollment and independent registration remain open.

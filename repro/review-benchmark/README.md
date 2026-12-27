@@ -1,5 +1,7 @@
 # Does an update require another review?
 
+[Volunteer or download the 192-row packet](JOIN.md) · [Instructions without scores](PARTICIPANT.md)
+
 This first open exercise asks whether a prior approval still applies to an ordinary read. Every supplied request fits both catalogs. One example makes the edition mandatory when it was already supplied. A separate example changes only the order of object keys. The same arguments work in both examples, but the stated policy requires another review only for the former.
 
 Run locally from this directory with Node 24 and its built-ins. No connection, installation or MCP server is needed.
