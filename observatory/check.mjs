@@ -1,12 +1,10 @@
 import {members} from './contract.mjs';
-import {observe} from './run.mjs';
-import {selected} from './profiles.mjs';
+import {collectPair} from './run.mjs';
 import fs from 'node:fs';
 const index=Number(process.argv[2]);
-const ids=selected.filter((_,i)=>i%8===index);
+const reserve={id:'R001',name:'edgartools',kind:'pypi',bin:'edgartools-mcp',args:[],python:'3.12'};
+const m=index===0?members[18]:reserve;
+const r=await collectPair(m);
+console.log('RS_HINT',m.id,r.control.status,r.control.reason??r.control.tools.length);
 fs.mkdirSync('trial',{recursive:true});
-for(const id of ids) {
-  const m=members.find(x=>x.id===id);
-  if(!['npm','pypi'].includes(m.kind))throw Error();
-  fs.writeFileSync('trial/'+id+'.json',JSON.stringify(await observe(m)));
-}
+fs.writeFileSync('trial/'+m.id+'.json',JSON.stringify(r));

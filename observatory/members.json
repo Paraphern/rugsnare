@@ -17,7 +17,7 @@
   {"id":"A016","kind":"npm","name":"@netlify/mcp","bin":"netlify-mcp","args":[]},
   {"id":"A017","kind":"npm","name":"mongodb-mcp-server","bin":"mongodb-mcp-server","args":["--readOnly"]},
   {"id":"A018","kind":"npm","name":"@browserstack/mcp-server","bin":"browserstack-mcp-server","args":[]},
-  {"id":"A019","kind":"npm","name":"@apify/actors-mcp-server","bin":"actors-mcp-server","args":[]},
+  {"id":"A019","kind":"npm","name":"@apify/actors-mcp-server","bin":"actors-mcp-server","args":["--tools","actors,docs,dev,runs,storage,tasks,schedules,builds,versions,api,get-actor-list,delete-actor"]},
   {"id":"A020","kind":"npm","name":"@transcend-io/mcp-server-assessment","bin":"transcend-mcp-assessment","args":[]},
   {"id":"A021","kind":"npm","name":"@sap-ux/fiori-mcp-server","bin":"fiori-mcp","args":[]},
   {"id":"A022","kind":"npm","name":"@hubspot/mcp-server","bin":"mcp-hubspot","args":[]},

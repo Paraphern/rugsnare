@@ -105,7 +105,7 @@ export async function stdio(child,ms=25000) {
     }));
   } finally {clearTimeout(timer);child.stdin.destroy();child.kill('SIGKILL');}
 }
-async function local(m) {
+async function local(m,withControl) {
   const tag=series(m),ref=await image(tag),key='rs-'+randomUUID();
   await docker(['volume','create',key]);
   try {
@@ -118,28 +118,54 @@ async function local(m) {
     const {version,entry}=bundle;
     if (typeof version!=='string' || !/^[A-Za-z0-9_.+:-]{1,128}$/.test(version))
       throw new Failure('invalid_version');
-    const child=spawn('docker',runArgs(m,key,ref,entry),{stdio:['pipe','pipe','pipe']});
-    return {version,profile:profile(recipe(m)?{...m,setup:recipe(m)}:m,tag),...await stdio(child)};
+    // A restart uses a fresh container and empty tmpfs on the exact same
+    // read-only volume and image. No second registry fetch or HTTP client.
+    const launch=async label=>{
+      const instance=key+'-'+label;
+      const args=runArgs(m,key,ref,entry);
+      args[args.indexOf('--name')+1]=instance;
+      try {
+        const child=spawn('docker',args,{stdio:['pipe','pipe','pipe']});
+        const data=await stdio(child);
+        return {id:m.id,at:new Date().toISOString(),status:'ok',version,
+          profile:profile(recipe(m)?{...m,setup:recipe(m)}:m,tag),...data};
+      }catch(e){return failure(m,e);}
+      finally {await docker(['rm','-f',instance]).catch(()=>{});}
+    };
+    const primary=await launch('run');
+    const control=withControl?await launch('control'):null;
+    return {primary,control};
   } finally {
-    await docker(['rm','-f',key+'-run',key+'-prep']).catch(()=>{});
+    await docker(['rm','-f',key+'-prep']).catch(()=>{});
     await docker(['volume','rm','-f',key]).catch(()=>{});
   }
 }
-export async function observe(m) {
-  let result;
-  try {
-    const data=m.kind==='https'?{version:'hosted',profile:profile(m,'streamable-http'),...await hosted(m)}:await local(m);
-    result={status:'ok',...data};
-  } catch(e) {result={status:'error',reason:e instanceof Failure?e.message:'runner_error'};}
-  console.log('RS_ATTEMPT',m.id,result.status,result.reason??result.tools.length);
-  return {id:m.id,at:new Date().toISOString(),...result};
+function failure(m,e) {
+  return {id:m.id,at:new Date().toISOString(),status:'error',reason:e instanceof Failure?e.message:'runner_error'};
 }
+export async function collectPair(m,withControl=true) {
+  let primary,control=null;
+  try {
+    if (m.kind==='https') {
+      const data=await hosted(m);
+      primary={id:m.id,at:new Date().toISOString(),status:'ok',version:'hosted',
+        profile:profile(m,'streamable-http'),...data};
+    } else ({primary,control}=await local(m,withControl));
+  } catch(e) {
+    primary=failure(m,e);
+    if (withControl && m.kind!=='https') control={...primary,reason:'preparation_unavailable'};
+  }
+  console.log('RS_ATTEMPT',m.id,primary.status,primary.reason??primary.tools.length);
+  return {primary,control};
+}
+export async function observe(m) {return (await collectPair(m,false)).primary;}
 async function main(index) {
   if (!/^[0-7]$/.test(index) || members.length!==100) throw Error('Expected fixed shard 0 through 7');
   const selected=members.filter((_,i)=>i%8===Number(index)), rows=[];
   for(let i=0;i<selected.length;i+=2)
-    rows.push(...await Promise.all(selected.slice(i,i+2).map(observe)));
+    rows.push(...await Promise.all(selected.slice(i,i+2).map(m=>collectPair(m))));
   mkdirSync('out',{recursive:true});
-  writeFileSync('out/part-'+index+'.json',JSON.stringify(rows)+'\n');
+  writeFileSync('out/control-'+index+'.json',JSON.stringify(rows.map(r=>r.control).filter(Boolean))+'\n');
+  writeFileSync('out/part-'+index+'.json',JSON.stringify(rows.map(r=>r.primary))+'\n');
 }
 if (process.argv[1]===fileURLToPath(import.meta.url)) await main(process.argv[2]);

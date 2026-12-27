@@ -3,6 +3,7 @@
 const inert='rugsnare-offline-fixture';
 const local='http://127.0.0.1:4010';
 const fixtures={
+  R001:{EDGAR_IDENTITY:'Offline Fixture offline@example.invalid'},
   A009:{CURRENTS_API_KEY:inert},
   A014:{SENTRY_CONFIG_DIR:'/tmp/sentry',SENTRY_CLI_NO_TELEMETRY:'1',SENTRY_AUTH_TOKEN:'sntryu_test'},
   A018:{BROWSERSTACK_USERNAME:inert,BROWSERSTACK_ACCESS_KEY:inert},
@@ -15,7 +16,6 @@ const fixtures={
   A044:{HOMEASSISTANT_URL:local,HOMEASSISTANT_TOKEN:inert},
   A066:{API_TOKEN:inert},
   A071:{MEMANTO_API_KEY:inert},
-  A075:{STRIPE_SECRET_KEY:inert},
   A076:{GITLAB_PERSONAL_ACCESS_TOKEN:inert,GITLAB_DISABLE_VERSION_CHECK:"true",GITLAB_API_URL:local+'/api/v4'},
   A086:{BRAVE_API_KEY:'test-key'}
 };
@@ -29,7 +29,7 @@ export const selected=Object.keys({...fixtures,...setup}).sort();
 export function recipe(m){
   if(!selected.includes(m.id))return null;
   if(!['npm','pypi'].includes(m.kind))throw Error('Local profiles only');
-  return {mode:fixtures[m.id]?'offline_fixture':'local_config',revision:1,workdir:'/work',
+  return {mode:m.id==='A019'?'builtins_only':fixtures[m.id]?'offline_fixture':'local_config',revision:1,workdir:'/work',
     env:fixtures[m.id]??setup[m.id]};
 }
 export function localOptions(m) {
