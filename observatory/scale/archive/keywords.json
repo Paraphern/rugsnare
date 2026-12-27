@@ -1,0 +1,78 @@
+{
+  "primary": {
+    "categories": {
+      "name_set": 108,
+      "other_schema": 141,
+      "other_schema_text_only": 17,
+      "removed_titles_only": 10,
+      "tool_description_with_or_without_schema_text": 72
+    },
+    "n": 348,
+    "schemaChanges": {
+      "inputTextOnly": 513,
+      "inputs": 1528,
+      "outputTextOnly": 134,
+      "outputs": 569
+    },
+    "titleImpact": {
+      "inputs": 150,
+      "modified": 150,
+      "outputs": 111
+    }
+  },
+  "primarySameVersion": {
+    "categories": {
+      "other_schema": 2,
+      "removed_titles_only": 10,
+      "tool_description_with_or_without_schema_text": 1
+    },
+    "n": 13,
+    "schemaChanges": {
+      "inputTextOnly": 150,
+      "inputs": 227,
+      "outputTextOnly": 111,
+      "outputs": 113
+    },
+    "titleImpact": {
+      "inputs": 150,
+      "modified": 150,
+      "outputs": 111
+    }
+  },
+  "pypiExtended": {
+    "categories": {
+      "other_schema": 2,
+      "removed_titles_only": 23,
+      "tool_description_with_or_without_schema_text": 1
+    },
+    "n": 26,
+    "schemaChanges": {
+      "inputTextOnly": 711,
+      "inputs": 724,
+      "outputTextOnly": 471,
+      "outputs": 476
+    },
+    "titleImpact": {
+      "inputs": 706,
+      "modified": 831,
+      "outputs": 471
+    }
+  },
+  "pypiWindow": {
+    "categories": {
+      "removed_titles_only": 10
+    },
+    "n": 10,
+    "schemaChanges": {
+      "inputTextOnly": 150,
+      "inputs": 150,
+      "outputTextOnly": 111,
+      "outputs": 111
+    },
+    "titleImpact": {
+      "inputs": 150,
+      "modified": 150,
+      "outputs": 111
+    }
+  }
+}

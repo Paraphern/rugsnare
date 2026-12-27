@@ -1,0 +1,58 @@
+{
+  "20": {
+    "commit": "05f201ac7d7667b2f6d3f5d721a5c5180226ceec",
+    "toolsets": {
+      "sha256": "e5c305ffa6c49b7bf1807bb43e39eb4c48b9df6b6abcfc6dd9c1b7e0b986ca75",
+      "bytes": 10542796742,
+      "rows": 483388
+    },
+    "package_observations": {
+      "sha256": "b9d05ed9e0d2efb5fb37774c13b29814be2dd0a96eac024de90b14ab8e5568ce",
+      "bytes": 59594363,
+      "rows": 555602
+    },
+    "changes": {
+      "sha256": "b989e9ff73fe840f5777b758a72e4cb57700d58dd71c3614d1b6dc03ab0611bc",
+      "bytes": 375168994,
+      "rows": 436980
+    },
+    "extras_changes": {
+      "sha256": "39a081feee089cce3b42ada512c2eefd7a870c476d97c2876f0000af60b601ff",
+      "bytes": 55016875,
+      "rows": 500636
+    },
+    "servers": {
+      "sha256": "23f0853b895c380ee3a286f345c5164c3113fdb4101640962372c124d9cde920",
+      "bytes": 35512084,
+      "rows": 154584
+    }
+  },
+  "21": {
+    "commit": "1b7f6e4e46f1df2c138c4bc4059440ac80d79561",
+    "toolsets": {
+      "sha256": "b235be1cf60e11af1b720f2354f437592e886f996be4a54b52cb7c81b4250c71",
+      "bytes": 169471950,
+      "rows": 37042
+    },
+    "package_observations": {
+      "sha256": "63e6a7952062ff243511ccd2d142046031913e125762efb8e8641d423e50f022",
+      "bytes": 824358,
+      "rows": 8000
+    },
+    "changes": {
+      "sha256": "74c605f256d7714c04f3f895f3ee339ee6d5b88c372e315c74112ea9705c1c22",
+      "bytes": 633557,
+      "rows": 548
+    },
+    "extras_changes": {
+      "sha256": "39ecb5d04fb3ca59603e01a4b4c4123fd1ae20089780cf132e5faba1d26e0169",
+      "bytes": 42324,
+      "rows": 221
+    },
+    "servers": {
+      "sha256": "d282c63535deeeb72f35c48eed2decf3591c0247a866a5f21f6120b56f9c5683",
+      "bytes": 22819380,
+      "rows": 140536
+    }
+  }
+}

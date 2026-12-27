@@ -1,0 +1,811 @@
+{
+  "additional": {
+    "activeProfiles": 826,
+    "affectedProfilesIfLastOnly": 79,
+    "affectedWithNoCountSignal": 132,
+    "differingHashSameCatalog": 0,
+    "equallyWeightedMean": 0.09672817766038105,
+    "extrasComparable": 2228,
+    "extrasOnly": 3,
+    "extrasState": {
+      "both": 2228,
+      "empty": 619,
+      "mixed": 7
+    },
+    "profileWithMostPairs": 13,
+    "retainedTools": 75507,
+    "versionChangeWithoutCatalogChange": 392,
+    "withoutVersionChangeAndWithoutSizeChange": 13
+  },
+  "comparisons": {
+    "adjacent_valid": {
+      "affected": 408,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 346,
+        "description": 805,
+        "inputSchema": 784,
+        "modified": 1054,
+        "outputSchema": 167,
+        "removed": 62
+      },
+      "changed": 1151,
+      "distinctTransitions": 1150,
+      "equalSizeSameVersionChanges": 39,
+      "indexed": {
+        "full_match": 1144,
+        "unmatched": 7
+      },
+      "medianHours": 101.11,
+      "pairs": 9276,
+      "profiles": 863,
+      "sameVersionAffected": 39,
+      "sameVersionChanges": 42,
+      "sameVersionPairs": 7039,
+      "shapes": {
+        "balanced_names": 10,
+        "description": 191,
+        "inputSchema": 152,
+        "multiple_fields": 425,
+        "outputSchema": 19,
+        "size_change": 354
+      },
+      "toolEdits": {
+        "added": 1723,
+        "description": 3593,
+        "inputSchema": 5228,
+        "modified": 7607,
+        "outputSchema": 1569,
+        "removed": 1105
+      },
+      "unchangedCount": 797,
+      "unchangedCountProfiles": 343
+    },
+    "different_log": {
+      "affected": 7,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 3,
+        "description": 7,
+        "inputSchema": 5,
+        "modified": 7,
+        "outputSchema": 2,
+        "removed": 0
+      },
+      "changed": 7,
+      "distinctTransitions": 7,
+      "equalSizeSameVersionChanges": 0,
+      "indexed": {
+        "unmatched": 7
+      },
+      "medianHours": 66.4,
+      "pairs": 223,
+      "profiles": 223,
+      "sameVersionAffected": 0,
+      "sameVersionChanges": 0,
+      "sameVersionPairs": 211,
+      "shapes": {
+        "description": 1,
+        "multiple_fields": 3,
+        "size_change": 3
+      },
+      "toolEdits": {
+        "added": 39,
+        "description": 251,
+        "inputSchema": 144,
+        "modified": 345,
+        "outputSchema": 3,
+        "removed": 0
+      },
+      "unchangedCount": 4,
+      "unchangedCountProfiles": 4
+    },
+    "only_last_primary": {
+      "affected": 79,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 26,
+        "description": 53,
+        "inputSchema": 55,
+        "modified": 74,
+        "outputSchema": 20,
+        "removed": 3
+      },
+      "changed": 79,
+      "distinctTransitions": 79,
+      "equalSizeSameVersionChanges": 12,
+      "indexed": {
+        "full_match": 79
+      },
+      "medianHours": 113.71,
+      "pairs": 826,
+      "profiles": 826,
+      "sameVersionAffected": 12,
+      "sameVersionChanges": 12,
+      "sameVersionPairs": 685,
+      "shapes": {
+        "description": 13,
+        "inputSchema": 12,
+        "multiple_fields": 27,
+        "size_change": 27
+      },
+      "toolEdits": {
+        "added": 87,
+        "description": 165,
+        "inputSchema": 415,
+        "modified": 564,
+        "outputSchema": 208,
+        "removed": 11
+      },
+      "unchangedCount": 52,
+      "unchangedCountProfiles": 52
+    },
+    "primary": {
+      "affected": 213,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 102,
+        "description": 237,
+        "inputSchema": 240,
+        "modified": 318,
+        "outputSchema": 57,
+        "removed": 17
+      },
+      "changed": 348,
+      "distinctTransitions": 348,
+      "equalSizeSameVersionChanges": 13,
+      "indexed": {
+        "full_match": 348
+      },
+      "medianHours": 100.57,
+      "pairs": 2854,
+      "profiles": 826,
+      "sameVersionAffected": 13,
+      "sameVersionChanges": 13,
+      "sameVersionPairs": 2127,
+      "shapes": {
+        "balanced_names": 2,
+        "description": 52,
+        "inputSchema": 53,
+        "multiple_fields": 129,
+        "outputSchema": 6,
+        "size_change": 106
+      },
+      "toolEdits": {
+        "added": 385,
+        "description": 1000,
+        "inputSchema": 1528,
+        "modified": 2201,
+        "outputSchema": 569,
+        "removed": 84
+      },
+      "unchangedCount": 242,
+      "unchangedCountProfiles": 162
+    },
+    "primary_current_entry": {
+      "affected": 210,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 100,
+        "description": 236,
+        "inputSchema": 236,
+        "modified": 314,
+        "outputSchema": 56,
+        "removed": 15
+      },
+      "changed": 342,
+      "distinctTransitions": 342,
+      "equalSizeSameVersionChanges": 13,
+      "indexed": {
+        "full_match": 342
+      },
+      "medianHours": 100.56,
+      "pairs": 2821,
+      "profiles": 819,
+      "sameVersionAffected": 13,
+      "sameVersionChanges": 13,
+      "sameVersionPairs": 2103,
+      "shapes": {
+        "balanced_names": 1,
+        "description": 52,
+        "inputSchema": 51,
+        "multiple_fields": 127,
+        "outputSchema": 6,
+        "size_change": 105
+      },
+      "toolEdits": {
+        "added": 313,
+        "description": 996,
+        "inputSchema": 1518,
+        "modified": 2191,
+        "outputSchema": 567,
+        "removed": 69
+      },
+      "unchangedCount": 237,
+      "unchangedCountProfiles": 159
+    },
+    "relaxed": {
+      "affected": 373,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 291,
+        "description": 685,
+        "inputSchema": 673,
+        "modified": 908,
+        "outputSchema": 144,
+        "removed": 48
+      },
+      "changed": 993,
+      "distinctTransitions": 993,
+      "equalSizeSameVersionChanges": 39,
+      "indexed": {
+        "full_match": 993
+      },
+      "medianHours": 100.85,
+      "pairs": 8300,
+      "profiles": 857,
+      "sameVersionAffected": 38,
+      "sameVersionChanges": 39,
+      "sameVersionPairs": 6308,
+      "shapes": {
+        "balanced_names": 7,
+        "description": 171,
+        "inputSchema": 134,
+        "multiple_fields": 367,
+        "outputSchema": 16,
+        "size_change": 298
+      },
+      "toolEdits": {
+        "added": 1273,
+        "description": 2746,
+        "inputSchema": 4130,
+        "modified": 5986,
+        "outputSchema": 1410,
+        "removed": 551
+      },
+      "unchangedCount": 695,
+      "unchangedCountProfiles": 313
+    },
+    "same_setup_consecutive_valid": {
+      "affected": 215,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 107,
+        "description": 249,
+        "inputSchema": 248,
+        "modified": 330,
+        "outputSchema": 59,
+        "removed": 18
+      },
+      "changed": 360,
+      "distinctTransitions": 360,
+      "equalSizeSameVersionChanges": 13,
+      "indexed": {
+        "full_match": 360
+      },
+      "medianHours": 100.61,
+      "pairs": 2901,
+      "profiles": 827,
+      "sameVersionAffected": 13,
+      "sameVersionChanges": 13,
+      "sameVersionPairs": 2155,
+      "shapes": {
+        "balanced_names": 2,
+        "description": 55,
+        "inputSchema": 53,
+        "multiple_fields": 133,
+        "outputSchema": 6,
+        "size_change": 111
+      },
+      "toolEdits": {
+        "added": 401,
+        "description": 1028,
+        "inputSchema": 1550,
+        "modified": 2234,
+        "outputSchema": 580,
+        "removed": 96
+      },
+      "unchangedCount": 249,
+      "unchangedCountProfiles": 164
+    },
+    "stratified": {
+      "affected": 351,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 376,
+        "description": 826,
+        "inputSchema": 798,
+        "modified": 1047,
+        "outputSchema": 179,
+        "removed": 66
+      },
+      "changed": 1129,
+      "distinctTransitions": 963,
+      "equalSizeSameVersionChanges": 33,
+      "indexed": {
+        "full_match": 494,
+        "unmatched": 635
+      },
+      "medianHours": 118.96,
+      "pairs": 5561,
+      "profiles": 853,
+      "sameVersionAffected": 32,
+      "sameVersionChanges": 33,
+      "sameVersionPairs": 3671,
+      "shapes": {
+        "balanced_names": 9,
+        "description": 176,
+        "inputSchema": 134,
+        "multiple_fields": 409,
+        "outputSchema": 17,
+        "size_change": 384
+      },
+      "toolEdits": {
+        "added": 2091,
+        "description": 3771,
+        "inputSchema": 5138,
+        "modified": 7499,
+        "outputSchema": 1785,
+        "removed": 820
+      },
+      "unchangedCount": 745,
+      "unchangedCountProfiles": 283
+    },
+    "stratified_bridged": {
+      "affected": 287,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 269,
+        "description": 577,
+        "inputSchema": 550,
+        "modified": 717,
+        "outputSchema": 120,
+        "removed": 48
+      },
+      "changed": 769,
+      "distinctTransitions": 646,
+      "equalSizeSameVersionChanges": 20,
+      "indexed": {
+        "full_match": 134,
+        "unmatched": 635
+      },
+      "medianHours": 222.7,
+      "pairs": 2660,
+      "profiles": 814,
+      "sameVersionAffected": 20,
+      "sameVersionChanges": 20,
+      "sameVersionPairs": 1516,
+      "shapes": {
+        "balanced_names": 7,
+        "description": 121,
+        "inputSchema": 81,
+        "multiple_fields": 276,
+        "outputSchema": 11,
+        "size_change": 273
+      },
+      "toolEdits": {
+        "added": 1690,
+        "description": 2743,
+        "inputSchema": 3588,
+        "modified": 5265,
+        "outputSchema": 1205,
+        "removed": 724
+      },
+      "unchangedCount": 496,
+      "unchangedCountProfiles": 214
+    },
+    "stratified_with_log_boundaries": {
+      "affected": 352,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 385,
+        "description": 855,
+        "inputSchema": 825,
+        "modified": 1081,
+        "outputSchema": 185,
+        "removed": 67
+      },
+      "changed": 1164,
+      "distinctTransitions": 982,
+      "equalSizeSameVersionChanges": 33,
+      "indexed": {
+        "full_match": 494,
+        "unmatched": 670
+      },
+      "medianHours": 118.97,
+      "pairs": 5763,
+      "profiles": 853,
+      "sameVersionAffected": 32,
+      "sameVersionChanges": 33,
+      "sameVersionPairs": 3821,
+      "shapes": {
+        "balanced_names": 10,
+        "description": 182,
+        "inputSchema": 138,
+        "multiple_fields": 425,
+        "outputSchema": 17,
+        "size_change": 392
+      },
+      "toolEdits": {
+        "added": 2135,
+        "description": 3877,
+        "inputSchema": 5351,
+        "modified": 7792,
+        "outputSchema": 1833,
+        "removed": 821
+      },
+      "unchangedCount": 772,
+      "unchangedCountProfiles": 286
+    }
+  },
+  "direct": {
+    "all": {
+      "affected": 182,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 39,
+        "description": 112,
+        "inputSchema": 143,
+        "modified": 172,
+        "outputSchema": 64,
+        "removed": 9
+      },
+      "changed": 182,
+      "distinctTransitions": 182,
+      "equalSizeSameVersionChanges": 45,
+      "indexed": {},
+      "medianHours": 201.99,
+      "pairs": 900,
+      "profiles": 900,
+      "sameVersionAffected": 48,
+      "sameVersionChanges": 48,
+      "sameVersionPairs": 703,
+      "shapes": {
+        "description": 23,
+        "inputSchema": 17,
+        "multiple_fields": 95,
+        "outputSchema": 3,
+        "size_change": 44
+      },
+      "toolEdits": {
+        "added": 175,
+        "description": 637,
+        "inputSchema": 2331,
+        "modified": 2674,
+        "outputSchema": 985,
+        "removed": 382
+      },
+      "unchangedCount": 138,
+      "unchangedCountProfiles": 138
+    },
+    "different_version": {
+      "affected": 134,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 37,
+        "description": 105,
+        "inputSchema": 101,
+        "modified": 125,
+        "outputSchema": 33,
+        "removed": 8
+      },
+      "changed": 134,
+      "distinctTransitions": 134,
+      "equalSizeSameVersionChanges": 0,
+      "indexed": {},
+      "medianHours": 198.83,
+      "pairs": 197,
+      "profiles": 197,
+      "sameVersionAffected": 0,
+      "sameVersionChanges": 0,
+      "sameVersionPairs": 0,
+      "shapes": {
+        "description": 19,
+        "inputSchema": 9,
+        "multiple_fields": 63,
+        "outputSchema": 2,
+        "size_change": 41
+      },
+      "toolEdits": {
+        "added": 160,
+        "description": 623,
+        "inputSchema": 1080,
+        "modified": 1395,
+        "outputSchema": 212,
+        "removed": 372
+      },
+      "unchangedCount": 93,
+      "unchangedCountProfiles": 93
+    },
+    "protocol_switch_same_version": {
+      "affected": 37,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 1,
+        "description": 0,
+        "inputSchema": 36,
+        "modified": 37,
+        "outputSchema": 29,
+        "removed": 0
+      },
+      "changed": 37,
+      "distinctTransitions": 37,
+      "equalSizeSameVersionChanges": 36,
+      "indexed": {},
+      "medianHours": 221.84,
+      "pairs": 164,
+      "profiles": 164,
+      "sameVersionAffected": 37,
+      "sameVersionChanges": 37,
+      "sameVersionPairs": 164,
+      "shapes": {
+        "inputSchema": 7,
+        "multiple_fields": 28,
+        "outputSchema": 1,
+        "size_change": 1
+      },
+      "toolEdits": {
+        "added": 2,
+        "description": 0,
+        "inputSchema": 1223,
+        "modified": 1242,
+        "outputSchema": 761,
+        "removed": 0
+      },
+      "unchangedCount": 36,
+      "unchangedCountProfiles": 36
+    },
+    "same_version": {
+      "affected": 48,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 2,
+        "description": 7,
+        "inputSchema": 42,
+        "modified": 47,
+        "outputSchema": 31,
+        "removed": 1
+      },
+      "changed": 48,
+      "distinctTransitions": 48,
+      "equalSizeSameVersionChanges": 45,
+      "indexed": {},
+      "medianHours": 202.12,
+      "pairs": 703,
+      "profiles": 703,
+      "sameVersionAffected": 48,
+      "sameVersionChanges": 48,
+      "sameVersionPairs": 703,
+      "shapes": {
+        "description": 4,
+        "inputSchema": 8,
+        "multiple_fields": 32,
+        "outputSchema": 1,
+        "size_change": 3
+      },
+      "toolEdits": {
+        "added": 15,
+        "description": 14,
+        "inputSchema": 1251,
+        "modified": 1279,
+        "outputSchema": 773,
+        "removed": 10
+      },
+      "unchangedCount": 45,
+      "unchangedCountProfiles": 45
+    },
+    "same_version_protocol": {
+      "affected": 11,
+      "archiveDisagreements": 0,
+      "byField": {
+        "added": 1,
+        "description": 7,
+        "inputSchema": 6,
+        "modified": 10,
+        "outputSchema": 2,
+        "removed": 1
+      },
+      "changed": 11,
+      "distinctTransitions": 11,
+      "equalSizeSameVersionChanges": 9,
+      "indexed": {},
+      "medianHours": 201.87,
+      "pairs": 539,
+      "profiles": 539,
+      "sameVersionAffected": 11,
+      "sameVersionChanges": 11,
+      "sameVersionPairs": 539,
+      "shapes": {
+        "description": 4,
+        "inputSchema": 1,
+        "multiple_fields": 4,
+        "size_change": 2
+      },
+      "toolEdits": {
+        "added": 13,
+        "description": 14,
+        "inputSchema": 28,
+        "modified": 37,
+        "outputSchema": 12,
+        "removed": 10
+      },
+      "unchangedCount": 9,
+      "unchangedCountProfiles": 9
+    }
+  },
+  "eligibility": {
+    "noPrimary": 74,
+    "noSecondValid": 37,
+    "noWithinLogStratum": 47
+  },
+  "inputs": {
+    "attempts": 13888,
+    "directTools": 23692,
+    "distinctCatalogs": 2271,
+    "eventRecords": 1396,
+    "overlappingCatalogs": 216,
+    "profiles": 900,
+    "reasons": {
+      "digest": 520,
+      "failure": 1225,
+      "ok": 10176,
+      "setup": 9,
+      "version": 1958
+    },
+    "toolRecords": 71905
+  },
+  "windows": [
+    {
+      "added": 0,
+      "affected": 1,
+      "changed": 1,
+      "description": 1,
+      "inputSchema": 0,
+      "layer": "primary",
+      "modified": 1,
+      "outputSchema": 0,
+      "pairs": 1267,
+      "profiles": 515,
+      "registry": "npm",
+      "removed": 0,
+      "sameVersionAffected": 1,
+      "sameVersionChanges": 1,
+      "sameVersionPairs": 1267,
+      "unchangedCount": 1,
+      "window": "before"
+    },
+    {
+      "added": 0,
+      "affected": 0,
+      "changed": 0,
+      "description": 0,
+      "inputSchema": 0,
+      "layer": "primary",
+      "modified": 0,
+      "outputSchema": 0,
+      "pairs": 109,
+      "profiles": 109,
+      "registry": "npm",
+      "removed": 0,
+      "sameVersionAffected": 0,
+      "sameVersionChanges": 0,
+      "sameVersionPairs": 109,
+      "unchangedCount": 0,
+      "window": "18-20"
+    },
+    {
+      "added": 0,
+      "affected": 2,
+      "changed": 2,
+      "description": 0,
+      "inputSchema": 1,
+      "layer": "primary",
+      "modified": 2,
+      "outputSchema": 1,
+      "pairs": 701,
+      "profiles": 257,
+      "registry": "pypi",
+      "removed": 0,
+      "sameVersionAffected": 2,
+      "sameVersionChanges": 2,
+      "sameVersionPairs": 701,
+      "unchangedCount": 2,
+      "window": "before"
+    },
+    {
+      "added": 0,
+      "affected": 10,
+      "changed": 10,
+      "description": 0,
+      "inputSchema": 10,
+      "layer": "primary",
+      "modified": 10,
+      "outputSchema": 6,
+      "pairs": 50,
+      "profiles": 50,
+      "registry": "pypi",
+      "removed": 0,
+      "sameVersionAffected": 10,
+      "sameVersionChanges": 10,
+      "sameVersionPairs": 50,
+      "unchangedCount": 10,
+      "window": "18-20"
+    },
+    {
+      "added": 0,
+      "affected": 2,
+      "changed": 3,
+      "description": 2,
+      "inputSchema": 1,
+      "layer": "stratified",
+      "modified": 3,
+      "outputSchema": 1,
+      "pairs": 2139,
+      "profiles": 546,
+      "registry": "npm",
+      "removed": 0,
+      "sameVersionAffected": 2,
+      "sameVersionChanges": 3,
+      "sameVersionPairs": 2139,
+      "unchangedCount": 3,
+      "window": "before"
+    },
+    {
+      "added": 0,
+      "affected": 0,
+      "changed": 0,
+      "description": 0,
+      "inputSchema": 0,
+      "layer": "stratified",
+      "modified": 0,
+      "outputSchema": 0,
+      "pairs": 260,
+      "profiles": 260,
+      "registry": "npm",
+      "removed": 0,
+      "sameVersionAffected": 0,
+      "sameVersionChanges": 0,
+      "sameVersionPairs": 260,
+      "unchangedCount": 0,
+      "window": "18-20"
+    },
+    {
+      "added": 0,
+      "affected": 4,
+      "changed": 4,
+      "description": 0,
+      "inputSchema": 3,
+      "layer": "stratified",
+      "modified": 4,
+      "outputSchema": 1,
+      "pairs": 1168,
+      "profiles": 267,
+      "registry": "pypi",
+      "removed": 0,
+      "sameVersionAffected": 4,
+      "sameVersionChanges": 4,
+      "sameVersionPairs": 1168,
+      "unchangedCount": 4,
+      "window": "before"
+    },
+    {
+      "added": 0,
+      "affected": 26,
+      "changed": 26,
+      "description": 1,
+      "inputSchema": 24,
+      "layer": "stratified",
+      "modified": 26,
+      "outputSchema": 20,
+      "pairs": 104,
+      "profiles": 104,
+      "registry": "pypi",
+      "removed": 0,
+      "sameVersionAffected": 26,
+      "sameVersionChanges": 26,
+      "sameVersionPairs": 104,
+      "unchangedCount": 26,
+      "window": "18-20"
+    }
+  ]
+}

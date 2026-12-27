@@ -3,6 +3,8 @@ import {readFileSync,writeFileSync,mkdirSync,existsSync,appendFileSync} from 'no
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {aggregate,report} from './history.mjs';
+import {titleEvidence} from './titles.mjs';
+import {research} from './research.mjs';
 import {portfolio} from './portfolio.mjs';
 import {roster,keyFor,profileFor,sha} from './collect.mjs';
 import {classify} from '../study.mjs';
@@ -16,7 +18,7 @@ export function bind(members,parts,metadata,day,enroll=false){
   const pairs=new Map(parts.map(p=>[p.primary.id,p]));
   const releases=new Map(metadata.map(r=>[r.id,r]));
   check(n===parts.length&&pairs.size===n&&metadata.length===n&&releases.size===n,'missing or duplicate samples');
-  const rows=[], controls=[], releaseRows=[];
+  const rows=[], controls=[], releaseRows=[], shadows=[];
   for(const m of members){
     const p=pairs.get(m.sample), r=releases.get(m.sample);
     check(p&&p.key===keyFor(m)&&p.control?.id===m.sample,'launch identity');
@@ -28,20 +30,21 @@ export function bind(members,parts,metadata,day,enroll=false){
       Number.isFinite(Date.parse(r.at)) && r.source===m.kind &&
       ((r.status==='ok'&&valid(r.version,/^[0-9][A-Za-z0-9.+_-]{0,127}$/)&&valid(r.fingerprint,hash)) ||
        (r.status==='error'&&r.reason==='metadata_unavailable')),'release metadata');
+    shadows.push(valid(p.titleFreeV1,hash)?p.titleFreeV1:null);
     rows.push({...p.primary,id:m.id});
     controls.push({...p.control,id:m.id});
     releaseRows.push({id:m.id,source:r.source,at:r.at,status:r.status,
       version:r.version??null,fingerprint:r.fingerprint??null});
   }
-  return {rows,controls,releaseRows};
+  return {rows,controls,releaseRows,shadows};
 }
 
-const cols=['id','status','count','kind','gapDays','version','catalog','restart','diagnostic','release','fingerprint','sameSize','versionChanged'];
+const cols=['id','status','count','kind','gapDays','version','catalog','restart','diagnostic','release','fingerprint','sameSize','versionChanged','titleFreeV1'];
 const compact=(r,state)=>{
   const t=state.members[r.id].last;
   const catalog=r.status==='ok'?sha(JSON.stringify(t.tools.map(a=>[a.nameHash,a.descriptionHash,a.inputHash,a.outputHash]))):null;
   return [r.id,r.status,r.count,r.kind,r.gapDays,r.version,catalog,r.control.kind,r.diagnostic,
-    r.release.version,r.release.fingerprint,r.sameSize,r.versionChanged];
+    r.release.version,r.release.fingerprint,r.sameSize,r.versionChanged,r.titleFreeV1];
 };
 export function timeline(lines,previous,summary,state,rosterHash){
   let last=null;
@@ -61,13 +64,16 @@ export function timeline(lines,previous,summary,state,rosterHash){
   return [...lines.slice(-179),{...body,checksum:sha(JSON.stringify(body))}];
 }
 
-export function enrich(summary,state,releaseRows,lines) {
+export function enrich(summary,state,releaseRows,lines,shadows=[]) {
   const prior=lines.filter(x=>x.day<state.day).at(-1);
   const counts={}, releaseCounts={};
   for(const [i,r] of summary.rows.entries()){
     const rel=releaseRows[i];
     check(rel.id===r.id,'release order');
     r.diagnostic=classify(state.events[i],r.control);
+    const current=lines.at(-1)?.day===state.day?lines.at(-1):null;
+    const value=item=>item?{columns:item.columns,row:item.rows[i]}:null;
+    r.titleDiagnostic=titleEvidence(r,value(prior),value(current),shadows[i]);
     const old=prior?.rows[i];
     if(old)check(old[0]===r.id,'previous order');
     const changed=rel.status==='ok' && old?.[10] ?
@@ -84,7 +90,7 @@ export function enrich(summary,state,releaseRows,lines) {
 
 export function coverage(rows){
   const fields=['id','packageKind','name','repo','stars','sector','at','status','reason','count','version','kind',
-    'gapDays','sameSize','versionChanged','added','removed','modified','attemptStatus','restart','diagnostic','releaseChange'];
+    'gapDays','sameSize','versionChanged','added','removed','modified','attemptStatus','restart','diagnostic','titleDiagnostic','releaseChange'];
   const quote=x=>x==null?'':'"'+String(x).replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';
   return [fields.join(','),...rows.map(r=>fields.map(k=>quote(k==='restart'?r.control.kind:
       k==='releaseChange'?r.release.change:r[k])).join(','))].join('\n')+'\n';
@@ -99,10 +105,10 @@ function main(){
   check(previous || (enroll && source.day===day),'missing trusted baseline');
   const lines=previous?readFileSync('previous/series.jsonl','utf8').trimEnd().split('\n').map(l=>JSON.parse(l)):[];
   const parts=prefix=>Array.from({length:30},(_,i)=>read('parts/'+prefix+'-'+i+'.json')).flat();
-  const {rows,controls,releaseRows}=bind(members,parts('batch'),parts('releases'),day,enroll);
+  const {rows,controls,releaseRows,shadows}=bind(members,parts('batch'),parts('releases'),day,enroll);
   const state=aggregate(previous,rows,day);
   const summary=report(state,members,rows,controls);
-  enrich(summary,state,releaseRows,lines);
+  enrich(summary,state,releaseRows,lines,shadows);
   const rosterHash=sha(JSON.stringify(members.map(m=>[m.id,m.sample,keyFor(m)])));
   const series=timeline(lines,previous,summary,state,rosterHash);
   let combined;
@@ -116,7 +122,7 @@ function main(){
   if(!combined.combined) console.warn('::warning::No verified direct-100 for this day.');
   mkdirSync('direct');
   const write=(name,body)=>writeFileSync(join('direct',name),body);
-  for(const [name,data] of Object.entries({latest:state,report:summary,portfolio:combined,attempts:{rows,controls},
+  for(const [name,data] of Object.entries({latest:state,report:summary,research:research(summary),portfolio:combined,attempts:{rows,controls},
       provenance:{day,rosterHash,runId:process.env.GITHUB_RUN_ID??null,commit:process.env.GITHUB_SHA??null,
       mode:enroll?'qualification':'daily',qualification:enroll?source.runId:null},releases:releaseRows}))
     write(name+'.json',JSON.stringify(data)+'\n');

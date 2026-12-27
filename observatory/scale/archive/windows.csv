@@ -1,0 +1,9 @@
+layer,registry,window,pairs,profiles,changed,affected,unchangedCount,sameVersionPairs,sameVersionChanges,sameVersionAffected,added,removed,modified,description,inputSchema,outputSchema
+primary,npm,before,1267,515,1,1,1,1267,1,1,0,0,1,1,0,0
+primary,npm,18-20,109,109,0,0,0,109,0,0,0,0,0,0,0,0
+primary,pypi,before,701,257,2,2,2,701,2,2,0,0,2,0,1,1
+primary,pypi,18-20,50,50,10,10,10,50,10,10,0,0,10,0,10,6
+stratified,npm,before,2139,546,3,2,3,2139,3,2,0,0,3,2,1,1
+stratified,npm,18-20,260,260,0,0,0,260,0,0,0,0,0,0,0,0
+stratified,pypi,before,1168,267,4,4,4,1168,4,4,0,0,4,0,3,1
+stratified,pypi,18-20,104,104,26,26,26,104,26,26,0,0,26,1,24,20

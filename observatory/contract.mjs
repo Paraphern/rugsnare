@@ -26,7 +26,7 @@ export function project(tools) {
       inputHash:hash(t.inputSchema),outputHash:hash(t.outputSchema ?? null),annotationsHash:hash(t.annotations ?? null)};
   });
 }
-export async function list(exchange) {
+export async function list(exchange, onCatalog) {
   const init = await exchange({jsonrpc:'2.0',id:1,method:'initialize',
     params:{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'rugsnare',version:'1.8.0'}}});
   const protocol = init?.result?.protocolVersion;
@@ -42,7 +42,10 @@ export async function list(exchange) {
       if (bytes > 16*1024*1024) throw new Failure('catalog_limit');
       return result;
     });
-    return {protocol,tools:project(tools)};
+    const result={protocol,tools:project(tools)};
+    // Optional research diagnostics must never turn a valid listing into an error.
+    if(onCatalog)try{onCatalog(tools);}catch{}
+    return result;
   } catch (e) {
     throw e instanceof Failure ? e : new Failure('incomplete_catalog');
   }

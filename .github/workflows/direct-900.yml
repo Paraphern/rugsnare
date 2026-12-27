@@ -28,8 +28,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - run: node --test observatory/contract.test.mjs observatory/scale/*.test.mjs
+      - run: node --test observatory/contract.test.mjs observatory/scale/*.test.mjs observatory/scale/shapes/*.test.mjs
       - run: python3 -B -m unittest discover -s observatory/scale
+      - run: python3 -B -m unittest discover -s observatory/scale/archive
   collect:
     needs: verify
     if: github.event_name != 'push'

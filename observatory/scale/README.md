@@ -4,6 +4,12 @@
 
 RugSnare collects two fixed panels. The original 100 start at 01:27 UTC and the 900 additional packages at 02:17 UTC, subject to runner delays. Both jobs use the same pagination, validation, tool hashing and local isolation code. The six-profile public feed is a separate product. The older archive comparison stays separate from these observations.
 
+## Historical evidence and new daily controls
+
+[Historical replay of 900 profiles](archive/README.md) · [Coverage by profile](archive/coverage.csv) · [Primary and sensitivity results](archive/summary.json)
+
+The study found 348 changes in 2,854 strict comparisons across 826 profiles. The number of tools stayed the same in 242. The archival series is isolated from daily enrollment. From the next collection, **research.json** reports same-version and same-count drift, differences among retained tools and joint changes within a package registry. The optional schema-title diagnostic requires two consecutive measured days and leaves the original digest and alerts unchanged. There are no earlier title-free measurements in the enrollment artifact.
+
 ## Opening observation on 27 December 2026
 
 | Scope | Complete profiles | Listed tool definitions | Distinct catalogs | Stable cold restarts |
@@ -35,5 +41,8 @@ Discovery credits include [Agentalog via the November catalog](https://huggingfa
 ### Research roadmap
 
 * **Implemented** — daily split-panel collection, duplicate catalog counts, same-bundle controls and sensitivity estimates with and without observation gaps.
+* **Historical replay completed** — verified both editions, replayed field hashes, linked 348 events and measured title-only changes. Added a comparison by registry and a second digest for schema titles. The 11 inter-source differences at the same package and protocol versions form a follow-up set, separate from daily drift.
 * **At the second independent date** — compare the number of changed catalogs with unchanged tool counts, field-specific changes and overlap with same-bundle variation. Report unavailable comparisons separately.
 * **After seven and thirty observed dates** — report attrition by sector and package registry, concentration by repository, control instability and sensitivity of the change rate to missing days. Separate per-profile prevalence from repeated events. Preserve the original cohort for longitudinal comparisons and document any replacement under a new ID.
+* **After two observations with the title diagnostic** — check annotation-only variation without changing the original alerts. Use the same input schema and an unchanged package in a controlled environment to separate a dependency update from a package update. Compare the results across adjacent dates and same-bundle restarts.
+* **For subsequent studies** — record an installation dependency manifest fingerprint and concrete image identity alongside the launch configuration. Report unmeasured dependency changes explicitly until those data exist. Test a new cohort selected before its outcomes are observed.

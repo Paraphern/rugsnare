@@ -63,7 +63,7 @@ function exitHint(s) {
 
 // A single in-flight request. No server-to-client operations, no tool invocation.
 // Do not forward process output to CI logs or turn package errors into a catalog.
-export async function stdio(child,ms=25000) {
+export async function stdio(child,ms=25000,onCatalog) {
   let buffer='',size=0,pending=null,fatal;
   let hint='';
   const sample=s=>{if(hint.length<65536) hint+=s.slice(0,65536-hint.length);};
@@ -102,10 +102,10 @@ export async function stdio(child,ms=25000) {
       if (message.id !== undefined) pending={id:message.id,resolve,reject};
       child.stdin.write(JSON.stringify(message)+'\n');
       if (message.id===undefined) resolve();
-    }));
+    }),onCatalog);
   } finally {clearTimeout(timer);child.stdin.destroy();child.kill('SIGKILL');}
 }
-async function local(m,withControl) {
+async function local(m,withControl,onCatalog) {
   const tag=series(m),ref=await image(tag),key='rs-'+randomUUID();
   await docker(['volume','create',key]);
   try {
@@ -126,7 +126,7 @@ async function local(m,withControl) {
       args[args.indexOf('--name')+1]=instance;
       try {
         const child=spawn('docker',args,{stdio:['pipe','pipe','pipe']});
-        const data=await stdio(child);
+        const data=await stdio(child,undefined,label==='run'?onCatalog:undefined);
         return {id:m.id,at:new Date().toISOString(),status:'ok',version,
           profile:profile(recipe(m)?{...m,setup:recipe(m)}:m,tag),...data};
       }catch(e){return failure(m,e);}
@@ -143,14 +143,14 @@ async function local(m,withControl) {
 function failure(m,e) {
   return {id:m.id,at:new Date().toISOString(),status:'error',reason:e instanceof Failure?e.message:'runner_error'};
 }
-export async function collectPair(m,withControl=true) {
+export async function collectPair(m,withControl=true,onCatalog) {
   let primary,control=null;
   try {
     if (m.kind==='https') {
       const data=await hosted(m);
       primary={id:m.id,at:new Date().toISOString(),status:'ok',version:'hosted',
         profile:profile(m,'streamable-http'),...data};
-    } else ({primary,control}=await local(m,withControl));
+    } else ({primary,control}=await local(m,withControl,onCatalog));
   } catch(e) {
     primary=failure(m,e);
     if (withControl && m.kind!=='https') control={...primary,reason:'preparation_unavailable'};

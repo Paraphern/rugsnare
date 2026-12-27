@@ -1,4 +1,5 @@
 import {members as core,profile} from '../contract.mjs';
+import {titleFree} from './titles.mjs';
 import {collectPair} from '../run.mjs';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -48,7 +49,9 @@ export async function collect(index) {
   async function worker(){
     while(i<list.length){
       const j=i++, m=list[j];
-      pairs[j]={key:keyFor(m),...await collectPair(m)};
+      let titleFreeV1=null;
+      const pair=await collectPair(m,true,tools=>{titleFreeV1=titleFree(tools);});
+      pairs[j]={key:keyFor(m),...pair,titleFreeV1};
     }
   }
   await Promise.all([worker(),worker(),worker()]);
