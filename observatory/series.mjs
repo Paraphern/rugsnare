@@ -3,6 +3,8 @@
 import { readFileSync, writeFileSync, appendFileSync, lstatSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { IDS, beforeTransition, transitionSeries } from './roster.mjs';
+import { mode } from './profiles.mjs';
 import { aggregate } from './history.mjs';
 
 const roster=JSON.parse(readFileSync(new URL('./members.json',import.meta.url),'utf8'));
@@ -142,7 +144,9 @@ function readSeries() {
     date(item.day);
     check(!prev || (prev.day<item.day && prev.digest===item.previousDigest));
     check(Array.isArray(item.rows) && item.rows.length===100);
-    item.rows.forEach((r,i)=>validateRow(r,roster[i],item.day));
+    const old=beforeTransition(item.digest);
+    if(old)check(checksum===transitionSeries);
+    item.rows.forEach((r,i)=>validateRow(r,old&&i===74?{id:'A075',kind:'npm'}:roster[i],item.day));
     prev=item;
     return item;
   });
@@ -164,7 +168,7 @@ function cell(v) {
   return '"'+(/^[=+@-]/.test(text)?"'":'')+text.replaceAll('"','""')+'"';
 }
 function main() {
-  check(roster.length===100 && roster.every((m,i)=>m.id==='A'+String(i+1).padStart(3,'0') &&
+  check(roster.length===100 && roster.every((m,i)=>m.id===IDS[i] &&
     (hosted(m)?m.kind==='https':['npm','pypi','go'].includes(m.kind))));
   const state=JSON.parse(load('direct/latest.json',128));
   const report=JSON.parse(load('direct/report.json',4));
@@ -184,7 +188,7 @@ function main() {
     if(r.release?.status==='ok')last.set(r.id,r.release);
   const statuses=[],errors=new Map();
   const coverage=rows.map((r,i)=>{
-    const m=roster[i],prior=retry?.rows[i],old=prior?.release;
+    const m=roster[i],prior=retry?.rows.find(x=>x.id===r.id),old=prior?.release;
     const incoming=parts.get(r.id)??null;
     if(prior?.status==='ok')check(r.status==='ok' && r.at===prior.at && r.catalog===prior.catalog);
     r.release=old && (old.status==='ok'||Date.parse(old.at)>Date.parse(incoming.at)) ? old : incoming;
@@ -193,7 +197,7 @@ function main() {
     if(r.reason)errors.set(r.reason,(errors.get(r.reason)??0)+1);
     statuses.push(metadata);
     const {release,...data}=r;
-    return {day:state.day,id:r.id,name:m.name,...data,...metadata};
+    return {day:state.day,id:r.id,name:m.name,mode:mode(m),...data,...metadata};
   });
   const retained=appendDay(series,line(state,rows));
   const count=fn=>coverage.filter(fn).length;

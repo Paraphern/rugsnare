@@ -7,7 +7,7 @@ const hex=n=>String(n).padStart(64,'0');
 const tool=(n,changes={})=>({nameHash:hex(n),toolHash:hex(2),descriptionHash:hex(3),
   inputHash:hex(4),outputHash:hex(5),annotationsHash:hex(6),...changes});
 function rows(day=D, hour=10) {
-  return Array.from({length:100},(_,i)=>({id:'A'+String(i+1).padStart(3,'0'),
+  return Array.from({length:100},(_,i)=>({id:i===74?'R001':'A'+String(i+1).padStart(3,'0'),
     at:day+'T'+hour+':30:42.123Z',status:'ok',version:'1.0.0',protocol:'2025-06-18',
     profile:hex(0),tools:[tool(1),tool(2)]}));
 }

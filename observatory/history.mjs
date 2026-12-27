@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 
 const FORMAT = 'rugsnare.direct/1';
-const IDS = Array.from({length: 100}, (_, i) => 'A' + String(i + 1).padStart(3, '0'));
+import { IDS, originalIDs, beforeTransition } from './roster.mjs';
 const HASH = /^[a-f0-9]{64}$/;
 const TOOL_KEYS = ['nameHash','toolHash','descriptionHash','inputHash','outputHash','annotationsHash'];
 const CATALOG = ['description','input','output'];
@@ -146,9 +146,10 @@ function verify(state, day) {
   requireThat(day>=state.day, 'day regression');
   const {digest,...body}=state;
   requireThat(matches(digest,HASH) && hash(body)===digest,'prior checksum');
-  exact(state.members,IDS);
+  const priorIDs=beforeTransition(digest)?originalIDs:IDS;
+  exact(state.members,priorIDs);
   requireThat(Array.isArray(state.events) && state.events.length===IDS.length,'event count');
-  for(const [i,id] of IDS.entries()) {
+  for(const [i,id] of priorIDs.entries()) {
     const m=state.members[id], e=state.events[i];
     exact(m,['last','error','origin']);
     requireThat(e.id===id && (m.last || m.error),'prior identity');
@@ -180,7 +181,7 @@ export function aggregate(previous,rows,day) {
   for (const [i,id] of IDS.entries()) {
     const row=normalize(byId.get(id),id,day);
     const prior=previous?.members[id];
-    if (sameDay) {
+    if (sameDay && prior) {
       const accepted=prior.error || prior.last;
       const diff=Date.parse(row.at)-Date.parse(accepted.at);
       if (diff===0) requireThat(hash(row)===hash(accepted),'conflicting timestamp');
@@ -199,3 +200,5 @@ export function aggregate(previous,rows,day) {
     members,events,summary:summarize(events)};
   return structuredClone({...result,digest:hash(result)});
 }
+
+

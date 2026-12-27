@@ -42,7 +42,7 @@ class ReleaseTests(unittest.TestCase):
                 r.collect(i, Path(temp), registry)
                 data = json.loads((Path(temp) / f'releases-{i}.json').read_bytes())
                 self.assertEqual([x['id'] for x in data],
-                                 [f'A{j:03}' for j in range(i+1, 101, 8) if j not in (5, 6)])
+                                 ['R001' if j == 75 else f'A{j:03}' for j in range(i+1, 101, 8) if j not in (5, 6)])
                 for row in data:
                     self.assertEqual(row['status'], 'ok', row['id'])
                     self.assertEqual(row['version'], '2.3.4')

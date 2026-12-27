@@ -48,8 +48,14 @@ if (process.argv[1]===fileURLToPath(import.meta.url)) {
   const next=aggregate(null,rows,prev.day);
   const accepted=aggregate(prev,rows,prev.day);
   const counts={}, details=[];
-  for (const [id,x] of Object.entries(prev.members)) {
-    const y=next.members[id], a=x.last,b=y.last;
+  for (const [id,y] of Object.entries(next.members)) {
+    const x=prev.members[id];
+    if(!x) {
+      details.push({id,kind:'enrolled'});
+      counts.enrolled=(counts.enrolled??0)+1;
+      continue;
+    }
+    const a=x.last,b=y.last;
     if (Date.parse((y.error||b).at)<=Date.parse((x.error||a).at)) throw Error('Not a later attempt');
     if (x.error && x.error.at.slice(0,10)!==prev.day) throw Error('Mixed days');
     const entry=compareAttempts(id,x,y);

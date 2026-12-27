@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { members, profile, Failure, hosted, list } from './contract.mjs';
 
+import { recipe, localOptions, pythonCommand } from './profiles.mjs';
 const exec = promisify(execFile);
 const docker = async (args,timeout=30000) => (await exec('docker',args,
   {timeout,killSignal:'SIGKILL',maxBuffer:1024*1024})).stdout.trim();
@@ -32,7 +33,7 @@ export function prepArgs(m, key, ref) {
   const command=m.kind==='npm' ? ['node','/opt/'+script,m.name,m.bin ?? ''] :
     m.kind==='pypi' ? ['python','-I','/opt/'+script,m.name,m.bin] :
       ['python','-I','-c',"import json,subprocess,sys;subprocess.run([sys.executable,'-I','/opt/go_fetch.py',sys.argv[1]],check=True);print(json.dumps(dict(version=open('/bundle/version.txt').read().strip(),entry='/bundle/entry')))",m.id];
-  return [...common,'--name',key+'-prep','--memory=2500m','--tmpfs','/tmp:rw,nosuid,nodev,size=1900m',
+  return [...common,'--name',key+'-prep',m.id==='A049'?'--memory=4500m':'--memory=2500m','--tmpfs','/tmp:rw,nosuid,nodev,size=1900m',
     '--mount',volume(key),'--mount','type=bind,source='+file+',target=/opt/'+script+',readonly',ref,...command];
 }
 export function runArgs(m,key,ref,entry) {
@@ -41,9 +42,10 @@ export function runArgs(m,key,ref,entry) {
       (py && entry !== '/bundle/site/bin/'+m.bin) || (m.kind==='go' && entry !== '/bundle/entry') ||
       (m.kind==='npm' && !entry.startsWith('/bundle/node_modules/'+m.name+'/')))
     throw new Failure('entry_missing');
-  const command=py?['python','-B',entry]:m.kind==='npm'?['node',entry]:[entry];
+  const command=py?pythonCommand(m,entry):m.kind==='npm'?['node',entry]:[entry];
   return [...common,'--name',key+'-run','-i','--network=none','--user=65534:65534','--memory=1g',
     '--tmpfs','/tmp:rw,nosuid,nodev,size=256m','--mount',volume(key)+',readonly',
+    ...localOptions(m),
     ...(py ? ['--env','PYTHONPATH=/bundle/site'] : []),ref,...command,...m.args];
 }
 
@@ -103,41 +105,67 @@ export async function stdio(child,ms=25000) {
     }));
   } finally {clearTimeout(timer);child.stdin.destroy();child.kill('SIGKILL');}
 }
-async function local(m) {
+async function local(m,withControl) {
   const tag=series(m),ref=await image(tag),key='rs-'+randomUUID();
   await docker(['volume','create',key]);
   try {
     let bundle;
     try {
-      bundle=JSON.parse(await docker(prepArgs(m,key,ref),m.kind==='pypi'?195000:165000));
+      bundle=JSON.parse(await docker(prepArgs(m,key,ref),m.id==='A049'?280000:m.kind==='pypi'?195000:165000));
     } catch(e) {
-      throw new Failure(e.code===12?'entry_missing':e.killed?'resolution_timeout':'resolution_failed');
+      throw new Failure(e.code===13?'dependency_pin':e.code===14?'dependency_source':e.code===15?'dependency_install':e.code===12?'entry_missing':e.killed?'resolution_timeout':'resolution_failed');
     }
     const {version,entry}=bundle;
     if (typeof version!=='string' || !/^[A-Za-z0-9_.+:-]{1,128}$/.test(version))
       throw new Failure('invalid_version');
-    const child=spawn('docker',runArgs(m,key,ref,entry),{stdio:['pipe','pipe','pipe']});
-    return {version,profile:profile(m,tag),...await stdio(child)};
+    // A restart uses a fresh container and empty tmpfs on the exact same
+    // read-only volume and image. No second registry fetch or HTTP client.
+    const launch=async label=>{
+      const instance=key+'-'+label;
+      const args=runArgs(m,key,ref,entry);
+      args[args.indexOf('--name')+1]=instance;
+      try {
+        const child=spawn('docker',args,{stdio:['pipe','pipe','pipe']});
+        const data=await stdio(child);
+        return {id:m.id,at:new Date().toISOString(),status:'ok',version,
+          profile:profile(recipe(m)?{...m,setup:recipe(m)}:m,tag),...data};
+      }catch(e){return failure(m,e);}
+      finally {await docker(['rm','-f',instance]).catch(()=>{});}
+    };
+    const primary=await launch('run');
+    const control=withControl?await launch('control'):null;
+    return {primary,control};
   } finally {
-    await docker(['rm','-f',key+'-run',key+'-prep']).catch(()=>{});
+    await docker(['rm','-f',key+'-prep']).catch(()=>{});
     await docker(['volume','rm','-f',key]).catch(()=>{});
   }
 }
-async function observe(m) {
-  let result;
-  try {
-    const data=m.kind==='https'?{version:'hosted',profile:profile(m,'streamable-http'),...await hosted(m)}:await local(m);
-    result={status:'ok',...data};
-  } catch(e) {result={status:'error',reason:e instanceof Failure?e.message:'runner_error'};}
-  console.log('RS_ATTEMPT',m.id,result.status,result.reason??result.tools.length);
-  return {id:m.id,at:new Date().toISOString(),...result};
+function failure(m,e) {
+  return {id:m.id,at:new Date().toISOString(),status:'error',reason:e instanceof Failure?e.message:'runner_error'};
 }
+export async function collectPair(m,withControl=true) {
+  let primary,control=null;
+  try {
+    if (m.kind==='https') {
+      const data=await hosted(m);
+      primary={id:m.id,at:new Date().toISOString(),status:'ok',version:'hosted',
+        profile:profile(m,'streamable-http'),...data};
+    } else ({primary,control}=await local(m,withControl));
+  } catch(e) {
+    primary=failure(m,e);
+    if (withControl && m.kind!=='https') control={...primary,reason:'preparation_unavailable'};
+  }
+  console.log('RS_ATTEMPT',m.id,primary.status,primary.reason??primary.tools.length);
+  return {primary,control};
+}
+export async function observe(m) {return (await collectPair(m,false)).primary;}
 async function main(index) {
   if (!/^[0-7]$/.test(index) || members.length!==100) throw Error('Expected fixed shard 0 through 7');
   const selected=members.filter((_,i)=>i%8===Number(index)), rows=[];
   for(let i=0;i<selected.length;i+=2)
-    rows.push(...await Promise.all(selected.slice(i,i+2).map(observe)));
+    rows.push(...await Promise.all(selected.slice(i,i+2).map(m=>collectPair(m))));
   mkdirSync('out',{recursive:true});
-  writeFileSync('out/part-'+index+'.json',JSON.stringify(rows)+'\n');
+  writeFileSync('out/control-'+index+'.json',JSON.stringify(rows.map(r=>r.control).filter(Boolean))+'\n');
+  writeFileSync('out/part-'+index+'.json',JSON.stringify(rows.map(r=>r.primary))+'\n');
 }
 if (process.argv[1]===fileURLToPath(import.meta.url)) await main(process.argv[2]);

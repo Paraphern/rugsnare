@@ -11,7 +11,7 @@ test('fixed profiles and isolation on every local launcher',async()=>{
   assert.equal(members.length,100);
   const old=JSON.parse(readFileSync(new URL('../drift-feed/servers.json',import.meta.url)));
   for(const [i,m] of members.entries()){
-    assert.equal(m.id,'A'+String(i+1).padStart(3,'0'));
+    assert.equal(m.id,i===74?'R001':'A'+String(i+1).padStart(3,'0'));
     if(m.kind==='https'){assert.equal(m.url,old[i].url);continue;}
     const prep=prepArgs(m,'v','ref');
     const entry=m.kind==='npm'?'/bundle/node_modules/'+m.name+'/bin.js':m.kind==='pypi'?'/bundle/site/bin/'+m.bin:'/bundle/entry';

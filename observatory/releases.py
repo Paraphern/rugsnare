@@ -134,8 +134,8 @@ def observe(row, get=read):
 def shard(index):
     check(type(index) is int and 0 <= index < 8)
     rows = json.loads(MEMBERS.read_bytes())
-    check([r['id'] for r in rows] == [f'A{i:03}' for i in range(1, 101)])
-    check(Counter(r['kind'] for r in rows) == {'npm': 75, 'pypi': 20, 'go': 3, 'https': 2})
+    check([r['id'] for r in rows] == ['R001' if i == 75 else f'A{i:03}' for i in range(1, 101)])
+    check(Counter(r['kind'] for r in rows) == {'npm': 74, 'pypi': 21, 'go': 3, 'https': 2})
     return [r for r in rows[index::8] if r['kind'] != 'https']
 
 

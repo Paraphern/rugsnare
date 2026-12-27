@@ -67,10 +67,11 @@ def main():
         _, name, alias = sys.argv
         check(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,199}', name))
         check(ROOT.resolve(strict=True) == ROOT and not any(ROOT.iterdir()))
+        target = 'edgartools[ai]' if (name, alias) == ('edgartools', 'edgartools-mcp') else name
         subprocess.run([sys.executable, '-I', '-m', 'pip', '--isolated', '--disable-pip-version-check',
                         '--no-input', '--no-cache-dir', 'install', '--index-url', 'https://pypi.org/simple',
                         '--only-binary=:all:', '--ignore-installed', '--no-compile', '--retries', '1',
-                        '--timeout', '25', '--target', str(SITE), '--report', str(REPORT), '--', name],
+                        '--timeout', '25', '--target', str(SITE), '--report', str(REPORT), '--', target],
                        cwd=ROOT, env=ENV, check=True, timeout=180, stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         status = 12

@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-27",
+  "previousRun": 52092136510,
+  "previousDigest": "6a63a44f087e61c75ba52109055449c25b5cbef1b859e06e82996e1911e66785",
+  "previousChecksum": "5d201bff5b6435027a555cbee4103e9f61b797e6e41d571adaeac518663164a6",
+  "retired": {
+    "id": "A075",
+    "kind": "npm",
+    "name": "@stripe/mcp",
+    "bin": null,
+    "args": []
+  },
+  "lastRow": {
+    "id": "A075",
+    "at": "2026-12-27T10:05:10.479Z",
+    "status": "error",
+    "reason": "authentication_hint",
+    "version": null,
+    "count": null,
+    "profile": null,
+    "protocol": null,
+    "catalog": null,
+    "toolSet": null,
+    "annotations": null,
+    "kind": "error",
+    "before": null,
+    "gapDays": null,
+    "drift": null,
+    "sameSize": null,
+    "versionChanged": null,
+    "differentFromOrigin": null,
+    "added": null,
+    "removed": null,
+    "descriptionChanges": null,
+    "inputChanges": null,
+    "outputChanges": null,
+    "annotationChanges": null,
+    "toolChanges": null,
+    "release": {
+      "id": "A075",
+      "source": "npm",
+      "status": "ok",
+      "version": "0.3.4",
+      "fingerprint": "3821aba05dc2078661e3345597a80bab00f0de11a7e1f1af2a9677010f4f907d",
+      "at": "2026-12-27T10:00:09.834Z"
+    }
+  },
+  "reason": "deprecated_remote_proxy",
+  "enrolled": {
+    "id": "R001",
+    "name": "edgartools",
+    "kind": "pypi",
+    "bin": "edgartools-mcp",
+    "args": [],
+    "python": "3.12"
+  },
+  "repository": "dgunning/edgartools",
+  "sector": "finance",
+  "relation": "distinct_identity"
+}

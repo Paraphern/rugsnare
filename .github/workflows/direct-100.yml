@@ -40,6 +40,7 @@ jobs:
           path: |
             out/part-*.json
             out/releases-*.json
+            out/control-*.json
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -69,6 +70,8 @@ jobs:
         run: python3 observatory/previous.py
       - run: node observatory/summarize.mjs
       - run: node observatory/series.mjs
+      - run: node observatory/controls.mjs
+      - run: cp observatory/roster-change.json direct/roster-change.json
       - name: Record within-day reproducibility separately
         run: |
           if node -e "process.exit(require('./direct/report.json').summary.retry ? 0 : 1)"; then

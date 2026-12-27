@@ -14,7 +14,7 @@ function fixture(t,day=seed,mutate=null,previous=null) {
   mkdirSync(join(root,'parts'));
   const parts=Array.from({length:8},()=>[]);
   for(let i=0;i<100;i++) {
-    const row={id:'A'+String(i+1).padStart(3,'0'),status:'ok',at:day+'T01:00:00Z',
+    const row={id:i===74?'R001':'A'+String(i+1).padStart(3,'0'),status:'ok',at:day+'T01:00:00Z',
       profile:hex(1),protocol:'2025-06-18',version:'1.0.0',tools:[
         {nameHash:hex(1),toolHash:hex(2),descriptionHash:hex(3),inputHash:hex(4),
          outputHash:hex(5),annotationsHash:hex(6)}]};

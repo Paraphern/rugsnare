@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, appendFileSync, lstatSync, mkdirSync, read
 import { aggregate } from './history.mjs';
 
 const N=100, PARTS=8;
-const IDS=Array.from({length:N},(_,i)=>'A'+String(i+1).padStart(3,'0'));
+import { IDS } from './roster.mjs';
 function check(value) { if (!value) throw new Error('invalid input'); }
 function read(path,limit,optional=false) {
   const stat=lstatSync(path,{throwIfNoEntry:false});
@@ -27,7 +27,8 @@ function readParts() {
     check(byId.size===ids.length && ids.every(k=>byId.has(k)));
     for(const k of ids) rows.push(byId.get(k));
   }
-  return rows.sort((a,b)=>a.id<b.id ? -1 : a.id>b.id ? 1 : 0);
+  const keyed=new Map(rows.map(r=>[r.id,r]));
+  return IDS.map(id=>keyed.get(id));
 }
 
 function reportRow(event,member,attempt) {
