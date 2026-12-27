@@ -14,7 +14,7 @@ REPO = 'Paraphern/rugsnare'
 WORKFLOW = '.github/workflows/direct-100.yml'
 PILOT = 'observatory/direct-100'
 NAME = 'rugsnare-direct-100'
-LIMIT = 32 * 1024**2
+LIMIT = 64 * 1024**2
 EVENTS = {'main': {'schedule', 'workflow_dispatch'}, PILOT: {'push'}}
 
 
@@ -96,9 +96,21 @@ def download(run, get):
         with archive.open(item) as f:
             state = f.read(LIMIT + 1)
         check(len(state) == item.file_size, 'truncated state')
+        extra = [z for z in entries if z.filename == 'series.jsonl']
+        check(len(extra) <= 1, 'duplicate series')
+        series = None
+        if extra:
+            entry = extra[0]
+            check(0 < entry.file_size <= LIMIT and
+                  stat.S_IFMT(entry.external_attr >> 16) in (0, stat.S_IFREG) and
+                  entry.compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED),
+                  'invalid series entry')
+            with archive.open(entry) as f:
+                series = f.read(LIMIT + 1)
+            check(len(series) == entry.file_size, 'truncated series')
     # The aggregator validates the schema, internal digest, chronology and all 100 rows.
     check(json.loads(state.decode('utf-8'))['format'] == 'rugsnare.direct/1', 'state format')
-    return state
+    return state, series
 
 
 def restore(env, get=api, directory=Path('previous')):
@@ -118,9 +130,12 @@ def restore(env, get=api, directory=Path('previous')):
     if run is None:
         print('No prior successful trusted run. Establishing initial state.')
         return
-    state = download(run, get)
+    state, series = download(run, get)
     with (directory / 'latest.json').open('xb') as f:
         f.write(state)
+    if series is not None:
+        with (directory / 'series.jsonl').open('xb') as f:
+            f.write(series)
     print(f"Restored direct-100 state from run {run['id']}.")
 
 

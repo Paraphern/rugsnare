@@ -47,11 +47,28 @@ export function runArgs(m,key,ref,entry) {
     ...(py ? ['--env','PYTHONPATH=/bundle/site'] : []),ref,...command,...m.args];
 }
 
+// Coarse diagnostic hints only. These strings come from untrusted programs.
+// Never retain diagnostics, extract an assignment, or display process output.
+function exitHint(s) {
+  if (/module_not_found|ModuleNotFoundError|ImportError|cannot find module|cannot open shared object file|missing native binding|cannot load native/i.test(s)) return 'dependency_hint';
+  if (/read-only file system|\bEROFS\b|\bEACCES\b|permission denied/i.test(s)) return 'filesystem_hint';
+  if (/ENETUNREACH|EAI_AGAIN|name resolution|network is unreachable|ECONNREFUSED|ENOTFOUND/i.test(s)) return 'network_hint';
+  if (/api[ _-]?key|access[ _-]?token|auth[ _-]?token|requires authentication|credentials|not logged in|please log in|client[ _-]?secret|_TOKEN\b|authentication required/i.test(s)) return 'authentication_hint';
+  if (/usage:|unknown command|invalid argument|no such option/i.test(s)) return 'launch_hint';
+  if (/missing (?:required )?(?:config|environment)|environment variable|not configured|configuration error/i.test(s)) return 'configuration_hint';
+  return 'start_exit';
+}
+
 // A single in-flight request. No server-to-client operations, no tool invocation.
 // Do not forward process output to CI logs or turn package errors into a catalog.
 export async function stdio(child,ms=25000) {
   let buffer='',size=0,pending=null,fatal;
+  let hint='';
+  const sample=s=>{if(hint.length<65536) hint+=s.slice(0,65536-hint.length);};
+  child.stderr?.setEncoding('utf8');
+  child.stderr?.on('data',sample);
   const fail=reason=>{
+    if (fatal) return;
     fatal=new Failure(reason);
     if (pending) {pending.reject(fatal);pending=null;}
     child.kill('SIGKILL');
@@ -59,7 +76,7 @@ export async function stdio(child,ms=25000) {
   const timer=setTimeout(()=>fail('listing_timeout'),ms);
   child.once('error',()=>fail('start_failed'));
   child.stdin.on('error',()=>fail('start_exit'));
-  child.once('close',()=>{ if (!fatal) fail('start_exit'); });
+  child.once('close',()=>{ if (!fatal) fail(exitHint(hint)); });
   child.stdout.setEncoding('utf8');
   child.stdout.on('data',chunk=>{
     size+=Buffer.byteLength(chunk);
@@ -70,7 +87,7 @@ export async function stdio(child,ms=25000) {
       buffer=buffer.slice(n+1);
       if (!pending) continue;
       let response;
-      try { response=JSON.parse(line); } catch { continue; }
+      try { response=JSON.parse(line); } catch { sample(line);continue; }
       if(response?.jsonrpc==='2.0' && response.id===pending.id && !response.method) {
         pending.resolve(response);
         pending=null;
@@ -99,7 +116,7 @@ async function local(m) {
     const {version,entry}=bundle;
     if (typeof version!=='string' || !/^[A-Za-z0-9_.+:-]{1,128}$/.test(version))
       throw new Failure('invalid_version');
-    const child=spawn('docker',runArgs(m,key,ref,entry),{stdio:['pipe','pipe','ignore']});
+    const child=spawn('docker',runArgs(m,key,ref,entry),{stdio:['pipe','pipe','pipe']});
     return {version,profile:profile(m,tag),...await stdio(child)};
   } finally {
     await docker(['rm','-f',key+'-run',key+'-prep']).catch(()=>{});

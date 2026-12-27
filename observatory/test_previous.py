@@ -45,6 +45,8 @@ class RestoreTests(unittest.TestCase):
             with zipfile.ZipFile(buf, 'w') as archive:
                 archive.writestr(self.path, self.state)
                 archive.writestr('ignored/extra', b'irrelevant')
+                if getattr(self,'series',None):
+                    archive.writestr('series.jsonl', self.series)
             self.zip = buf.getvalue()
             meta = dict(id=row['id'], head_sha=row['head_sha'], head_branch=row['head_branch'],
                         repository_id=42, head_repository_id=42)
@@ -54,6 +56,11 @@ class RestoreTests(unittest.TestCase):
             return dict(total_count=1, artifacts=[art])
         self.assertEqual((path, binary), ('artifacts/1/zip', True))
         return self.zip
+
+    def test_series(self):
+        self.series = b'{"test":1}\n'
+        self.restore()
+        self.assertEqual((self.root / 'series.jsonl').read_bytes(), self.series)
 
     def restore(self):
         p.restore(self.env, self.api, self.root)

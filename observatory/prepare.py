@@ -46,8 +46,14 @@ def resolve(name, alias):
         dist = PathDistribution(directory)
         for ep in dist.entry_points:
             if ep.group in ('console_scripts', 'gui_scripts') and ep.name == alias:
-                providers.append((normalize(dist.metadata['Name']), dist.version, ep.group))
-    check(providers == [(normalize(name), version, 'console_scripts')])
+                providers.append((normalize(dist.metadata['Name']), dist.version, ep.group, ep.value))
+    # JobSpy publishes a wrapper and its exact-version dependency with
+    # identical console entry points. Do not accept conflicting commands.
+    if name == 'mcp-jobspy' and alias == name and len(providers) == 2:
+        check({p[0] for p in providers} == {'mcp-jobspy', 'python-jobspy'})
+        check(all(p[2:] == ('console_scripts', 'jobspy.mcp:main') for p in providers))
+        providers = [p for p in providers if p[0] == name]
+    check([p[:3] for p in providers] == [(normalize(name), version, 'console_scripts')])
     entry = SITE / 'bin' / alias
     check(entry.resolve(strict=True) == entry and entry.is_file())
     with entry.open('rb') as f:

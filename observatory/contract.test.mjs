@@ -48,3 +48,8 @@ test('real child transport using an offline synthetic fixture',async()=>{
   await assert.rejects(stdio(child('process.exit(1)')),/start_exit/);
   await assert.rejects(stdio(child('setInterval(()=>{},1000)'),100),/listing_timeout/);
 });
+
+test('startup diagnostics return a closed code without forwarding text',async()=>{
+  const processInfo=spawn(process.execPath,['-e','console.error("API key required: private example");process.exitCode=1;'],{stdio:['pipe','pipe','pipe']});
+  await assert.rejects(stdio(processInfo),e=>e.message==='authentication_hint');
+});

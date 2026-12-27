@@ -30,12 +30,16 @@ jobs:
           node-version: '24'
       - run: node --test observatory/*.test.mjs
       - run: python3 -m unittest discover -s observatory
+      - name: Read public release metadata
+        run: python3 observatory/releases.py ${{ matrix.shard }}
       - name: Record direct listings
         run: node observatory/run.mjs ${{ matrix.shard }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: panel-part-${{ matrix.shard }}
-          path: out/part-*.json
+          path: |
+            out/part-*.json
+            out/releases-*.json
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -64,6 +68,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 observatory/previous.py
       - run: node observatory/summarize.mjs
+      - run: node observatory/series.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: rugsnare-direct-100
