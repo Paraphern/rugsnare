@@ -8,6 +8,10 @@ The ordering below reflects research priorities. Numeric targets guide sampling 
 
 ### Study record · 27 December 2026
 
+- [x] Add an [offline panel of 100 MCP deployments](../../repro/archive-panel/README.md) in 17 application areas. Preserve 29 comparable entries and add 71 distinct repositories ordered by the observed GitHub star count. Keep the two Skills and the three unresolved server records outside this denominator. The panel and the unseen-family study have separate purposes.
+- [x] Compare full saved definitions, saved hash series and catalog digests in distinct tracks. Check the version inside the snapshot, method boundaries and filtered observations. Comparing tool counts alone missed 136 of the 218 observed transitions with changed catalogs in this panel.
+- [ ] On the next archive, report churn among the original members and new members separately. Preserve incomplete periods and use both continuity checks and exact source matches before attributing a change to an individual release.
+
 - [x] Open a [voluntary intake route](../../repro/review-benchmark/JOIN.md) for separate implementations, metadata contributors and an independent steward. The public packet contains 192 synthetic rows. Its optional Python checker records the submitted bytes without grading them.
 - [ ] Obtain three to five independent assessments. Count each group once, preserving all retries, explicit abstentions, method records and unresolved disagreements. An expression of interest does not count as a submission.
 - [ ] Before reviewing any new schema outcomes, have a separate steward verify release chronology, permissions and lineage. Record missing releases and unsuccessful observations. Two observation dates for one package version do not form a release pair.
