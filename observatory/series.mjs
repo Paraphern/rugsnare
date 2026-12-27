@@ -36,7 +36,7 @@ function release(r,m,day) {
   const fields=['id','at','status','source'];
   if (r.status==='ok') {
     exact(r,[...fields,'version','fingerprint']);
-    check(match(r.version,version) && match(r.fingerprint,hex));
+    check(match(r.version,/^[0-9][A-Za-z0-9.+_-]{0,127}$/) && match(r.fingerprint,hex));
   } else {
     exact(r,[...fields,'reason']);
     check(r.status==='error' && r.reason==='metadata_unavailable');
@@ -92,6 +92,41 @@ function line(state,rows) {
   const body={format,day:state.day,digest:state.digest,previousDigest:state.previousDigest,rows};
   return {...body,checksum:sha(body)};
 }
+export function appendDay(entries,entry) {
+  const prev=entries.at(-1);
+  check(!prev || (prev.day<entry.day && prev.digest===entry.previousDigest));
+  return [...entries.slice(-364),entry];
+}
+const comparisonFields=['added','removed','descriptionChanges','inputChanges','outputChanges',
+  'annotationChanges','toolChanges'];
+const flags=['drift','sameSize','versionChanged','differentFromOrigin'];
+const rowFields=['id','at','status','reason','version','count','profile','protocol','catalog',
+  'toolSet','annotations','kind','before','gapDays',...flags,...comparisonFields,'release'];
+function validateRow(r,m,day) {
+  exact(r,rowFields);
+  check(r.id===m.id && ['ok','error'].includes(r.status));
+  timestamp(r.at,day);
+  if (r.before!==null) {
+    const before=r.before.slice(0,10);
+    date(before);
+    timestamp(r.before,before);
+    check(before<day);
+  }
+  const compared=['same','drift'].includes(r.kind);
+  if (r.status==='ok') {
+    check(r.reason===null && (compared || ['first','boundary'].includes(r.kind)) &&
+      ((r.kind==='first')===(r.before===null)) &&
+      r.gapDays===(r.before?(Date.parse(day)-Date.parse(r.before.slice(0,10)))/86400000-1:0) &&
+      match(r.version,version) && match(r.protocol,/^[A-Za-z0-9_.+:-]{1,64}$/) &&
+      [r.profile,r.catalog,r.toolSet,r.annotations].every(x=>match(x,hex)) &&
+      Number.isInteger(r.count) && r.count>=0 && r.count<=10000);
+  } else check(r.kind==='error' && match(r.reason,/^[a-z0-9_]{1,48}$/) &&
+    [r.count,r.version,r.profile,r.protocol,r.catalog,r.toolSet,r.annotations,r.gapDays].every(x=>x===null));
+  check(flags.every(k=>compared?typeof r[k]==='boolean':r[k]===null));
+  check(r.drift===(compared?r.kind==='drift':null));
+  check(comparisonFields.every(k=>compared?Number.isInteger(r[k]) && r[k]>=0 && r[k]<=10000:r[k]===null));
+  if(r.release!==null)release(r.release,m,day);
+}
 function readSeries() {
   const data=load('previous/series.jsonl',64,true);
   if(data===null)return [];
@@ -107,16 +142,7 @@ function readSeries() {
     date(item.day);
     check(!prev || (prev.day<item.day && prev.digest===item.previousDigest));
     check(Array.isArray(item.rows) && item.rows.length===100);
-    item.rows.forEach((r,i)=>{
-      const m=roster[i];
-      check(r.id===m.id && ['ok','error'].includes(r.status));
-      timestamp(r.at,item.day);
-      if (r.status==='ok') {
-        check(match(r.version,version) && [r.profile,r.catalog,r.toolSet,r.annotations].every(x=>match(x,hex))
-          && Number.isInteger(r.count) && r.count>=0 && r.count<=10000);
-      } else check(match(r.reason,/^[a-z0-9_]{1,48}$/) && r.count===null);
-      if(r.release!==null)release(r.release,m,item.day);
-    });
+    item.rows.forEach((r,i)=>validateRow(r,roster[i],item.day));
     prev=item;
     return item;
   });
@@ -152,7 +178,6 @@ function main() {
     else series.push(line(prior,stateRows(prior).map(x=>({...x,release:null}))));
   }
   const retry=series.at(-1)?.day===state.day?series.pop():null;
-  if (series.length)check(series.at(-1).day<state.day && state.previousDigest===series.at(-1).digest);
   if (retry) check(retry.previousDigest===state.previousDigest);
   const last=new Map();
   for(const entry of series)for(const r of entry.rows)
@@ -163,14 +188,14 @@ function main() {
     const incoming=parts.get(r.id)??null;
     if(prior?.status==='ok')check(r.status==='ok' && r.at===prior.at && r.catalog===prior.catalog);
     r.release=old && (old.status==='ok'||Date.parse(old.at)>Date.parse(incoming.at)) ? old : incoming;
+    validateRow(r,m,state.day);
     const metadata=sourceFields(m,r,last.get(m.id));
     if(r.reason)errors.set(r.reason,(errors.get(r.reason)??0)+1);
     statuses.push(metadata);
     const {release,...data}=r;
     return {day:state.day,id:r.id,name:m.name,...data,...metadata};
   });
-  series.push(line(state,rows));
-  const retained=series.slice(-365);
+  const retained=appendDay(series,line(state,rows));
   const count=fn=>coverage.filter(fn).length;
   const info={day:state.day,days:retained.length,attempted:100,
     directOk:count(x=>x.status==='ok'),releaseOk:count(x=>x.releaseStatus==='ok'),
@@ -194,7 +219,7 @@ function main() {
     'Metadata only: '+info.metadataOnly+'. Neither reading: '+info.neither+'. Version mismatches: '+info.mismatches+'.',
     'Release fingerprint changes: '+info.releaseChanges+'. Stored days: '+info.days+'.','',
     'Direct errors: '+([...errors].map(([k,n])=>'`'+k+'` × '+n).join(', ')||'none')+'.',
-    'Metadata errors: '+info.releaseErrors+'. Release metadata does not establish a tool catalog.',''
+    'Metadata errors: '+info.releaseErrors+' (`metadata_unavailable`). Release metadata does not establish a tool catalog.',''
   ].join('\n'));
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)) {

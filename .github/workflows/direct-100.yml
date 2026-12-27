@@ -4,8 +4,8 @@ on:
     - cron: '27 1 * * *'
   workflow_dispatch:
   push:
-    branches: ['observatory/direct-100']
-    paths: ['observatory/**']
+    branches: ['main']
+    paths: ['observatory/members.json']
 permissions:
   contents: read
 concurrency:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   collect:
-    if: github.repository == 'Paraphern/rugsnare' && (github.ref == 'refs/heads/main' || (github.event_name == 'push' && github.ref == 'refs/heads/observatory/direct-100'))
+    if: github.repository == 'Paraphern/rugsnare' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -69,6 +69,11 @@ jobs:
         run: python3 observatory/previous.py
       - run: node observatory/summarize.mjs
       - run: node observatory/series.mjs
+      - name: Record within-day reproducibility separately
+        run: |
+          if node -e "process.exit(require('./direct/report.json').summary.retry ? 0 : 1)"; then
+            node observatory/repeat.mjs previous/latest.json parts > direct/repeat.json
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: rugsnare-direct-100

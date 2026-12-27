@@ -73,9 +73,16 @@ class RestoreTests(unittest.TestCase):
 
     def test_skip_fork_event_path(self):
         self.rows = [run(9, event='pull_request'), run(8, head_repository={'full_name': 'other/fork'}),
-                     run(7, path='other.yml'), run(6, p.PILOT)]
+                     run(7, path='other.yml'), run(6, p.PILOT, head_sha=p.PILOT_SHA)]
         self.restore()
         self.assertEqual(self.downloaded, [6])
+
+    def test_no_unknown_pilot_bootstrap(self):
+        for rows in ([], [run(6, p.PILOT)]):
+            self.rows = rows
+            with self.assertRaises(ValueError):
+                self.restore()
+            self.assertFalse(self.downloaded)
 
     def test_pilot_never_uses_main(self):
         self.env['GITHUB_REF'] = 'refs/heads/' + p.PILOT

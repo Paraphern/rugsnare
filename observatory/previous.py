@@ -13,9 +13,10 @@ import zipfile
 REPO = 'Paraphern/rugsnare'
 WORKFLOW = '.github/workflows/direct-100.yml'
 PILOT = 'observatory/direct-100'
+PILOT_SHA = 'd02bddeadfa4c268dcabfc4abd8ee7c93d452f4a'
 NAME = 'rugsnare-direct-100'
 LIMIT = 64 * 1024**2
-EVENTS = {'main': {'schedule', 'workflow_dispatch'}, PILOT: {'push'}}
+EVENTS = {'main': {'schedule', 'workflow_dispatch', 'push'}, PILOT: {'push'}}
 
 
 def check(condition, reason):
@@ -127,6 +128,7 @@ def restore(env, get=api, directory=Path('previous')):
     run = find_prior(current, branch, get)
     if run is None and branch == 'main':
         run = find_prior(current, PILOT, get)
+        check(run and run['head_sha'] == PILOT_SHA, 'missing or unexpected bootstrap')
     if run is None:
         print('No prior successful trusted run. Establishing initial state.')
         return
