@@ -1,0 +1,57 @@
+name: Check RugSnare history and direct panel compatibility
+on:
+  push:
+    branches: ['observatory/history-check']
+    paths: ['.github/workflows/verify-history.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            observatory
+            product/src
+            drift-feed
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node --test observatory/*.test.mjs observatory/scale/*.test.mjs observatory/scale/shapes/*.test.mjs
+      - run: python3 -B -m unittest discover -s observatory
+      - run: python3 -B -m unittest discover -s observatory/scale
+      - run: python3 -B -m unittest discover -s observatory/scale/archive
+      - name: Verify the original expansion artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import sys, json
+          from pathlib import Path
+          sys.path.insert(0,'observatory/scale')
+          import previous as p
+          run=p.api('runs/52098911942')
+          assert p.trusted(run,1395562225) and run['head_sha']=='3b0493e8211f6437a054a3b09e7b5bdafa690503'
+          state, series=p.download(run,p.api)
+          assert json.loads(state)['digest']=='3fce20abca0b6be45f562d719380f8d2336a70e7081143eb43c8b7f1ac404ecc'
+          Path('prior.json').write_bytes(state)
+          Path('history.jsonl').write_bytes(series)
+          PY
+      - name: Check idempotence of the existing 900-profile state
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          import {aggregate} from './observatory/scale/history.mjs';
+          import {roster} from './observatory/scale/collect.mjs';
+          const prior=JSON.parse(readFileSync('prior.json'));
+          const day=JSON.parse(readFileSync('history.jsonl'));
+          const rows=roster().map(x=>prior.members[x.id].last);
+          assert.equal(day.digest,prior.digest);
+          assert.equal(aggregate(prior,rows,prior.day).digest,prior.digest);
+          assert.equal(rows.reduce((n,x)=>n+x.tools.length,0),23692);
+          JS
