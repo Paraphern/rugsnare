@@ -1,0 +1,38 @@
+name: RugSnare archive replay
+on:
+  push:
+    branches: ['observatory/archive-900']
+    paths: ['observatory/scale/archive/**']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [20, 21]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            observatory
+            product/src
+            drift-feed
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: node --test observatory/contract.test.mjs
+      - name: Stream pinned public records and select panel digests
+        run: python3 observatory/scale/archive/extract.py ${{ matrix.edition }}
+      - name: Recompute RugSnare field fingerprints
+        run: node observatory/scale/archive/project.mjs ${{ matrix.edition }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: replay-${{ matrix.edition }}
+          path: archive-*.jsonl
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
