@@ -57,7 +57,25 @@ function setup(t, scenario, single = false) {
     flags.push('--target-mode', 'enforce');
   }
   flags.push('--', process.execPath, ...args);
-  const run = input => spawnSync(process.execPath, flags, { cwd, encoding: 'utf8', input, timeout: 10000 });
+  // This integration test starts two Node processes and uses signed local
+  // state. Shared CI runners can stall under parallel filesystem load.
+  // Keep a finite watchdog, but do not confuse slow scheduling with failure
+  // of the disconnect assertions. Capture enough context if it really hangs.
+  const run = input => {
+    const started = Date.now();
+    const result = spawnSync(process.execPath, flags, {
+      cwd, encoding: 'utf8', input, timeout: 30000, killSignal: 'SIGKILL',
+    });
+    if (result.error) {
+      const elapsed = Date.now() - started;
+      const effects = join(cwd, 'effects');
+      const writes = fs.existsSync(effects) ? fs.statSync(effects).size : 0;
+      assert.fail(`STDIO test subprocess failed: ${result.error.code || result.error.message}; ` +
+        `elapsed=${elapsed}ms, status=${result.status}, signal=${result.signal}, ` +
+        `fixture writes=${writes}, complete replies=${(result.stdout || '').split('\n').length - 1}`);
+    }
+    return result;
+  };
   return { cwd, flags, run };
 }
 
