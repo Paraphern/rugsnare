@@ -1,0 +1,152 @@
+name: Finalize verified release 1.10.1
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: finalize-1.10.1
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'Paraphern/rugsnare' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Fetch from npm with a fresh cache, verify the artifact and test the CLI
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          cd "$work"
+          export npm_config_cache="$work/cache"
+          export npm_config_registry=https://registry.npmjs.org/
+          for attempt in {1..72}; do
+            if [[ "$(npm view rugsnare@latest version --prefer-online --fetch-retries=1)" == 1.10.1 ]]; then break; fi
+            sleep 10
+          done
+          test "$(npm view rugsnare@latest version --prefer-online)" = 1.10.1
+          for attempt in 1 2 3 4 5; do
+            if npm pack rugsnare@1.10.1 --ignore-scripts --prefer-online --fetch-retries=1 --loglevel=error; then break; fi
+            sleep 15
+          done
+          echo "624871db45cd10623d84088950ab197bdb6ba133db61ef861ef6b84802c94214  rugsnare-1.10.1.tgz" | sha256sum -c -
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 6 "$npm_config_registry"-/npm/v1/attestations/rugsnare@1.10.1 -o attestations.json
+          jq -er '.attestations[] | select(.predicateType=="https://slsa.dev/provenance/v1") | .bundle.dsseEnvelope.payload' attestations.json | base64 --decode > provenance.json
+          jq -e --arg sha "$RELEASE_SHA" --arg digest "$(sha512sum rugsnare-1.10.1.tgz | cut -d' ' -f1)" '
+            .subject == [{name:"pkg:npm/rugsnare@1.10.1",digest:{sha512:$digest}}] and
+            .predicate.buildDefinition.externalParameters.workflow.repository == "https://github.com/Paraphern/rugsnare" and
+            .predicate.buildDefinition.externalParameters.workflow.path == ".github/workflows/npm-provenance.yml" and
+            .predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit == $sha
+          ' provenance.json
+          npm install --ignore-scripts --offline --no-audit --no-fund ./rugsnare-1.10.1.tgz
+          node_modules/.bin/rugsnare --version | grep -Fx 'rugsnare 1.10.1'
+          for attempt in {1..10}; do
+            if node_modules/.bin/rugsnare verify ./rugsnare-1.10.1.tgz --version 1.10.1 > verified.txt; then break; fi
+            sleep 10
+          done
+          grep -Fx 'VERIFIED rugsnare@1.10.1 via Sigstore and npm' verified.txt
+          grep -Fx "source https://github.com/Paraphern/rugsnare/commit/$RELEASE_SHA" verified.txt
+          grep -Fx "sha512 $(sha512sum rugsnare-1.10.1.tgz | cut -d' ' -f1)" verified.txt
+  release:
+    needs: verify
+    if: github.repository == 'Paraphern/rugsnare' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Paraphern/rugsnare
+      RELEASE_SHA: ${{ github.sha }}
+      TAG: v1.10.1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify published bytes before creating immutable tag
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://registry.npmjs.org/rugsnare/latest -o /tmp/version.json
+          jq -e '.version=="1.10.1" and .name=="rugsnare"' /tmp/version.json
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 4 https://registry.npmjs.org/rugsnare/-/rugsnare-1.10.1.tgz -o rugsnare-1.10.1.tgz
+          test "sha512-$(openssl dgst -sha512 -binary rugsnare-1.10.1.tgz | openssl base64 -A)" = "$(jq -r '.dist.integrity' /tmp/version.json)"
+          echo "624871db45cd10623d84088950ab197bdb6ba133db61ef861ef6b84802c94214  rugsnare-1.10.1.tgz" | sha256sum -c -
+          curl -fsSL https://registry.npmjs.org/rugsnare/latest | jq -e '.version=="1.10.1"'
+          tar -xzf rugsnare-1.10.1.tgz
+          node package/src/cli.js --version | grep -Fx "rugsnare 1.10.1"
+          gh api "repos/$GH_REPO/commits/$RELEASE_SHA" --jq .sha | grep -Fx "$RELEASE_SHA"
+          if ! gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/tmp/tag.json 2>/dev/null; then
+            gh api --method POST "repos/$GH_REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$RELEASE_SHA" >/dev/null
+            gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/tmp/tag.json
+          fi
+          jq -e --arg sha "$RELEASE_SHA" '.object.type=="commit" and .object.sha==$sha' /tmp/tag.json
+      - name: Build and verify desktop extension
+        run: |
+          python3 -I tools/build-mcpb.py
+          python3 -I tools/verify-mcpb.py
+          echo "83da229f09da0db1ecf1e11430739ccfc69810113fa9e29fabdcfe325e00a2af  site/download/rugsnare-1.10.1.mcpb" | sha256sum -c -
+      - name: Create GitHub release from verified source
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" rugsnare-1.10.1.tgz site/download/rugsnare-1.10.1.mcpb --verify-tag --title "RugSnare 1.10.1" --notes-file docs/release-notes-1.10.1.md --latest
+          fi
+          gh release view "$TAG" --json tagName,isDraft,url
+          gh api "repos/$GH_REPO/releases/tags/$TAG" > /tmp/metadata.json
+          jq -e '.tag_name=="v1.10.1" and .draft==false and .prerelease==false and
+            any(.assets[]; .name=="rugsnare-1.10.1.tgz" and .digest=="sha256:624871db45cd10623d84088950ab197bdb6ba133db61ef861ef6b84802c94214") and
+            any(.assets[]; .name=="rugsnare-1.10.1.mcpb" and .digest=="sha256:83da229f09da0db1ecf1e11430739ccfc69810113fa9e29fabdcfe325e00a2af")' /tmp/metadata.json
+      - name: Download both public assets without credentials
+        env:
+          GH_TOKEN: ''
+        run: |
+          set -euo pipefail
+          for ext in tgz mcpb; do
+            curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 "https://github.com/Paraphern/rugsnare/releases/download/$TAG/rugsnare-1.10.1.$ext" -o "/tmp/public.$ext"
+          done
+          cmp /tmp/public.tgz rugsnare-1.10.1.tgz
+          cmp /tmp/public.mcpb rugsnare.mcpb
+          python3 -I tools/verify-mcpb.py /tmp/public.mcpb
+  registry:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Validate published manifest and install pinned publisher
+        run: |
+          set -euo pipefail
+          jq -e '.name=="io.github.Paraphern/rugsnare" and .version=="1.10.1" and .packages[0].version=="1.10.1"' server.json
+          curl --fail --silent --show-error --location -o mcp-publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.7/mcp-publisher_linux_amd64.tar.gz
+          echo "00b21004149a4ce66f0782508ae4a2bce67d1bea395a8da0bd8028159fb59579  mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf mcp-publisher.tar.gz mcp-publisher
+          ./mcp-publisher validate server.json
+      - name: Publish exact 1.10.1 manifest to official MCP Registry
+        run: |
+          set -euo pipefail
+          url='https://registry.modelcontextprotocol.io/v0.1/servers/io.github.Paraphern%2Frugsnare/versions/1.10.1'
+          status=$(curl -sS --retry 3 -o registry.json -w '%{http_code}' "$url")
+          if [[ "$status" == 404 ]]; then
+            ./mcp-publisher login github-oidc
+            ./mcp-publisher publish server.json
+          elif [[ "$status" != 200 ]]; then
+            echo "Registry HTTP $status"
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 6 "$url" -o registry.json
+          jq -e '(.server // .) | .name=="io.github.Paraphern/rugsnare" and .version=="1.10.1" and .packages[0].version=="1.10.1"' registry.json
+          echo "MCP REGISTRY 1.10.1 VERIFIED"

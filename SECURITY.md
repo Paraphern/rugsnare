@@ -1,8 +1,21 @@
 # RugSnare Security & Release Signing
 
+## Verify a release
+
+Starting with 1.10.1, the default check verifies the npm archive against npm signatures and Sigstore provenance. Use an independently trusted RugSnare 1.10.1 installation and a trusted npm CLI installed alongside Node.js. The check needs internet access and npm support for `npm audit signatures --json --include-attestations`.
+
+```sh
+npm pack rugsnare@1.10.1 --ignore-scripts --registry=https://registry.npmjs.org/
+rugsnare verify rugsnare-1.10.1.tgz --version 1.10.1
+```
+
+Check the exact package, version and SHA-512 against the signed statements. Expect `Paraphern/rugsnare` and `.github/workflows/npm-provenance.yml` on `refs/heads/main`. Stop on any nonzero exit. The [verification guide](docs/release-verification-1.10.1.md) includes first-installation checks, the source revision check and separate SHA-256 values for the npm archive and MCPB extension. Only the npm archive is covered by the npm attestations.
+
+For releases with a published [ReleaseLog entry](docs/release-verification-1.7.2.md), use `--chain base` explicitly. For legacy testnet entries use `--chain base-sepolia`. There is no automatic fallback between Sigstore and Base. Release verification is separate from checking your project's signed MCP tool pins.
+
 ## Release signing key
 
-RugSnare releases are signed with a dedicated signing-only Ed25519 OpenPGP key.
+For historical releases that provide a detached OpenPGP signature, use the dedicated signing-only Ed25519 key. Compare the full fingerprint before relying on the signature.
 
 ```
 Fingerprint: 8728 9542 A1FB 9A9A EA60  974B EEEA D334 8C93 D91E
@@ -11,22 +24,10 @@ Created:     2026-09-29
 Type:        ed25519, sign-only, no expiry
 ```
 
-This fingerprint is published in three independent places — this file (GitHub),
-the ENS text records of the project name, and the genesis transaction of the
-on-chain ReleaseLog contract. If any two disagree, treat the release as
-compromised and report it.
+Check available historical records against this fingerprint, including the `FingerprintPublished` event described in the [ReleaseLog history](contracts/releaselog/DEPLOY.md). Report any discrepancy. To verify an accompanying signature, replace `X.Y.Z` with the release version after importing the trusted public key.
 
-## Verify a release
-
-```bash
-# 1) against the on-chain pin (recommended once ReleaseLog is deployed):
-rugsnare verify rugsnare-<version>.tgz --version <version> \
-  --contract 0x<ReleaseLog address> --chain base
-
-# 2) classic OpenPGP:
-curl -sSLO https://github.com/Paraphern/rugsnare/releases/download/<tag>/rugsnare-<version>.tgz.sig
-gpg --verify rugsnare-<version>.tgz.sig rugsnare-<version>.tgz
-# expected: "Good signature from RugSnare Releases <releases@rugsnare.com>"
+```sh
+gpg --verify rugsnare-X.Y.Z.tgz.sig rugsnare-X.Y.Z.tgz
 ```
 
 ## Public key

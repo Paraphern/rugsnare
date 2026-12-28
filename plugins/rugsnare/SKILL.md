@@ -9,8 +9,10 @@ Tool descriptions are instructions your agent obeys. When an MCP server changes 
 
 ## What to do
 
-1. **Pin**: `npx rugsnare scan --config <mcp-config>` - hashes every approved tool contract (name + description + inputSchema, sha-256) into `.rugsnare/pins.json`. Show the user the per-server tool counts and get confirmation before committing.
-2. **Gate**: `npx rugsnare diff --config <mcp-config>` - exits 1 when any contract changed. Run it in CI on every PR.
+[Verify the npm release](https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/release-verification-1.10.1.md) before first use. Check existing pins with the previous CLI and follow the [migration guide](https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/MIGRATION.md) before switching versions. Review each server command before scanning. A scan can start local programs.
+
+1. **Pin**: `npx --yes rugsnare@1.10.1 scan --config <mcp-config>` - hashes every approved tool contract (name + description + inputSchema, sha-256) into `.rugsnare/pins.json`. Show the user the per-server tool counts and get confirmation before committing.
+2. **Gate**: `npx --yes rugsnare@1.10.1 diff --config <mcp-config>` - exits 1 when any contract changed. Run it in CI on every PR.
 3. **Interpret findings by direction**:
    - BREAKING - tightened (new required params, narrowed types, new limits): old callers may now fail validation
    - LOOSENED - constraints dropped, required became optional
@@ -26,6 +28,6 @@ This plugin also serves rugsnare's read-only MCP server (`drift_feed_status`, `p
 
 ## Rules
 
-- Never edit `.rugsnare/pins.json` by hand; re-pin only with `rugsnare approve <server>` after a human accepts the new contract.
+- Never edit `.rugsnare/pins.json` by hand. Review a `POLICY` result before changing any baseline. Use the documented approval process after a human accepts a contract change.
 - Never pin a config the user did not name. The pins are the trust anchor.
-- Pins contain no secrets (names, descriptions, hashes only) - safe to commit.
+- Review pins for private data before committing. For signed pins, commit the signature and public key with the pins. Keep private keys, local logs and review journals out of Git.

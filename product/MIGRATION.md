@@ -1,4 +1,10 @@
-# RugSnare 1.10.0 migration and rollback
+# RugSnare 1.10.1 migration and rollback
+
+## Upgrade from 1.10.0
+
+A bare `verify FILE --version VERSION` now verifies an npm archive with Sigstore. Update scripts that require a specific on-chain pin to pass `--chain base` or `--chain base-sepolia`. Explicit RPC or contract options still select ReleaseLog. If evidence is unavailable, the command exits 2 without querying another source. Keep a trusted verifier separate from the archive you intend to verify. See [release verification](https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/release-verification-1.10.1.md).
+
+This patch does not change MCP approval rules. The policy identifier includes the release version, so an existing project can still report POLICY. With writers stopped, back up the entire project including keys and external checkpoints. Check the original configuration with the previous CLI. With 1.10.1, run `migrate check` and `migrate backup`, save the backup ID separately, review the original server builds and launch settings, then scan on the trusted signing machine. Verify the signature and run `diff` before restarting. For rollback, retain the previous executable and follow the steps below. Review or carry forward all active holds and revocations.
 
 The `review archive` command is read-only and optional. It has a distinct report format. Check `comparability` before using its rows. A partial result identifies conflicting names without picking a definition. The new optional `definitionComparison` field accounts for exact variants independently of name ambiguity. `review archive PAIR.json indexed` also provides source positions. A complete variant comparison never lifts a conflict. Continue to use the strict upgrade command for existing automation. No change to signed policy, live discovery or migration is required.
 

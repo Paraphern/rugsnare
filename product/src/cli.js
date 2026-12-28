@@ -84,7 +84,7 @@ Usage:
                                                          leaked secrets - redacted screen-only output; exit 1 = HIGH
   rugsnare vault set <NAME> [VALUE] | get | list | rm   secret vault: model sends {{VAULT:NAME}}, proxy injects
                                                          the real value to the server and scrubs it from results
-  rugsnare verify <file> --version <v> --contract <0x...> [--chain base|base-sepolia] [--rpc <url>]
+  rugsnare verify <file> --version <v> [--sigstore | --chain base|base-sepolia]  see verify --help
   rugsnare report [--live] [--json]   fleet inventory (never exits 1)
   rugsnare version                   print the running version
   rugsnare doctor                    inspect settings, approvals and local audit records offline
@@ -131,8 +131,8 @@ Usage:
   rugsnare receipts verify [--pub <pem>]                 check the chain; exit 1 = tampered
   rugsnare receipts export                               auditor dossier (md + json, AAT -05 fields)
 
-verify: checks a local release artifact against the on-chain ReleaseLog pin
-        (https only; non-public RPC hosts are refused).
+verify: checks npm release provenance via Sigstore by default. Explicit chain,
+        contract or RPC options select ReleaseLog. No automatic fallback.
 
 Files (all local, gitignore .rugsnare/ or commit pins.json deliberately):
   .rugsnare/pins.json     pin store
@@ -1197,23 +1197,38 @@ function cmdInit() {
   console.log('\nNext: rugsnare scan   -> baseline pins\n     rugsnare diff    -> check for drift (exit 1 = fail the build)');
 }
 
-async function cmdVerify(flags) {
-  const file = flags._[0];
-  // Base Mainnet is the default since 1.0.1 (the operational pin chain,
-  // 1.0.0+); Sepolia stays reachable via --chain base-sepolia. The default
-  // was accidentally left on sepolia and a bare `verify` queried the test
-  // chain - a false "not pinned" for every real release (found verifying
-  // 1.3.0 itself).
-  const { version, chain = 'base', rpc } = flags;
-  const rpcUrl = rpc ?? DEFAULT_RPCS[chain];
-  const contract = flags.contract ?? DEFAULT_CONTRACTS[chain];
-  if (!file || !version) {
-    console.error('Usage: rugsnare verify <file> --version <v> [--chain base|base-sepolia] [--contract <0x...>] [--rpc <url>]');
-    process.exit(2);
+async function cmdVerify(argv) {
+  const { verifyHelp, verifyOptions, verifySigstore } = await import('./release-verification.js');
+  if (argv.length === 1 && ['--help', '-h', 'help'].includes(argv[0])) {
+    console.log(verifyHelp);
+    return;
   }
+  const flags = verifyOptions(argv);
+  const { file, version, chain = 'base', rpc } = flags;
+  if (!flags.onchain) {
+    let result;
+    try {
+      result = await verifySigstore({ file, version });
+    } catch (error) {
+      logEvent({ kind: 'verify', method: 'sigstore', file, version, verdict: 'error' });
+      throw error;
+    }
+    logEvent({ kind: 'verify', method: 'sigstore', file, version, verdict: result.verdict });
+    if (result.verdict === 'verified') {
+      console.log(`VERIFIED rugsnare@${version} via Sigstore and npm`);
+      console.log(`source https://github.com/Paraphern/rugsnare/commit/${result.commit}`);
+      console.log(`sha512 ${result.local}`);
+    } else {
+      console.error(`MISMATCH rugsnare@${version}: local SHA-512 ${result.local} differs from signed ${result.expected}`);
+      process.exitCode = 1;
+    }
+    return;
+  }
+  const rpcUrl = rpc ?? (Object.hasOwn(DEFAULT_RPCS, chain) ? DEFAULT_RPCS[chain] : undefined);
+  const contract = flags.contract ?? (Object.hasOwn(DEFAULT_CONTRACTS, chain) ? DEFAULT_CONTRACTS[chain] : undefined);
   if (!rpcUrl) { console.error(`Unknown chain "${chain}". Pass --rpc <https url> or use base|base-sepolia.`); process.exit(2); }
   if (!contract) { console.error(`No default ReleaseLog contract for chain "${chain}" - pass --contract <0x...>.`); process.exit(2); }
-  console.log(`verifying ${file}\n  version:  ${version}\n  contract: ${contract}\n  rpc:      ${rpcUrl}`);
+  console.log(`verifying ${file}\n  version:  ${version}\n  contract: ${contract}\n  rpc:      ${new URL(rpcUrl).origin}`);
   const result = await verifyArtifact({ file, rpc: rpcUrl, contract, version });
   logEvent({ kind: 'verify', file, version, verdict: result.verdict });
   // Exit via exitCode + drained loop: calling process.exit() while an undici
@@ -2403,6 +2418,7 @@ async function cmdHook(flags) {
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
+  if (cmd === 'verify') return cmdVerify(rest);
   if (cmd === 'change') {
     const { changeCommand } = await import('./change-command.js');
     return changeCommand(rest, {readServersFromConfigFile, requireOriginalServer});
@@ -2488,7 +2504,6 @@ rugsnare doctor --runtime --name SERVER [options] --url URL
     case 'unpin': return cmdUnpin(flags, flags._[0]);
     case 'audit': return cmdAudit(flags);
     case 'vault': return cmdVault(flags);
-    case 'verify': return cmdVerify(flags);
     case 'canary': {
       const sub = flags._[0]; // main() already stripped 'canary' itself
       if (sub === 'replay') return cmdCanaryReplay(flags);

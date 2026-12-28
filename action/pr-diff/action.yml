@@ -1,5 +1,5 @@
 name: 'RugSnare PR diff'
-description: 'Post a human-readable diff of MCP tool contracts (tools, prompts, resources) on pull requests: reviewers see the changed words, not hashes.'
+description: 'Show changes to MCP tools, prompts, and resources in pull requests with a human-readable contract diff.'
 branding:
   icon: 'shield'
   color: 'orange'
@@ -15,7 +15,7 @@ inputs:
   rugsnare-ref:
     description: 'Which rugsnare version to run (used when use-workspace is false); pinned to a release tag, bump deliberately'
     required: false
-    default: 'v1.6.0'
+    default: 'v1.10.1'
   use-workspace:
     description: 'Use the rugsnare copy already present in the calling repository (for the rugsnare repo itself); default false = self-checkout'
     required: false

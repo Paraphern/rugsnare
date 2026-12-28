@@ -10,6 +10,8 @@ Chrome DevTools MCP 1.13.0 and 1.14.0 both listed 33 tools. Three input schemas 
 
 [Browse public scan reports](https://rugsnare.com/scans) or [run the two-server demo](repro/1mcp/README.md). If a report helped you review an upgrade, star RugSnare on GitHub to find it again.
 
+**[Version 1.10.1](https://github.com/Paraphern/rugsnare/releases/tag/v1.10.1)** · `rugsnare verify` now checks npm signatures and Sigstore provenance by default. Base is optional for releases with an on-chain record. [Verify the archive](#verify-the-npm-archive) · [Upgrade from 1.10.0](docs/1.10.1.md#upgrade-an-existing-project)
+
 **[Version 1.10.0](https://github.com/Paraphern/rugsnare/releases/tag/v1.10.0)** · Review and approve a change to one tool at a time. Keep a returning tool on hold across restarts with a protected checkpoint. Compare repeated tool definitions offline without granting access. [Try the worked example](docs/1.10.0.md) · [Upgrade and rollback guide](product/MIGRATION.md)
 
 **Version 1.8.0** · Restrict a tool to a verified workspace ID, see why a call stopped and decide when it is safe to retry. Target checks are off by default. [Setup and troubleshooting](docs/target-binding.md) · [Upgrade checks and test results](repro/upgrade-180/README.md)
@@ -24,7 +26,7 @@ Reviewing an upgrade? Share the public repository or npm package and the two ver
 
 ## Review client impact before upgrading
 
-Run `npx --yes rugsnare@1.10.0 impact reviewed.json candidate.json examples.json`. Compare two saved tools/list results with your own example requests and responses, offline. The JSON report identifies which request the candidate rejects and which response an existing strict reader would reject. [Run the four-example pilot](repro/client-impact).
+Run `npx --yes rugsnare@1.10.1 impact reviewed.json candidate.json examples.json`. Compare two saved tools/list results with your own example requests and responses, offline. The JSON report identifies which request the candidate rejects and which response an existing strict reader would reject. [Run the four-example pilot](repro/client-impact).
 
 ## Install with Homebrew
 
@@ -42,13 +44,13 @@ Run `rugsnare scan` and `rugsnare diff` from your project. Homebrew installs Nod
 Use Node.js 18 or newer. From a project with a trusted MCP configuration, run the following commands. Replace `.mcp.json` with the path to your client's configuration. For a local stdio entry, scanning starts the server command in that file.
 
 ```sh
-npx --yes rugsnare@1.10.0 scan --config .mcp.json
-npx --yes rugsnare@1.10.0 diff --config .mcp.json
+npx --yes rugsnare@1.10.1 scan --config .mcp.json
+npx --yes rugsnare@1.10.1 diff --config .mcp.json
 ```
 
-Run the first command once you have reviewed the server. Inspect `.rugsnare/pins.json` for private data before committing. A new project without a signing key starts with unsigned pins. For [signed pins](docs/1.10.0.md#sign-the-first-baseline), commit `pins.json`, `pins.sig` and `pins.pub.pem` together. Keep the private key local. Use the second command for subsequent checks. An unchanged listing exits with code 0. A detected change exits with code 1. If the change is intentional, review the diff before approving the updated baseline.
+Run the first command once you have reviewed the server. Inspect `.rugsnare/pins.json` for private data before committing. A new project without a signing key starts with unsigned pins. For [signed pins](docs/1.10.1.md#sign-the-first-baseline), commit `pins.json`, `pins.sig` and `pins.pub.pem` together. Keep the private key local. Use the second command for subsequent checks. An unchanged listing exits with code 0. A detected change exits with code 1. If the change is intentional, review the diff before approving the updated baseline.
 
-Upgrading from 1.8.0? Compare with the previous CLI first. A `POLICY` result with 1.10.0 means the verifier changed. Back up the project and review every server before replacing the baseline. Follow the [upgrade and rollback guide](product/MIGRATION.md).
+Already have pins? Run `diff` with the previous CLI first, even when upgrading from 1.10.0. A `POLICY` result means the verifier changed and the server comparison has yet to run. Back up the project and review every server before replacing the baseline. Follow the [upgrade and rollback guide](product/MIGRATION.md).
 
 For a first run without configuring a third-party service, the [control fixtures](corpus/atr-static/README.md) demonstrate two cases. Making a calendar argument mandatory and removing an allowed value triggers drift. Reordering JSON object keys in the notes tool stays clean.
 
@@ -59,17 +61,19 @@ After committing the baseline, add these steps to a workflow job with access to 
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: Paraphern/rugsnare/.github/actions/diff@5337f0625ccf6b60141a1661fea6f7c577ca0b7a
+  - uses: Paraphern/rugsnare/.github/actions/diff@ace485ad0785cab3918cac4bdde767dcc643114c
     with:
       config: .mcp.json
-      version: '1.10.0'
+      version: '1.10.1'
 ```
 
 The `version` input selects the npm CLI. See the [Action definition](.github/actions/diff/action.yml) for filtering, SARIF output and badge options.
 
+For a comment summarizing changes to tools, prompts and resources, see the [PR-diff Action](action/pr-diff). Use `Paraphern/rugsnare/action/pr-diff@v1.10.1` with `rugsnare-ref: v1.10.1`. Its summary includes prompt and resource changes even when every tool stays the same.
+
 ## Use RugSnare from an MCP client
 
-Desktop clients with MCPB support can install the [RugSnare 1.10.0 extension](https://github.com/Paraphern/rugsnare/releases/download/v1.10.0/rugsnare-1.10.0.mcpb). Its SHA-256 is `8c1dfe6efe1adcff3a6a9948d85fd9d84ec29c9d728ea2a74114a2e599ed84b5`.
+Desktop clients with MCPB support can install the [RugSnare 1.10.1 extension](https://github.com/Paraphern/rugsnare/releases/download/v1.10.1/rugsnare-1.10.1.mcpb). Check the extension separately. Its SHA-256 is `83da229f09da0db1ecf1e11430739ccfc69810113fa9e29fabdcfe325e00a2af`. The npm attestations cover only the npm archive.
 
 For a client that supports stdio MCP servers, add this entry.
 
@@ -78,7 +82,7 @@ For a client that supports stdio MCP servers, add this entry.
   "mcpServers": {
     "rugsnare": {
       "command": "npx",
-      "args": ["--yes", "rugsnare@1.10.0", "mcp"]
+      "args": ["--yes", "rugsnare@1.10.1", "mcp"]
     }
   }
 }
@@ -117,14 +121,20 @@ A diff identifies a change in the contract exposed to the client. For example, a
 
 ## Verify the npm archive
 
-[Verify 1.10.0](https://rugsnare.com/pin1100) · [Source and checksums](docs/release-verification-1.10.0.md) · [Verify 1.8.0](https://rugsnare.com/pin180) · [Verify 1.7.3](https://rugsnare.com/pin173) · [Earlier Base record for 1.7.2](docs/release-verification-1.7.2.md).
+Use a trusted copy of RugSnare 1.10.1 in an empty directory. First install? Follow the [independent npm checks](docs/release-verification-1.10.1.md#first-installation) before running downloaded code.
 
 ```sh
-npm pack rugsnare@1.10.0 --ignore-scripts --registry=https://registry.npmjs.org/
-sha256sum rugsnare-1.10.0.tgz
+npm pack rugsnare@1.10.1 --ignore-scripts --registry=https://registry.npmjs.org/
+rugsnare verify rugsnare-1.10.1.tgz --version 1.10.1
 ```
 
-The npm archive for 1.10.0 has SHA-256 `7ec13e3a7b1c435d0746acb1165b2f6a0c74c61dd0cd9e7da83d2a689aee90bb`. [npm attestations](https://registry.npmjs.org/-/npm/v1/attestations/rugsnare@1.10.0) · [Release source](https://github.com/Paraphern/rugsnare/tree/v1.10.0)
+The check needs internet access and a trusted npm CLI bundled with Node.js that supports `npm audit signatures --json --include-attestations` (for example, Node.js 24 with npm 11.21.3). RugSnare compares the local SHA-512 with the signed npm publication and Sigstore provenance for this package, version and GitHub workflow. The archive stays local and is never executed by the check.
+
+Use `--chain base` explicitly to check a [recorded release](docs/release-verification-1.7.2.md). Verification never switches methods on failure. In CI, accept only exit code 0.
+
+The npm archive for 1.10.1 has SHA-256 `624871db45cd10623d84088950ab197bdb6ba133db61ef861ef6b84802c94214`. [Verification guide](https://rugsnare.com/pin1101) · [Source and checksums](docs/release-verification-1.10.1.md) · [npm attestations](https://registry.npmjs.org/-/npm/v1/attestations/rugsnare@1.10.1) · [Release source](https://github.com/Paraphern/rugsnare/tree/v1.10.1)
+
+Earlier releases · [1.10.0](https://rugsnare.com/pin1100) · [1.8.0](https://rugsnare.com/pin180) · [1.7.3](https://rugsnare.com/pin173)
 
 RugSnare has zero npm runtime dependencies. To run the package tests from a checkout, use `cd product && npm test`.
 

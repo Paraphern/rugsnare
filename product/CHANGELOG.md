@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.1] - 2026-12-28
+
+- Verify npm archives with npm and Sigstore by default. Check the exact release, GitHub workflow identity and signed SHA-512. Report the source commit.
+- Select optional Base checks explicitly with `--chain base`. Preserve historical Sepolia and custom RPC checks. Fail closed when evidence is unavailable. No automatic fallback.
+- Include prompt-only and resource-only changes in the PR action summary when the list of tools is unchanged.
+- Keep the existing tool approval rules. Review [migration and rollback](MIGRATION.md) before updating the signed baseline.
+
 ## [1.10.0] - 2026-12-28
 
 - Upgrade directly from 1.8.0 after reviewing the verifier policy. This release incorporates the 1.9 release candidates. Back up the entire workspace and read [MIGRATION.md](MIGRATION.md) first.

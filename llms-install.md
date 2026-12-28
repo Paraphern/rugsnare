@@ -20,10 +20,12 @@ RugSnare pins the tool contracts (name + description + inputSchema, sha-256) of 
 
 This procedure is for new projects. If the project already has pins, check them with the current CLI and follow the [upgrade and rollback guide](product/MIGRATION.md) before changing versions. Review all server commands first. A scan can launch them.
 
+Before running package code, follow the [first installation checks](docs/release-verification-1.10.1.md#first-installation). With a trusted RugSnare 1.10.1 and npm installed alongside Node.js, run `rugsnare verify rugsnare-1.10.1.tgz --version 1.10.1` on the downloaded archive. The default Sigstore check needs network access and npm with attestation support. Stop on any nonzero exit. Use `--chain base` only for a separate, explicit check of a published Base record.
+
 In the project that owns the config:
 
 ```bash
-npm install --save-dev --save-exact rugsnare@1.10.0
+npm install --save-dev --save-exact rugsnare@1.10.1
 ```
 
 Pin the exact version. RugSnare's own upgrades are deliberate acts, same discipline it enforces on MCP servers.
@@ -48,7 +50,7 @@ Review the contents for private data before committing. Keep private keys, token
 git add .rugsnare/pins.json
 ```
 
-For signed pins only, also stage the signature and trusted public key. If either is missing from a project that uses signing, stop and check the signing setup. See [first-time signing](docs/1.10.0.md#sign-the-first-baseline) for a new project.
+For signed pins only, also stage the signature and trusted public key. If either is missing from a project that uses signing, stop and check the signing setup. See [first-time signing](docs/1.10.1.md#sign-the-first-baseline) for a new project.
 
 ```bash
 git add .rugsnare/pins.sig .rugsnare/pins.pub.pem
@@ -74,7 +76,7 @@ jobs:
       - run: npx rugsnare diff --config <config-file>
 ```
 
-`diff` exits 1 when any tool's contract changed versus the committed pins, so drift breaks the build until a human re-approves. For a human-readable PR comment instead of a bare failure, use the PR diff Action: `Paraphern/rugsnare/action/pr-diff@v1.10.0` (`rugsnare-ref: v1.10.0`).
+`diff` exits 1 when any tool's contract changed versus the committed pins, so drift breaks the build until a human re-approves. For a human-readable PR comment instead of a bare failure, use the PR diff Action: `Paraphern/rugsnare/action/pr-diff@v1.10.1` (`rugsnare-ref: v1.10.1`).
 
 ## Step 5 - Verify
 
@@ -89,7 +91,7 @@ Expected output: `rugsnare diff: clean`, exit code 0. If you see drift immediate
 RugSnare runs as a read-only MCP server (tools: `drift_feed_status` - public drift data for popular MCP servers; `pins_report` - the local pin store). Add to the user's config if they ask for it:
 
 ```json
-{ "mcpServers": { "rugsnare": { "command": "npx", "args": ["rugsnare@1.10.0", "mcp"] } } }
+{ "mcpServers": { "rugsnare": { "command": "npx", "args": ["--yes", "rugsnare@1.10.1", "mcp"] } } }
 ```
 
 ## Report back to the user

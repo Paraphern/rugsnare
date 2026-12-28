@@ -20,9 +20,11 @@ RugSnare は、ユーザーが承認したすべての MCP サーバーについ
 
 この手順は新規プロジェクト向けです。すでに固定記録がある場合は現在の CLI で照合し、バージョンを変更する前に[移行とロールバックの手順](product/MIGRATION.md)を確認してください。スキャン時にサーバーが起動する場合があるため、事前に起動コマンドを確認してください。
 
+パッケージのコードを実行する前に、[初回インストール時の検証手順](docs/release-verification-1.10.1.md#first-installation)に従ってください。信頼できる RugSnare 1.10.1 と Node.js に付属する npm を使い、ダウンロードしたファイルに対して `rugsnare verify rugsnare-1.10.1.tgz --version 1.10.1` を実行します。標準の Sigstore 検証には、ネットワーク接続とアテステーションに対応した npm が必要です。終了コードが 0 以外なら作業を停止します。公開済みの Base の記録を別途確認する場合に限り、`--chain base` を指定します。
+
 設定ファイルを管理しているプロジェクト内で、次を実行します。
 
-    npm install --save-dev --save-exact rugsnare@1.10.0
+    npm install --save-dev --save-exact rugsnare@1.10.1
 
 バージョンは正確に固定してください。RugSnare 自体のアップグレードは意図的に判断して行います。これは、RugSnare が MCP サーバーに適用する規律と同じです。
 
@@ -42,7 +44,7 @@ RugSnare は、ユーザーが承認したすべての MCP サーバーについ
 
     git add .rugsnare/pins.json
 
-署名済みの固定記録では、署名と信頼できる公開鍵もステージします。署名を使っているプロジェクトでどちらかが欠けている場合は作業を停止し、署名設定を確認してください。新規プロジェクトでは[初回署名の手順](docs/1.10.0.md#sign-the-first-baseline)を参照してください。
+署名済みの固定記録では、署名と信頼できる公開鍵もステージします。署名を使っているプロジェクトでどちらかが欠けている場合は作業を停止し、署名設定を確認してください。新規プロジェクトでは[初回署名の手順](docs/1.10.1.md#sign-the-first-baseline)を参照してください。
 
     git add .rugsnare/pins.sig .rugsnare/pins.pub.pem
 
@@ -64,7 +66,7 @@ RugSnare は、ユーザーが承認したすべての MCP サーバーについ
           - run: npm ci
           - run: npx rugsnare diff --config <config-file>
 
-コミット済みの固定記録と比べてツールの契約に変更があると、`diff` は終了コード 1 を返します。人が再承認するまでビルドは失敗します。単に失敗させるのではなく、PR に人間が読みやすいコメントを投稿したい場合は、PR diff Action を使用してください：`Paraphern/rugsnare/action/pr-diff@v1.10.0` (`rugsnare-ref: v1.10.0`)。
+コミット済みの固定記録と比べてツールの契約に変更があると、`diff` は終了コード 1 を返します。人が再承認するまでビルドは失敗します。単に失敗させるのではなく、PR に人間が読みやすいコメントを投稿したい場合は、PR diff Action を使用してください：`Paraphern/rugsnare/action/pr-diff@v1.10.1` (`rugsnare-ref: v1.10.1`)。
 
 ## ステップ 5 - 検証
 
@@ -76,7 +78,7 @@ RugSnare は、ユーザーが承認したすべての MCP サーバーについ
 
 RugSnare は読み取り専用の MCP サーバーとして動作します（ツール：`drift_feed_status` - 人気の MCP サーバーに関する公開ドリフトデータ、`pins_report` - ローカルの固定記録）。ユーザーから依頼された場合に限り、ユーザーの設定に追加してください。
 
-    { "mcpServers": { "rugsnare": { "command": "npx", "args": ["rugsnare@1.10.0", "mcp"] } } }
+    { "mcpServers": { "rugsnare": { "command": "npx", "args": ["--yes", "rugsnare@1.10.1", "mcp"] } } }
 
 ## ユーザーへの報告
 
