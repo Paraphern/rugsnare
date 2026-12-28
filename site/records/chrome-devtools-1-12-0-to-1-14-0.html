@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chrome DevTools MCP tool drift · take_screenshot · 1.12.0 to 1.14.0</title>
+  <meta name="description" content="Chrome DevTools MCP 1.12.0 to 1.14.0. An optional boolean lets callers request a transparent background. Compare both take_screenshot snapshots and the published finding.">
+  <link rel="canonical" href="https://rugsnare.com/records/chrome-devtools-1-12-0-to-1-14-0">
+  <link rel="icon" type="image/png" href="/assets/favicon-32.png">
+  <link rel="stylesheet" href="/pin.css">
+  <link rel="stylesheet" href="/records.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <div class="frame mast-inner">
+    <a class="brand" href="https://github.com/Paraphern/rugsnare"><img src="/assets/logo-128.png" width="36" height="36" alt="">RugSnare</a>
+    <nav aria-label="Primary">
+      <a href="/#start">Quick start</a>
+      <a href="/#history">Scan a package</a>
+      <a href="/scans">Archive</a>
+      <a href="https://github.com/Paraphern/rugsnare">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="frame content case">
+  <div class="crumb"><a href="/scans#comparisons">Scan archive</a><span>/</span>Chrome DevTools</div>
+  <div class="intro">
+    <span class="detail-label">chrome-devtools-mcp · Input schema</span>
+    <h1>Screenshots gain a background option</h1>
+    <p>The <code>take_screenshot</code> tool added <code>omitBackground</code>. Its description and required field, <code>pageId</code>, stayed the same.</p>
+  </div>
+  <div class="pin-layout">
+    <section class="panel before" aria-label="Before 1.12.0">
+      <span class="detail-label">Before</span>
+      <h2>1.12.0</h2>
+      <p>The schema listed six properties. It had no <code>omitBackground</code> field and disallowed extra properties.</p>
+      <div class="source">
+        <a href="https://github.com/Paraphern/rugsnare/blob/6f1141b4f27b349174ffae125321fc28a9c42f4b/audits/drift-watch/pins/chrome-devtools@1.12.0.json#L1066">View 1.12.0 snapshot</a>
+        <div class="detail-label">Captured <time datetime="2026-10-24">2026-10-24</time> UTC<br>Tool hash prefix <code>51377d85ae3d1918</code></div>
+      </div>
+    </section>
+    <section class="panel after" aria-label="After 1.14.0">
+      <span class="detail-label">After</span>
+      <h2>1.14.0</h2>
+      <p>The schema lists seven properties. The optional <code>omitBackground</code> boolean applies to PNG and WebP images. The description of the new field excludes JPEG.</p>
+      <div class="source">
+        <a href="https://github.com/Paraphern/rugsnare/blob/6f1141b4f27b349174ffae125321fc28a9c42f4b/audits/drift-watch/pins/chrome-devtools@1.14.0.json#L1102">View 1.14.0 snapshot</a>
+        <div class="detail-label">Captured <time datetime="2026-11-29">2026-11-29</time> UTC<br>Tool hash prefix <code>85ff0edc6e598995</code></div>
+      </div>
+    </section>
+  </div>
+  <section class="review">
+    <h2>What to check before upgrading</h2>
+    <p>Keep the old request shape when supporting both versions. If a client sets <code>omitBackground</code>, first check whether the server advertises it. A tool name and description alone would miss this change.</p>
+  </section>
+  <section class="evidence">
+    <h2>How to verify this comparison</h2>
+    <p>On <time datetime="2026-11-29">29 November 2026</time>, <a href="https://github.com/Paraphern/rugsnare">RugSnare</a> 1.4.3 classified this change as <code>EXPANDED</code>. It was one of 8 findings for this pair of releases. The audit compared fresh stdio listings on Linux with Node.js 24.22.3.</p>
+    <p>The archived snapshots have their own capture dates. Both tool hash prefixes match the published comparison for <code>take_screenshot</code>. These records cover the two stated versions only. They do not establish when the change first appeared, how the server behaved or whether anyone intended harm.</p>
+    <div class="sources">
+      <a href="https://github.com/Paraphern/rugsnare/blob/6f1141b4f27b349174ffae125321fc28a9c42f4b/audits/drift-watch/2026-11-29-diffs.json#L15">Finding in JSON</a>
+      <a href="https://github.com/Paraphern/rugsnare/blob/6f1141b4f27b349174ffae125321fc28a9c42f4b/audits/drift-watch/2026-11-29.md#reading-the-counts">Audit method</a>
+      <a href="/scans#comparisons">All comparisons</a>
+    </div>
+  </section>
+</main>
+<footer class="foot"><div class="frame"><a href="/">Home</a><a href="https://github.com/Paraphern/rugsnare/releases">GitHub releases</a><a href="https://www.npmjs.com/package/rugsnare">npm package</a></div></footer>
+</body>
+</html>

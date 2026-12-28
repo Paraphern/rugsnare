@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which MCP tool drift detector fits your workflow? · RugSnare</title>
+<meta name="description" content="Start with where the decision happens. A saved snapshot can stop a build. To stop a live call, route the client through an enforcement point.">
+<link rel="canonical" href="https://rugsnare.com/guides/mcp-tool-comparison">
+<link rel="icon" href="/assets/favicon-32.png">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast"><div class="wrap headrow">
+<a class="brand" href="https://github.com/Paraphern/rugsnare"><img width="34" height="34" alt="" src="/assets/logo-128.png">RugSnare</a>
+<nav><a href="/">Home</a><a href="/#start">Quick start</a><a href="/scans">Archive</a><a class="git" href="https://github.com/Paraphern/rugsnare">GitHub</a></nav>
+</div></header>
+<main id="main" class="wrap guide-body">
+<article>
+<div class="intro"><span class="kicker">Developer guide · 1.10.1</span>
+<h1>Which MCP tool drift detector fits your workflow?</h1>
+<p>Start with where the decision happens. A saved snapshot can stop a build. To stop a live call, route the client through an enforcement point.</p></div>
+<section><h2>Comparing files and checking CI</h2>
+<p><a href="https://github.com/shriramkv/mcp-drift-detector">mcp-drift-detector</a> fits teams that already capture tool catalogs. Its Python CLI reads saved lists, compares descriptions and input and output schemas, and can fail CI based on the change category.</p>
+<p><a href="https://github.com/getvda-ai/mcp-drift-guard">MCP Drift Guard</a> documents a committed lockfile, a GitHub Actions check and a warning when a Claude Code session starts. Consider this approach when a developer should see a warning before starting work.</p>
+</section>
+<section><h2>Controlling live calls</h2>
+<p><a href="https://mcp-hangar.io/learn/detect-and-block-mcp-tool-rug-pulls">MCP Hangar</a> documents digest pinning in its gateway. Its walkthrough shows a call refused after a description change. Check your gateway’s refresh interval when evaluating what happens between listings.</p>
+<p><a href="https://github.com/Paraphern/rugsnare">RugSnare</a> combines local offline comparison and CI with an optional stdio or HTTP proxy. Choose <code>enforce</code> for changed tools. With signed pins, operators can review a single candidate without accepting a whole catalog. See the <a href="/guides/reapprove-mcp-tool">review procedure</a>.</p>
+</section>
+<section><h2>A fair test for your environment</h2>
+<p>Use the same trusted input in each supported mode. Reorder JSON keys, change one description, make a field required, then remove and restore a tool. Record whether each run reported a change, stopped CI or refused an actual call. Mark unsupported modes separately.</p>
+<p>This comparison is maintained by the last project listed. It summarizes the linked documentation as of 28 December 2026. We did not run the other products for this guide. A definition check cannot certify the server implementation.</p>
+</section>
+</article>
+<footer><h2>Related guides</h2>
+<nav class="usecases"><a href="/guides/mcp-schema-diff-ci">Fail CI on schema drift →</a><a href="/guides/mcp-tool-drift">Block changed tools →</a></nav></footer>
+</main></body></html>

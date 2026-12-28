@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RugSnare — Track changes to MCP tool contracts</title>
-<meta name="description" content="Pin the MCP tools you approved, review what changed and check your next upgrade. Explore a runnable 1MCP example, set up CI or search the scan archive.">
-<link rel="canonical" href="https://rugsnare.com/"><meta property="og:url" content="https://rugsnare.com/"><meta property="og:title" content="RugSnare — Track changes to MCP tool contracts"><meta property="og:description" content="Compare approved MCP definitions with the tools your agent sees today."><meta property="og:image" content="https://rugsnare.com/assets/social-preview.png"><meta name="twitter:card" content="summary_large_image">
+<title>RugSnare — Detect MCP tool drift after approval</title>
+<meta name="description" content="Pin MCP tool definitions, compare descriptions and schemas, fail CI on drift or block changed tools in a local proxy. Try an offline example with no server.">
+<link rel="canonical" href="https://rugsnare.com/"><meta property="og:url" content="https://rugsnare.com/"><meta property="og:title" content="RugSnare — Detect MCP tool drift after approval"><meta property="og:description" content="Compare approved MCP definitions with the tools your agent sees today."><meta property="og:image" content="https://rugsnare.com/assets/social-preview.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon-32.png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="manifest" href="/assets/site.webmanifest">
 <link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/contract-demo.css">
 <script defer src="/history.js"></script><script defer src="/home.js"></script><script defer src="/contract-demo.js"></script>
@@ -27,7 +27,7 @@
       "@id": "https://rugsnare.com/#software",
       "name": "RugSnare",
       "url": "https://rugsnare.com/",
-      "description": "Open-source security tool for detecting MCP tool contract drift and reviewing changes to approved tool definitions.",
+      "description": "Detect MCP tool definition drift after approval. Compare descriptions and schemas, fail CI or block changed tools with a local proxy.",
       "applicationCategory": "DeveloperApplication",
       "operatingSystem": "Linux, macOS, Windows",
       "softwareVersion": "1.10.1",
@@ -124,13 +124,19 @@
 <main id="main">
 <section class="hero"><div class="wrap herogrid">
 <div class="headline"><a class="release" href="/pin1101"><strong>v1.10.1</strong> Verify with Sigstore</a>
-<h1>Know when an MCP tool <em>changes.</em></h1>
-<p>Save the tool definitions you approved. Review changes before an upgrade and use the local proxy to stop calls that no longer match.</p>
-<div class="actions"><a class="primary" href="#start">Get started</a><a class="secondary" href="/scans">Explore scan archive</a></div>
+<h1>Detect MCP tool drift <em>after approval.</em></h1>
+<p>Pin tool descriptions and schemas. Fail CI when they change, or use the local proxy in <code>enforce</code> mode to block changed tools until review.</p>
+<div class="actions"><a class="primary" href="#start">Get started</a><a class="secondary" href="/guides/mcp-schema-diff-ci">Try an offline diff</a></div>
 </div>
 <div class="exhibit"><div id="contract-demo"><strong>1MCP · Upstream comparison</strong><p>Alpha keeps its echo tool. Beta removes echo and adds echo_v2.</p></div></div>
 </div></section>
 <div class="facts"><div class="wrap factrow"><span><b>Node.js</b> 18+</span><span><b>npm dependencies</b> 0</span><span><b>License</b> Apache 2.0</span><a href="https://github.com/Paraphern/rugsnare/blob/main/SECURITY.md">Security policy</a></div></div>
+<nav class="wrap task-links" aria-label="Tool drift guides">
+<a href="/guides/mcp-schema-diff-ci">Fail CI on drift</a>
+<a href="/guides/tools-list-diff">Compare saved JSON</a>
+<a href="/guides/mcp-tool-drift">Block changed tools</a>
+<a href="/guides/reapprove-mcp-tool">Reapprove one tool</a>
+</nav>
 <section id="start" class="section"><div class="wrap split"><div class="section-lead"><span class="kicker">Quick start</span><h2>Check your first server.</h2><p>For a new project, review the server and its configuration before scanning. Already have a baseline? Check it with your previous CLI first.</p><a class="textlink" href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/README.md">Read the CLI guide</a><p><a class="textlink" href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/MIGRATION.md">Upgrade and plan a rollback</a></p></div>
 <div class="startsteps"><article><h3>Save the approved definitions</h3><div class="command"><code id="scan-command">npx --yes rugsnare@1.10.1 scan --config .mcp.json</code><button type="button" data-copy="scan-command">Copy</button></div><p>The scan can start configured servers. Review the saved pins before committing them. If you sign the pins, include the signature and public key. Keep the private key local.</p></article>
 <article><h3>Compare after an update</h3><div class="command"><code id="diff-command">npx --yes rugsnare@1.10.1 diff --config .mcp.json</code><button type="button" data-copy="diff-command">Copy</button></div><p>A clean comparison exits with 0. Detected drift exits with 1, so CI can pause the rollout for review.</p></article>
@@ -145,7 +151,13 @@
 <a class="guide" href="https://github.com/Paraphern/rugsnare/tree/v1.7.0/repro/1mcp"><img alt="" src="/assets/icons/broadcast.svg"><h3>Trace an upstream change</h3><p>Run the two-server 1MCP example and see which upstream renamed its tool.</p><span>Run the example</span></a>
 <a class="guide" id="badge" href="https://github.com/Paraphern/rugsnare#check-pull-requests-with-github-actions"><img alt="" src="/assets/icons/shield-check.svg"><h3>Review changes in CI</h3><p>Compare a pull request with the committed baseline before merging an upgrade.</p><span>Configure the Action</span></a>
 <a class="guide" id="skills" href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/README.md"><img alt="" src="/assets/icons/file-code.svg"><h3>Track local skill files</h3><p>Pin the instructions your agent reads and review changes in a local report.</p><span>Open the CLI guide</span></a>
-</div><details class="more"><summary>Runtime proxy, canary replay and audit tools</summary><p>The CLI also supports a local enforcement proxy, replay of recorded calls, signed receipts and local audits of chat exports. See the command reference for setup and limitations.</p><a class="textlink" href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/README.md">Browse the command reference</a></details></div></section>
+</div>
+<nav class="usecases" aria-label="More guides">
+<a href="/guides/financial-mcp">Review a payment tool</a>
+<a href="/guides/mcp-tool-comparison">Compare MCP drift tools</a>
+<a lang="ru" href="/guides/mcp-ru">Руководство на русском</a>
+</nav>
+<details class="more"><summary>Runtime proxy, canary replay and audit tools</summary><p>The CLI also supports a local enforcement proxy, replay of recorded calls, signed receipts and local audits of chat exports. See the command reference for setup and limitations.</p><a class="textlink" href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/README.md">Browse the command reference</a></details></div></section>
 <section class="section research" id="trust"><div class="wrap split"><div class="section-lead"><span class="kicker">Reports &amp; verification</span><h2>Follow the evidence.</h2><p>Inspect the underlying observations, reproduce the comparisons and verify the release you downloaded.</p>
 <p><a href="https://github.com/Paraphern/rugsnare/issues/25#issuecomment-7269660432">HISTOR</a> reproduced the tool-set hash for RugSnare 1.6.1. <a href="https://github.com/heyitsjakub/KyttoMCP/blob/f5220d2e160b78dfe9332f513a3e16da8d3f7dee/macos/KyttoCore/Tests/KyttoCoreTests/ContractGuardCorpusTests.swift#L5-L43">KyttoMCP</a> uses our fixtures to test how its client handles reordered JSON keys. <a href="https://github.com/StillOSdev/mcp-census-server/blob/70f65211289ed36a831e28eadb5ad6e13f7c7db5/RECONCILIATION-RUGSNARE.md#L33-L37">StillOS</a> compared 65 pairs of releases across nine packages from our corpus.</p>
 <a class="textlink" href="https://github.com/Paraphern/rugsnare/blob/main/docs/research/meta-replay-2026-12.md">Read our follow-up to the Meta study</a></div><div class="research-list">

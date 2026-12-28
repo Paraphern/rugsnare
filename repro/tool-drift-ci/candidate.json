@@ -1,0 +1,27 @@
+{
+  "source": "synthetic-payments",
+  "scope": "sandbox",
+  "profile": "quotes-only",
+  "protocol": "2025-11-25",
+  "complete": true,
+  "extrasComplete": true,
+  "tools": [
+    {
+      "name": "quote_transfer",
+      "description": "Preview a transfer fee without moving funds.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "amount": {"type": "integer"},
+          "currency": {"type": "string"}
+        },
+        "required": ["amount", "currency"]
+      }
+    },
+    {
+      "name": "read_balance",
+      "description": "Read the sample balance.",
+      "inputSchema": {"type": "object", "properties": {}}
+    }
+  ]
+}

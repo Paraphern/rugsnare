@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { timelineReport } from './timeline.js';
 import { archiveReport, upgradeReport } from './upgrade-report.js';
+import { parseUniqueJsonObject } from './jsonfile.js';
 import { TextDecoder } from 'node:util';
 import { eventsPath } from './events.js';
 import { reviewCatalogSignals } from './review-signals.js';
@@ -13,6 +14,9 @@ import { approvalDigest } from './approval-binding.js';
 const help = `Offline review. No upstream calls, pin edits or permission changes.
   rugsnare review timeline FILE.json       compare observations and active and human decisions
   rugsnare review archive PAIR.json [full|adaptive|indexed]     compare saved definitions and optional source positions
+  rugsnare review files BEFORE.json AFTER.json CONTEXT.json     compare two complete tools/list responses
+    Record source, scope, profile, protocol and complete=true separately under before and after.
+    Exit 0 for no observed changes, 1 for changes, 2 for invalid, incomparable or ambiguous data.
   rugsnare review upgrade PAIR.json [full|adaptive]     compare complete snapshots offline with optional examples
   rugsnare review catalog FILE.json       review an array of local source catalogs
   rugsnare review digest FILE.json [mtl1|aegis|components]   compare complete local catalog data
@@ -57,6 +61,54 @@ function json(file) {
   catch { throw new Error('Invalid local JSON. Check the file format and retry.'); }
 }
 
+function readObject(file) {
+  const text = read(file);
+  try { return parseUniqueJsonObject(text, { rejectUnsafeNumbers: true }); }
+  catch { throw new Error('Each review file needs a JSON object with unique keys, finite numbers and safe integers.'); }
+}
+
+// Keep the two sources of evidence disjoint. A context cannot replace a
+// listing, and a response cannot claim a different source or completeness.
+function savedListing(file, context) {
+  const allowed = ['source', 'scope', 'profile', 'protocol', 'complete', 'extrasComplete', 'at'];
+  if (!record(context) || Object.keys(context).some(k => !allowed.includes(k)) ||
+      context.complete !== true || (Object.hasOwn(context, 'extrasComplete') && typeof context.extrasComplete !== 'boolean')) {
+    throw new Error('Supply explicit capture context and complete=true for each observation.');
+  }
+  let page = readObject(file);
+  if (Object.hasOwn(page, 'result')) {
+    if (page.jsonrpc !== '2.0' || !(typeof page.id === 'string' || Number.isSafeInteger(page.id)) ||
+        Object.keys(page).some(k => !['jsonrpc', 'id', 'result'].includes(k))) {
+      throw new Error('Expected a successful JSON-RPC 2.0 response with an id.');
+    }
+    page = page.result;
+  }
+  if (!record(page) || !Array.isArray(page.tools) ||
+      Object.keys(page).some(k => k !== 'tools' && k !== '_meta') ||
+      (Object.hasOwn(page, '_meta') && !record(page._meta))) {
+    throw new Error('Expected a complete tools/list result with tools and optional _meta, without a cursor.');
+  }
+  const pagination = page._meta?.['app.1mcp/capability-pagination'];
+  if (pagination !== undefined && (!record(pagination) || pagination.incomplete || pagination.truncated ||
+      pagination.hasMore || Object.hasOwn(pagination, 'nextCursor') ||
+      (Object.hasOwn(pagination, 'partial') && pagination.partial !== false) ||
+      (Object.hasOwn(pagination, 'complete') && pagination.complete !== true))) {
+    throw new Error('Incomplete tools/list observation.');
+  }
+  return { ...context, ...page };
+}
+
+function reviewFiles(before, after, contextFile) {
+  const context = readObject(contextFile);
+  if (!Object.hasOwn(context, 'before') || !Object.hasOwn(context, 'after') || Object.keys(context).length !== 2)
+    throw new Error('Provide separate before and after context records.');
+  return archiveReport({
+    mode: 'descriptors',
+    before: savedListing(before, context.before),
+    after: savedListing(after, context.after),
+  }, { full: true, indexed: true });
+}
+
 export function compareReview(data) {
   if (!record(data) || !record(data.arguments)) throw new Error('Supply before, after and an arguments object.');
   const before = approvalDigest(data.before);
@@ -82,6 +134,12 @@ export function runReview([cmd, ...args]) {
   if (!cmd || cmd === '--help' || cmd === '-h') return console.log(help);
   const show = value => console.log(JSON.stringify(value,null,2));
   if (cmd === 'timeline' && args.length === 1) return show(timelineReport(json(args[0])));
+  if (cmd === 'files') {
+    if (args.length !== 3) throw new Error('Expected BEFORE.json AFTER.json CONTEXT.json');
+    const report = reviewFiles(...args);
+    process.exitCode = report.comparability !== 'matched' ? 2 : report.summary.observedChange ? 1 : 0;
+    return show(report);
+  }
   if (cmd === 'upgrade' || cmd === 'archive') {
     if(cmd==='archive' && args.length===2 && args[1]==='indexed')
       return show(archiveReport(json(args[0]),{full:true,indexed:true}));

@@ -6,7 +6,9 @@
   <title>Runtime scan archive · RugSnare</title>
   <meta name="description" content="Browse runtime measurements of MCP server releases, compare tool changes, and inspect the public commit for each scan.">
   <link rel="icon" type="image/png" href="/assets/favicon-32.png">
+  <link rel="canonical" href="https://rugsnare.com/scans">
   <link rel="stylesheet" href="/pin.css">
+  <link rel="stylesheet" href="/records.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -25,15 +27,44 @@
   <div class="crumb"><a href="/">RugSnare</a><span>/</span>Scan archive</div>
   <div class="archive-intro">
     <div class="intro"><h1>Runtime scan archive</h1>
-    <p>Explore public measurements of MCP tool contracts across package versions. Each record links to the commit for that scan.</p></div>
+    <p>Review historical MCP tool changes across releases or browse the latest scan records and their source commits.</p></div>
     <a class="action" href="/#history">Run a scan</a>
   </div>
+  <section class="studies" id="comparisons" aria-labelledby="study-title">
+    <div class="panel-head"><h2 id="study-title">Selected comparisons</h2><a href="#record-title">Jump to scan records ↓</a></div>
+    <div class="study-grid">
+      <a class="study" href="/records/chrome-devtools-1-12-0-to-1-14-0">
+        <span class="detail-label">Input schema</span>
+        <h3>Chrome DevTools</h3>
+        <p>An optional boolean lets callers request a transparent background.</p>
+        <span class="range">1.12.0 → 1.14.0 <span aria-hidden="true">↗</span></span>
+      </a>
+      <a class="study" href="/records/shopify-1-18-0-to-1-19-1">
+        <span class="detail-label">Description</span>
+        <h3>Shopify Dev</h3>
+        <p>The tool description changed while its input schema stayed the same.</p>
+        <span class="range">1.18.0 → 1.19.1 <span aria-hidden="true">↗</span></span>
+      </a>
+      <a class="study" href="/records/context7-4-5-1-to-4-9-1">
+        <span class="detail-label">Description + schema</span>
+        <h3>Context7</h3>
+        <p>The tool now describes how to pass a version outside the library ID.</p>
+        <span class="range">4.5.1 → 4.9.1 <span aria-hidden="true">↗</span></span>
+      </a>
+      <a class="study" href="/records/mongodb-3-2-2-to-3-4-0">
+        <span class="detail-label">Input schema</span>
+        <h3>MongoDB</h3>
+        <p>Callers can choose between a collection validator and sampled documents.</p>
+        <span class="range">3.2.2 → 3.4.0 <span aria-hidden="true">↗</span></span>
+      </a>
+    </div>
+  </section>
   <section class="panel archive" aria-labelledby="record-title">
     <div class="panel-head"><h2 id="record-title">Scan records</h2><a href="https://github.com/Paraphern/rugsnare/tree/scans">View source</a></div>
     <div id="scanArchive"></div>
-    <p id="archStatus" role="status">Loading scan records…</p>
+    <p id="archStatus" role="status"></p>
     <button id="archMore" type="button" hidden>Load more records</button>
-    <noscript><p>Enable JavaScript to load the archive or <a href="https://github.com/Paraphern/rugsnare/commits/scans/">browse the public scan commits</a>.</p></noscript>
+    <noscript><p>Enable JavaScript to load the latest scan records or <a href="https://github.com/Paraphern/rugsnare/commits/scans/">browse the public scan commits</a>.</p></noscript>
   </section>
 </main>
 <footer class="foot"><div class="frame"><a href="/">RugSnare</a><a href="https://github.com/Paraphern/rugsnare/releases">GitHub releases</a><a href="https://www.npmjs.com/package/rugsnare">npm package</a></div></footer>

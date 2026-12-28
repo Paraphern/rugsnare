@@ -1,0 +1,39 @@
+/* Archived MCP comparisons share typography and navigation with /scans. */
+.studies { margin-bottom: 2rem; }
+.studies .panel-head { flex-wrap: wrap; }
+.study-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: .875rem; }
+.study {
+  display: flex; flex-direction: column; gap: .7rem;
+  padding: clamp(1.05rem,2vw,1.5rem); background: white;
+  color: var(--ink); text-decoration: none; overflow-wrap: anywhere;
+  border: 1px solid var(--line); border-radius: .9rem;
+}
+.study:hover { border-color: var(--green); }
+.study:hover h3 { text-decoration: underline; }
+.study h3 { font-size: 1.28rem; font-weight: 610; line-height: 1.15; letter-spacing: -.04em; }
+.study p { color: var(--muted); line-height: 1.45; }
+.study .range {
+  margin-top: auto; padding-top: .95rem; color: var(--green);
+  font: 520 .86rem/1.4 var(--mono); display: flex; justify-content: space-between;
+}
+.range span { font-size: 1.1rem; line-height: 1; }
+.study .detail-label { color: var(--green); }
+.case { max-width: 62rem; overflow-wrap: anywhere; }
+.case .crumb { flex-wrap: wrap; }
+.case h1 { font-size: clamp(2.15rem,4.7vw,3.8rem); max-width: 25ch; text-wrap: balance; }
+.case .intro { max-width: 54rem; }
+.case .intro p { max-width: 69ch; }
+.case .intro .detail-label { display: block; color: var(--green); margin-bottom: .85rem; }
+.case .pin-layout { align-items: stretch; }
+.case .panel { display: flex; flex-direction: column; gap: .85rem; padding: clamp(1rem,3vw,1.8rem); }
+.case .panel h2 { font: 570 1.2rem/1.3 var(--mono); letter-spacing: -.03em; }
+.case .panel .source { margin-top: auto; padding-top: .9rem; border-top: 1px solid var(--line); }
+.case .panel .source a { display: inline-block; margin-bottom: .4rem; font-weight: 560; }
+.case .after { border-color: #9dc69c; background: #f0fae4; }
+.case .after .detail-label { color: var(--green); }
+.case time { white-space: nowrap; }
+.case .review { margin: 2rem 0; border-left: .25rem solid var(--green); padding-left: 1.25rem; }
+.case .review p, .case .evidence p { margin-top: .65rem; max-width: 83ch; }
+.case .evidence { border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--muted); }
+.case .evidence h2 { color: var(--ink); }
+.case .sources { display: flex; flex-wrap: wrap; gap: .75rem 1.75rem; margin-top: 1.3rem; font-weight: 560; }

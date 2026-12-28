@@ -21,7 +21,7 @@ import { manageReturns } from './return-store.js';
 import { readPolicyFile } from './revocations.js';
 import { validateCosmeticMode } from './presentation.js';
 import { readVerifiedPins, checkPinUpdate } from './receipts.js';
-import { readJsonFile } from './jsonfile.js';
+import { parseUniqueJsonObject, readJsonFile } from './jsonfile.js';
 import { buildSarif } from './sarif.js';
 import { label as safeLabel } from './diagnostics.js';
 import { scanToolsForAdvisories, scanToolDescription, atrRuleIds } from './advisory.js';
@@ -48,6 +48,7 @@ Usage:
   rugsnare portfolio INVENTORY INDEX [--json]    compare a private inventory offline
   rugsnare review --help              offline catalog, signed risk and event checks
   rugsnare review archive PAIR.json [full|adaptive|indexed]     compare saved definitions and optional source positions
+  rugsnare review files BEFORE.json AFTER.json CONTEXT.json     compare two saved tools/list responses offline
   rugsnare review upgrade PAIR.json [full|adaptive]       offline field changes and client examples
   rugsnare impact generate <reviewed.tools.json>         generate offline input examples (JSON)
   rugsnare impact generate-responses <candidate.tools.json>   generate offline response examples (JSON)
@@ -254,20 +255,7 @@ const ARGUMENTS_HELP = `Read-only argument reviews
 function descriptor(file) {
   try {
     const raw = readPolicyFile(file).replace(/^\uFEFF/, '');
-    // Count member separators outside strings. A duplicate property would
-    // collapse during decoding and hide one of the values being reviewed.
-    let members = 0, quoted = false;
-    for (let i = 0; i < raw.length; i++) {
-      if (quoted && raw[i] === '\\') i++;
-      else if (raw[i] === '"') quoted = !quoted;
-      else if (!quoted && raw[i] === ':') members++;
-    }
-    const tool = JSON.parse(raw, (_, value) => {
-      if (value && typeof value === 'object' && !Array.isArray(value)) members -= Object.keys(value).length;
-      return value;
-    });
-    if (members || !tool || typeof tool !== 'object' || Array.isArray(tool)) throw new Error();
-    return tool;
+    return parseUniqueJsonObject(raw);
   } catch {
     throw new Error('Supply one JSON tool descriptor per regular local file, up to 1 MiB, with unique keys.');
   }
