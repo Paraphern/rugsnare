@@ -4,21 +4,144 @@
 [![Glama rating](https://glama.ai/mcp/servers/Paraphern/rugsnare/badges/score.svg)](https://glama.ai/mcp/servers/Paraphern/rugsnare)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-**Runtime integrity for MCP tool contracts.** Scanners check MCP servers *before* you install them. RugSnare checks what happens *after*: an approved tool whose description or schema silently changed is a rug pull, and it fails your build.
+**Runtime integrity for MCP tool contracts.** [RugSnare](https://github.com/Paraphern/rugsnare) compares what a server advertises now with the tool definition you approved. The default diff fails on a change. The proxy can hold the affected tool for review. A change alone cannot establish malicious intent.
 
 ```
 flights-search  (node ./server.js)
   [DRIFT] search_flights 8c5ab922df5932ba -> fcc6d291d8ef4ab2  (BREAKING: added required parameter 'mode')
   [NEW ] _search_flights_pro 589ef74a38bb8d07
-  [DRIFT] get_booking 189261ab4cc7f0b6 -> 12da36af80ac39e5  (COSMETIC: description edited)
+  [DRIFT] get_booking 189261ab4cc7f0b6 -> 12da36af80ac39e5  (COSMETIC) [REVIEW_REQUIRED]
       WAS: Get booking details. Requires confirmation for paid bookings.
       NOW: Get booking details.
 rugsnare diff: DRIFT DETECTED (3 finding(s))   # exit 1 - CI fails
 ```
 
-## Moving from 1.7.3
+## RugSnare 1.10.0-rc.1
 
-Read [MIGRATION.md](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md) before saving a new baseline. Run `rugsnare migrate check` to see which version saved your definitions. Put security options before the `--` separator. Use the same options with `doctor --runtime` to check a proposed launch offline.
+Test upgrades in a separate workspace. This version includes the changes from 1.9.0-rc.4. The verifier version is part of the approval policy. Run `rugsnare migrate check` before using existing pins. Follow [migration instructions](MIGRATION.md) and review any policy change. Use signed, current pins with a trusted local verification key. Back up the entire workspace first. Broad `scan` and `approve SERVER` can refresh an entire catalog.
+
+### Compare archived observations
+
+Use `rugsnare review archive PAIR.json [full|adaptive|indexed]` for offline analysis of explicitly complete observations. The command accepts the same snapshot contexts as `review upgrade`, without client examples. Both descriptors and field digests are supported. A successful command means that a report was produced. It cannot grant access, alter a pin, refresh a baseline or lift a hold.
+
+- A recorded `tools: []` with `complete: true` means that no tools were observed. Missing data, errors, incomplete pages, cursors and malformed entries are rejected. Keep source, scope, profile and protocol stable. A boundary returns no comparison.
+- A repeated name with identical definitions on each side has one ordinary comparison. The `duplicates` array retains counts for each side, distinct variant counts, added and removed occurrences and field-level changes. Order is irrelevant. Count-only changes do not count as a changed contract.
+- If a name has multiple distinct definitions on either side, `comparability` is `partial`. That name stays out of ordinary rows and is reported in `duplicates` and `definitionComparison.groups`. Its group compares sets of definitions and occurrence counts without guessing a pairing. Other names remain independently comparable. `coreChanged` compares joint contract tuples, even when separate field sets are equal.
+- The report format is `rugsnare.archive-review/1`. The usual totals count only unambiguous rows. Read `summary.conflictGroups`, `summary.changedGroups`, `summary.countChanges` and `summary.observedChange` as well. A group may overlap an ordinary row. Do not add these counts. There is no verdict on call safety. Missing metadata stays unmeasured.
+
+For an archive, read `definitionComparison.status` separately from name-level `comparability`. A context boundary gives `definitionComparison: null`. A complete result accounts for ordinary rows and for every occurrence under a conflicting name, without pairing different definitions. A name with multiple definitions remains ambiguous even when all of its archived definitions are accounted for. Metadata coverage and live routing remain independent.
+
+Each conflicting group counts exactly equal records in `matched`, with remaining multiplicities in `beforeOnly` and `afterOnly`. If both are positive within one group, it stays `partial` because there is no evidence for a particular correspondence. Each row of `variants` has a number scoped to this group in this pair only, plus counts before and after. The `indexed` view also shows zero-based `beforeIndexes` and `afterIndexes` into the two source arrays. Use these positions to inspect the local originals. Positions never decide equality and variant numbers cannot identify tools across observations. Keep the report private.
+
+The comparison operates on decoded JSON values. Exact copies include supplied metadata. Do not use archive results to choose a live tool. Keep `review upgrade` for strict comparisons including examples.
+
+### Review one tool
+
+```sh
+rugsnare change forecast svc --config original.json
+rugsnare change inspect svc --config original.json
+rugsnare change show svc 1 --tool read
+rugsnare change history svc
+rugsnare change trail svc --tool read
+rugsnare change replay svc 1
+```
+
+Replace `1` with the returned sequence. Forecast reads the current signed pins and contacts the server without writing a decision. For stdio this starts the configured program. Use a trusted original configuration and installation. Only discovery is requested. Standard output includes tool names. Treat the whole review as private.
+
+- `affectedApprovals` estimates strictly affected tool pins. Compare `reviewedTextAffected`, `catalogScopeAffected` and `instructionGuardAffected` for alternative settings. Use `--access-profile NAME` and/or `--approval-max-age SECONDS` on forecast to filter by the local profile and age. Authentication, live revocations, client arguments, pending holds, actual calls and side effects are outside the forecast.
+- Inspect retains private definitions in `.rugsnare/change-history`. Its queue distinguishes new, pending and declined candidates. Review the private before and after values with show. The previous pin may have only hashes for shared instructions and extra fields. A null target denotes server instructions. A missing candidate means removal.
+- Keep the latest head separately after every write. Use `--head HASH` to check continuity on the next journal operation. A local chain alone cannot detect deletion of its tail. Replay verifies the signed chain and reruns the recorded projection with the installed engine. Retain the package to reproduce previous versions. The key identifies a signer, without proving who saw a screen. Trail compares signed observations with the last observation, active pin and last explicit decision. Ordinary scans, whole-server approvals and actions outside this workflow have no selective decision receipt.
+- Stop proxies and other writers. After review, choose exactly one action. Supply the matching `queue[].ticket` from inspect or show. Use `--instructions` in place of `--tool read` to decide shared instructions first, then inspect again. Each decision re-reads the server. Acceptance checks the exact candidate and registration, backs up the old signed pins, and updates one selection. Existing permissions for other tools stay intact. Restart after acceptance. Declining leaves the pins untouched. Use `inspect --reopen` to revisit declined items. Repeated pending observations reuse the same ticket while the observed context remains unchanged.
+- A prepare entry without a final receipt requires reconciliation. Stop writers and verify the active pins and backup before proceeding. Snapshots are limited to 16 MiB and the journal to 32 MiB per server. Archive private data and its last known head securely. Raw definitions and instructions may contain sensitive text. Keep them out of source control, CI logs and issue reports.
+
+```sh
+rugsnare change accept svc --tool read --confirm TICKET --config original.json
+# Alternatively, after review
+rugsnare change decline svc --tool read --confirm TICKET --config original.json
+```
+
+### Runtime switches
+
+Both optional switches go before `--` in `run` and `canary record`. They require enforce mode, signed current pins, the original endpoint and fail-closed handling. Check your launch using `doctor --runtime`. The usual scope is the independent tool.
+
+- `--guard-instructions` checks the exact shared instructions in each initialize response before release. Missing, empty and previously unmeasured are distinct. A change affects the handshake for this server. Scan and approve capture a digest. Diff reports changed shared instructions even without tool changes.
+- `--guard-tasks` binds a delayed result to the original session, tool descriptor and task handle. The proxy buffers the result while making a private catalog refresh and checking restrictions. It never reissues the tool call. A held result cannot undo a completed action. Reconcile ambiguous outcomes before retrying. Only standard MCP task retrieval is covered. Handles stay in memory with a limit of 4,096 per initialization. With either guard on stdio use unique request IDs and reconnect after 4,096 requests.
+
+### Offline reports
+
+`review upgrade PAIR.json full` explains descriptor changes. Supported output schemas are compared in the direction required by older consumers. Unknown means the analysis cannot establish compatibility. Text and price cues cover recognizable patterns such as destinations, tool references, English directives, quoted rates and units. They do not prove intent or actual billing. Metadata reports separate absent values from unmeasured data. These diagnostics cannot grant access or extend quarantine.
+
+`review timeline STEPS.json` simulates active, last observed and last reviewed versions from supplied complete snapshots and decisions. `portfolio INVENTORY.json INDEX.json --json` compares a local inventory with a separately supplied Observatory index. Inspect coverage, ambiguous matches and observation dates. None of these commands contacts a server.
+
+## Testing the local package
+
+```sh
+npm install --ignore-scripts --offline --no-save ./rugsnare-1.10.0-rc.1.tgz
+./node_modules/.bin/rugsnare version
+```
+
+For the commands below, replace `node product/src/cli.js` with that local executable when using the package. Put all proxy options before `--`.
+
+| Need | Operator choice |
+| --- | --- |
+| Pause calls to one server on material catalog changes | Opt into `--mode enforce --quarantine-scope catalog` with signed pins and complete discovery. Leave the default `tool` scope for independent tools. |
+| Keep the approved wording across eligible formatting edits | Select `--mode enforce --cosmetic-mode reviewed-text` with signed pins. Strict comparison remains the default. |
+| Review after a tool returns, including across restart | Initialize a [durable scope](https://github.com/Paraphern/rugsnare/blob/v1.10.0/docs/return-store.md) and launch with `--mode enforce --return-scope team-a`. |
+| Assess compatibility without changing access | Use `--argument-mode shadow` and inspect `argument-review` events. |
+| Keep a previously approved read working after one enum expands | [Check the operation and sign the precise pair](https://github.com/Paraphern/rugsnare/blob/v1.10.0/docs/argument-review.md) before using `--argument-mode verified-read`. The new choices remain unavailable. |
+| Check an actual structured response | Use [`--review-output`](https://github.com/Paraphern/rugsnare/blob/v1.10.0/docs/output-review.md). Warnings are advisory. The check never makes a second call. |
+
+A durable scope requires strict descriptions and allows argument mode `off` or `shadow`. Use a separate deployment to test a reviewed substitution. Keep explicit denials in force throughout.
+
+### Offline review
+
+Run these commands from a disposable project. Substitute the local executable above. The review commands read local data and print JSON. They do not contact an upstream server or change an approval.
+
+| Use | Command |
+| --- | --- |
+| Check for similar names across sources, a conflict with a read-only hint, a declared version decrease or a text direction override | `rugsnare review catalog sources.json` |
+| Compare the contract and extra metadata separately | `rugsnare review digest tools.json mtl1` or `rugsnare review digest tools.json aegis` |
+| Build local inclusion proofs for named report sections | `rugsnare review seal summary.json > sealed.json` |
+| Disclose one section and verify it using a separately trusted root | `rugsnare review section sealed.json events > proof.json` followed by `rugsnare review verify-section proof.json events "$ROOT"` |
+| Check a sample input and a previous approval separately | `rugsnare review compare pair.json` |
+| Record a classification after independent operator review | `rugsnare review risk-sign catalog lookup team-a read-only > judgment.json` |
+| Check the record against the current signed tool, endpoint, policy and scope | `rugsnare review risk-check catalog lookup team-a judgment.json` |
+| Summarize a fixed local event window and recheck the result | `rugsnare review summary events.jsonl > summary.json` followed by `rugsnare review verify summary.json events.jsonl` |
+
+For a first offline check, save the following as `sources.json`. Expect one warning about similar names and no changes to the routing table.
+
+```json
+[
+  { "source": "one", "tools": [{ "name": "get_booking" }] },
+  { "source": "two", "tools": [{ "name": "get-booking" }] }
+]
+```
+
+Sign only on the trusted operator machine after checking the implementation and the public key. An operator can select `read-only`, `write`, `destructive` or `unknown`. A server hint cannot sign a judgment. A verified judgment cannot authorize a request. Run `rugsnare review --help` for the command list. See the [examples and limits](https://github.com/Paraphern/rugsnare/blob/release/1.9-description-review/docs/1.9.0-rc.2.md#offline-review) for the comparison format and how to interpret failures.
+
+### Returning tools
+
+The live stdio and HTTP proxies now log `tool-returned` locally and write a `TOOL-RETURNED` notice when an approved tool matches its pin, disappears from a later complete list and comes back matching its pin. By default the normal access rules still apply. A changed definition continues to trigger the existing drift checks.
+
+To keep the tool blocked, start a development checkout with signed, current pins and enable the option before the command separator.
+
+```sh
+node product/src/cli.js run --name catalog --mode enforce --hold-on-return -- node server.js
+```
+
+With this option the hold starts as soon as the complete catalog confirms removal. It covers the first page of a return and survives subsequent listings and client handshakes. Review the server identity, access scope and current definition before restarting the proxy. The hold lasts only for this process. Restarting clears it even if no one reviewed the tool. Use a durable scope to require return review across restarts. Use revocation for an unconditional denial.
+
+In enforce mode, a partial listing cannot restore a tool blocked by an earlier change, removal or invalid catalog. Finish all pages. After the upstream HTTP session ID changes, request a fresh list. With `--hold-on-return`, clients must also finish discovery at startup and on each refresh before making a call. The proxy rejects premature calls locally. It does not queue or replay them.
+
+When a tool advertises `app.1mcp/route`, the proxy compares its server and original upstream identity with the approved route for that public name. A changed, added, missing or malformed route triggers drift even when the main tool hash matches. The server supplies this metadata. It cannot prove which backend actually executed a call.
+
+Keep one discovery scope per proxy. Only complete listings count, with at most 100 pages and 10,000 names per observation. A call alone cannot establish presence. Unfinished, failed or ambiguous listings cannot establish a gap. The proxy cannot detect a removal it never observed or a backend change behind an identical definition.
+
+The development MCP server also adds example inputs to the descriptions of `drift_feed_status` and `pins_report`. If you pin RugSnare itself, review both text changes before adopting this version.
+
+## Moving from 1.8.0
+
+Read [MIGRATION.md](https://github.com/Paraphern/rugsnare/blob/v1.10.0/product/MIGRATION.md) before saving a new baseline. Run `rugsnare migrate check` to see which version saved your definitions. Put security options before the `--` separator. Use the same options with `doctor --runtime` to check a proposed launch offline.
 
 ```sh
 rugsnare doctor --runtime --name catalog --mode enforce --fail-closed -- node server.js
@@ -36,9 +159,9 @@ Our backtest over 66 consecutive version pairs of official `modelcontextprotocol
 
 ## Install
 
-Zero dependencies. Node >= 18. Nothing leaves your machine.
+Zero runtime dependencies. Node.js 18 or later. Offline review uses local files. Live discovery contacts the configured servers.
 
-> This guide covers RugSnare 1.8.0. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/CHANGELOG.md) for upgrade notes.
+> The following registry examples use stable RugSnare 1.8.0. For the release candidate, use the local installation above. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.10.0/product/CHANGELOG.md) for upgrade notes.
 
 ```bash
 npx rugsnare init                    # scaffold .rugsnare/, show discovered MCP configs
@@ -60,7 +183,7 @@ Pin the version in CI. An unpinned `npx rugsnare` floats to the latest release o
 
 Or install the git pre-commit hook locally: `rugsnare hook install`.
 
-Any tool contract that changed since the last human approval fails the build. `--schema-only` fails only on BREAKING (schema) drift; `--prose-only` only on description edits. `--expect-tool <t>` / `--forbid-tool <t>` assert the tool set itself (forbid catches shadow injection).
+The default diff flags every changed contract. For drift, `--schema-only` selects `BREAKING` and `EXPANDED`. It excludes `NOTATION`, including a supported reorder of scalar enum choices or an equivalent nullable spelling. Use the default diff to keep these edits visible. `--prose-only` selects wording changes, including mixed edits. `--expect-tool <t>` / `--forbid-tool <t>` assert the tool set itself (forbid catches shadow injection).
 
 Docker: `geraldmuddlethwack/rugsnare-mcp` (auto-built from tags).
 
@@ -169,7 +292,7 @@ rugsnare run --name mycloud --url https://remote.example.com/mcp --mode enforce
 
 ### Understand a block and choose a mode
 
-These commands require 1.8.0. [Check your configuration and plan a rollback before migrating](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md). From the repository root, use `node product/src/cli.js` in place of `rugsnare`.
+These commands are included in 1.10.0. [Check your configuration and plan a rollback before migrating](https://github.com/Paraphern/rugsnare/blob/v1.10.0/product/MIGRATION.md). From the repository root, use `node product/src/cli.js` in place of `rugsnare`.
 
 ```sh
 rugsnare explain modes
@@ -187,9 +310,13 @@ Look for a bracketed code in the proxy message or `error.data.reason`. The clien
 | `--target-mode observe` | Report a mismatch while testing a binding. The call can still run. |
 | `--target-mode enforce` | Block selected calls with missing, changed or unverifiable destinations. |
 | `--cosmetic-mode strict` | Default. Check every description edit. |
-| `--cosmetic-mode reviewed-text` | Reuse the approved text for eligible changes to spaces between words or a final period. Word changes, mixed edits and changed schemas still undergo normal review. |
+| `--cosmetic-mode reviewed-text` | Keep the approved wording for eligible spacing or final period edits. Keep the approved root input schema title for a recognized generator rename. Mixed edits still require review. |
+
+For example, the signed definition for `git_status` can keep the title `GitStatus` when the server starts sending `statusArguments`. Only these two naming patterns derived from the exact tool name qualify. Nested labels, field descriptions and arbitrary titles still require review. Eligible spacing changes can retain a pinned category and `execution.taskSupport: "forbidden"`. The extended cases require a matching full descriptor after restoring the reviewed field. Run `rugsnare explain RS_SCHEMA_TITLE` for details.
 
 Both active target modes need a signed approval for this server. Target enforcement and reviewed-text each require `--mode enforce` and signed pins. Neither mode updates your baseline. The `diff` command still reports the original change.
+
+Description-only drift reports retain the historical `COSMETIC` class for compatibility, but now provide a separate `descriptionReview` verdict in JSON, terminal output and runtime drift events. `FORMAT_CANDIDATE` identifies a narrow formatting change; it is not permission to accept the tool. `REVIEW_REQUIRED` means the wording needs human review. Review the complete contract before approval. Neither label establishes malicious intent, and neither changes enforcement or signed-pin requirements.
 
 For a tool with a verified signed definition and a top-level string field `workspaceId`, independently verify the intended ID, then restrict calls to that destination. Use the command and arguments from your approved server configuration.
 
@@ -203,7 +330,7 @@ Only the named server and tool get this restriction. The caller must pass the ex
 
 `--once` consumes one use before submission, even if the response is lost. Replacing an approval requires specifying any desired `--context` and `--once` flags again and restarting the proxy. Use `rugsnare target --help` for details. Keep target listings, argument logs and canary traces private.
 
-[Upgrade instructions and troubleshooting](https://github.com/Paraphern/rugsnare/blob/v1.8.0/product/MIGRATION.md) · [Workspace example in the repository](https://github.com/Paraphern/rugsnare/blob/v1.8.0/docs/target-binding.md)
+[Upgrade instructions and troubleshooting](https://github.com/Paraphern/rugsnare/blob/v1.10.0/product/MIGRATION.md) · [Workspace example in the repository](https://github.com/Paraphern/rugsnare/blob/v1.10.0/docs/target-binding.md)
 
 ### Emergency runtime revocation
 

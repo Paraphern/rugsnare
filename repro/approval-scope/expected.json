@@ -1,0 +1,430 @@
+{
+  "version": "1.8.0",
+  "definitions": 15,
+  "transports": [
+    "stdio-streams",
+    "http-loopback"
+  ],
+  "profiles": {
+    "strict": {
+      "countsPerTransport": {
+        "accepted/accepted": {
+          "attempted": 13,
+          "forwarded": 2
+        },
+        "rejected/accepted": {
+          "attempted": 5,
+          "forwarded": 0
+        },
+        "accepted/rejected": {
+          "attempted": 2,
+          "forwarded": 0
+        },
+        "accepted/unknown": {
+          "attempted": 1,
+          "forwarded": 0
+        }
+      },
+      "forwardedWithNewBaseline": [
+        "constant/0",
+        "key_order/0",
+        "space/0",
+        "period/0",
+        "words/0",
+        "digits/0",
+        "output/0",
+        "mixed/0",
+        "mixed/1",
+        "enum_more/0",
+        "enum_more/1",
+        "closed_extra/0",
+        "closed_extra/1",
+        "open_extra/0",
+        "nested_more/0",
+        "nested_more/1",
+        "enum_less/0",
+        "disjoint/1"
+      ],
+      "rows": [
+        {
+          "id": "constant/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 1,
+          "drift": false,
+          "textNotice": null
+        },
+        {
+          "id": "key_order/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 1,
+          "drift": false,
+          "textNotice": null
+        },
+        {
+          "id": "space/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": "RS_DESCRIPTION_SPACING"
+        },
+        {
+          "id": "period/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": "RS_DESCRIPTION_PERIOD"
+        },
+        {
+          "id": "words/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": "RS_DESCRIPTION_CHANGED"
+        },
+        {
+          "id": "digits/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": "RS_DESCRIPTION_CHANGED"
+        },
+        {
+          "id": "output/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "mixed/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": "RS_DESCRIPTION_CHANGED"
+        },
+        {
+          "id": "mixed/1",
+          "previous": "rejected",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": "RS_DESCRIPTION_CHANGED"
+        },
+        {
+          "id": "enum_more/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "enum_more/1",
+          "previous": "rejected",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "closed_extra/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "closed_extra/1",
+          "previous": "rejected",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "open_extra/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "nested_more/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "nested_more/1",
+          "previous": "rejected",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "enum_less/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "enum_less/1",
+          "previous": "accepted",
+          "current": "rejected",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "disjoint/0",
+          "previous": "accepted",
+          "current": "rejected",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "disjoint/1",
+          "previous": "rejected",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "unverified/0",
+          "previous": "accepted",
+          "current": "unknown",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        }
+      ]
+    },
+    "reviewed-text": {
+      "countsPerTransport": {
+        "accepted/accepted": {
+          "attempted": 13,
+          "forwarded": 4
+        },
+        "rejected/accepted": {
+          "attempted": 5,
+          "forwarded": 0
+        },
+        "accepted/rejected": {
+          "attempted": 2,
+          "forwarded": 0
+        },
+        "accepted/unknown": {
+          "attempted": 1,
+          "forwarded": 0
+        }
+      },
+      "forwardedWithNewBaseline": [
+        "constant/0",
+        "key_order/0",
+        "space/0",
+        "period/0",
+        "words/0",
+        "digits/0",
+        "output/0",
+        "mixed/0",
+        "mixed/1",
+        "enum_more/0",
+        "enum_more/1",
+        "closed_extra/0",
+        "closed_extra/1",
+        "open_extra/0",
+        "nested_more/0",
+        "nested_more/1",
+        "enum_less/0",
+        "disjoint/1"
+      ],
+      "rows": [
+        {
+          "id": "constant/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 1,
+          "drift": false,
+          "textNotice": null
+        },
+        {
+          "id": "key_order/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 1,
+          "drift": false,
+          "textNotice": null
+        },
+        {
+          "id": "space/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 1,
+          "drift": false,
+          "textNotice": "RS_DESCRIPTION_SPACING"
+        },
+        {
+          "id": "period/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 1,
+          "drift": false,
+          "textNotice": "RS_DESCRIPTION_PERIOD"
+        },
+        {
+          "id": "words/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": "RS_DESCRIPTION_CHANGED"
+        },
+        {
+          "id": "digits/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": "RS_DESCRIPTION_CHANGED"
+        },
+        {
+          "id": "output/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "mixed/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": "RS_DESCRIPTION_CHANGED"
+        },
+        {
+          "id": "mixed/1",
+          "previous": "rejected",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": "RS_DESCRIPTION_CHANGED"
+        },
+        {
+          "id": "enum_more/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "enum_more/1",
+          "previous": "rejected",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "closed_extra/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "closed_extra/1",
+          "previous": "rejected",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "open_extra/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "nested_more/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "nested_more/1",
+          "previous": "rejected",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "enum_less/0",
+          "previous": "accepted",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "enum_less/1",
+          "previous": "accepted",
+          "current": "rejected",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "disjoint/0",
+          "previous": "accepted",
+          "current": "rejected",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "disjoint/1",
+          "previous": "rejected",
+          "current": "accepted",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        },
+        {
+          "id": "unverified/0",
+          "previous": "accepted",
+          "current": "unknown",
+          "sent": 0,
+          "drift": true,
+          "textNotice": null
+        }
+      ]
+    }
+  }
+}

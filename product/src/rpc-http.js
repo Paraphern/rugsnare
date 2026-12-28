@@ -28,12 +28,18 @@ function resolveUrl(url, extraEnv = {}) {
     return v !== undefined ? v : match; // leave unresolved placeholders as-is
   });
 }
+// The peer's negotiated version governs all subsequent HTTP requests.
+// Keep the previous default for older peers without a returned version.
+export function protocolHeader(version) {
+  return typeof version === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(version) ? version : '2025-06-18';
+}
+
 /**
  * Send a single JSON-RPC request over HTTP POST and parse the response.
  * Handles both `application/json` and `text/event-stream` responses.
  * Returns the parsed JSON-RPC result object.
  */
-export function httpRpc({ url, headers = {}, message, timeoutMs = DEFAULT_TIMEOUT, sessionId, env = {} }) {
+export function httpRpc({ url, headers = {}, message, timeoutMs = DEFAULT_TIMEOUT, sessionId, protocolVersion, env = {} }) {
   return new Promise((resolve, reject) => {
     const u = new URL(resolveUrl(url, env));
     const mod = u.protocol === 'https:' ? https : http;
@@ -42,10 +48,13 @@ export function httpRpc({ url, headers = {}, message, timeoutMs = DEFAULT_TIMEOU
     const reqHeaders = {
       'content-type': 'application/json',
       'accept': 'application/json, text/event-stream',
-      'mcp-protocol-version': '2025-06-18',
       ...headers,
     };
-    if (sessionId) reqHeaders['mcp-session-id'] = sessionId;
+    for (const key of Object.keys(reqHeaders))
+      if (['mcp-session-id','mcp-protocol-version'].includes(key.toLowerCase())) delete reqHeaders[key];
+    reqHeaders['mcp-protocol-version'] = protocolHeader(message.method === 'initialize'
+      ? message.params?.protocolVersion : protocolVersion);
+    if (message.method !== 'initialize' && sessionId) reqHeaders['mcp-session-id'] = sessionId;
 
     const req = mod.request(u, {
       method: 'POST',
@@ -53,6 +62,7 @@ export function httpRpc({ url, headers = {}, message, timeoutMs = DEFAULT_TIMEOU
       timeout: timeoutMs,
     }, (res) => {
       // capture session id from response headers
+      res.setEncoding('utf8');
       const sid = res.headers['mcp-session-id'];
 
       if (res.statusCode === 202) {
@@ -151,7 +161,7 @@ export function httpRpc({ url, headers = {}, message, timeoutMs = DEFAULT_TIMEOU
  * Fetch tools from an HTTP-based MCP server.
  * Same return shape as rpc.js fetchTools: { tools, prompts, resources }.
  */
-export async function fetchToolsHttp({ url, headers = {}, timeoutMs = DEFAULT_TIMEOUT, env = {}, clientName = 'rugsnare' }) {
+export async function fetchToolsHttp({ url, headers = {}, timeoutMs = DEFAULT_TIMEOUT, env = {}, clientName = 'rugsnare', captureInit = false, toolsOnly = false }) {
   const resolvedUrl = resolveUrl(url, env);
   let sessionId;
 
@@ -169,24 +179,26 @@ export async function fetchToolsHttp({ url, headers = {}, timeoutMs = DEFAULT_TI
   });
   if (init.error) throw new Error(`initialize failed: ${JSON.stringify(init.error)}`);
   sessionId = init.sessionId;
+  const protocolVersion = protocolHeader(init.result?.protocolVersion);
 
   // 2. notifications/initialized (fire and forget)
   await httpRpc({
-    url: resolvedUrl, headers, timeoutMs, sessionId, env,
+    url: resolvedUrl, headers, timeoutMs, sessionId, protocolVersion, env,
     message: { jsonrpc: '2.0', method: 'notifications/initialized' },
   }).catch(() => {}); // some servers return 202, some don't care
 
   // 3. tools/list (with pagination)
   const tools = await collectToolPages((params, page) => httpRpc({
-    url: resolvedUrl, headers, timeoutMs, sessionId, env,
+    url: resolvedUrl, headers, timeoutMs, sessionId, protocolVersion, env,
     message: { jsonrpc: '2.0', id: 2 + page, method: 'tools/list', params },
   }));
 
+  if (toolsOnly) return {tools, initialization:init.result};
   // 4. prompts/list (optional - not all servers support it)
   let prompts = [];
   try {
     const pr = await httpRpc({
-      url: resolvedUrl, headers, timeoutMs, sessionId, env,
+      url: resolvedUrl, headers, timeoutMs, sessionId, protocolVersion, env,
       message: { jsonrpc: '2.0', id: 100, method: 'prompts/list', params: {} },
     });
     if (pr?.result?.prompts) prompts = pr.result.prompts;
@@ -196,11 +208,11 @@ export async function fetchToolsHttp({ url, headers = {}, timeoutMs = DEFAULT_TI
   let resources = [];
   try {
     const rr = await httpRpc({
-      url: resolvedUrl, headers, timeoutMs, sessionId, env,
+      url: resolvedUrl, headers, timeoutMs, sessionId, protocolVersion, env,
       message: { jsonrpc: '2.0', id: 101, method: 'resources/list', params: {} },
     });
     if (rr?.result?.resources) resources = rr.result.resources;
   } catch { /* not supported - fine */ }
 
-  return { tools, prompts, resources };
+  return { tools, prompts, resources, ...(captureInit && { initialization: init.result }) };
 }

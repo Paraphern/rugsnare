@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
  * Used by `scan` / `diff` / `approve`. The long-lived proxy lives in proxy.js.
  */
 
-export function fetchTools({ command, args = [], env = {}, cwd, timeoutMs = 15000, clientName = 'rugsnare' }) {
+export function fetchTools({ command, args = [], env = {}, cwd, timeoutMs = 15000, clientName = 'rugsnare', captureInit = false, toolsOnly = false }) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd,
@@ -39,6 +39,7 @@ export function fetchTools({ command, args = [], env = {}, cwd, timeoutMs = 1500
 
     const send = (msg) => child.stdin.write(JSON.stringify(msg) + '\n');
 
+    child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk) => {
       buffer += chunk.toString('utf8');
       let index;
@@ -98,6 +99,7 @@ export function fetchTools({ command, args = [], env = {}, cwd, timeoutMs = 1500
       // cursor to the end (with a hard cap against malicious loops).
       const tools = await collectToolPages(params => request('tools/list', params));
 
+      if (toolsOnly) return finish(resolve, { tools, initialization:init.result });
       // also fetch prompts and resources (may not be supported by all servers)
       let prompts = [];
       let resources = [];
@@ -128,7 +130,7 @@ export function fetchTools({ command, args = [], env = {}, cwd, timeoutMs = 1500
         }
       } catch { /* server doesn't support resources - fine */ }
 
-      finish(resolve, { tools, prompts, resources });
+      finish(resolve, { tools, prompts, resources, ...(captureInit && { initialization: init.result }) });
     })().catch((err) => finish(reject, err));
   });
 }

@@ -79,11 +79,20 @@ test('a leftover signature with missing pins is not a first scan', t => {
 });
 
 test('dangling signature and committed key cannot fall back to a different trust mode',
-  { skip: process.platform === 'win32' }, t => {
+  t => {
     for (const name of ['pins.sig', 'pins.pub.pem']) {
       const { cwd, file } = fixture(t);
       fs.unlinkSync(file(name));
-      fs.symlinkSync(file('unavailable'), file(name));
+      try {
+        fs.symlinkSync(file('unavailable'), file(name), 'file');
+      } catch (err) {
+        if (process.platform !== 'win32' || err.code !== 'EPERM') throw err;
+        // A junction is possible without Windows file symlink privileges.
+        // In both cases the directory entry exists, but its target does not.
+        fs.symlinkSync(file('unavailable'), file(name), 'junction');
+        t.diagnostic('Windows file symlink unavailable, exercised a dangling junction.');
+      }
+      assert.equal(fs.lstatSync(file(name)).isSymbolicLink(),true);
       assert.equal(verifyPinsFile(cwd).status, 'tampered');
       assert.throws(() => readVerifiedPins(cwd, { allowUnsignedPins: true }), /TAMPERED/);
     }

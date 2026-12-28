@@ -17,7 +17,7 @@ const DRIFT_FEED_URL = 'https://raw.githubusercontent.com/Paraphern/rugsnare/mai
 const TOOLS = [
   {
     name: 'drift_feed_status',
-    description: 'Report the current versions and contract-change events of popular MCP servers, from the public RugSnare drift-feed (daily scans). Optional filter by server name.',
+    description: 'Read the public RugSnare feed for versions, tool counts and contract changes. The name filter matches a case-sensitive substring. Example input {"server":"filesystem"}',
     inputSchema: {
       type: 'object',
       properties: { server: { type: 'string', description: 'Server name to filter by (e.g. server-filesystem). Omit for all.' } },
@@ -25,7 +25,7 @@ const TOOLS = [
   },
   {
     name: 'pins_report',
-    description: 'Report the RugSnare pin store of this project: which MCP servers are pinned, how many tools are approved, unapproved, or shadowed across servers. Read-only.',
+    description: 'Read .rugsnare/pins.json for approval counts per server and tool names shared across servers. Hosted instances have no pin store. Example input {}',
     inputSchema: { type: 'object', properties: {} },
   },
 ];

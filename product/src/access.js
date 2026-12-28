@@ -1,6 +1,10 @@
 import fs from 'node:fs';
+import { canonicalJson } from './hash.js';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { rpcError } from './diagnostics.js';
+import { logEvent } from './events.js';
+import { validateArgumentMode } from './argument-review.js';
 import { validateCosmeticMode } from './presentation.js';
 import { validateTargetMode } from './targets.js';
 import { performance } from 'node:perf_hooks';
@@ -15,10 +19,22 @@ const only = (obj, keys) => obj && typeof obj === 'object' && !Array.isArray(obj
 
 /** Opt-in restrictions, never permission grants. The profile is selected by
  * the trusted operator at process launch, never from MCP request metadata. */
-export function prepareAccess({ cwd, server, mode, transport, accessProfile, approvalMaxAge, accessToken, allowUnsignedPins = false, targetMode, cosmeticMode }) {
+export function prepareAccess({ cwd, server, mode, transport, accessProfile, approvalMaxAge, accessToken, allowUnsignedPins = false, targetMode, cosmeticMode, quarantineScope = 'tool', holdOnReturn = false, returnScope, argumentMode, guardTasks = false, guardInstructions = false, endpoint }) {
+  if (typeof holdOnReturn !== 'boolean') throw new Error('holdOnReturn must be a boolean.');
+  const verifiedRead = validateArgumentMode(argumentMode) === 'verified-read';
+  if (returnScope !== undefined && verifiedRead) {
+    throw new Error('Review durable returns against the original catalog. Use shadow argument review with --return-scope.');
+  }
   const targetEnforced = validateTargetMode(targetMode) === 'enforce';
   const keepReviewed = validateCosmeticMode(cosmeticMode) === 'reviewed-text';
-  const restricted = accessProfile !== undefined || approvalMaxAge !== undefined || targetEnforced || keepReviewed;
+  if (returnScope !== undefined && keepReviewed) {
+    throw new Error('Review durable returns against the original description. Use strict text comparison with --return-scope.');
+  }
+  if (!['tool', 'catalog'].includes(quarantineScope)) {
+    throw new Error('Invalid quarantine scope. Use --quarantine-scope tool or catalog.');
+  }
+  if (typeof guardTasks !== 'boolean' || typeof guardInstructions !== 'boolean') throw new Error('Guard switches must be boolean.');
+  const restricted = guardTasks || guardInstructions || quarantineScope === 'catalog' || accessProfile !== undefined || approvalMaxAge !== undefined || targetEnforced || keepReviewed || holdOnReturn || returnScope !== undefined || verifiedRead;
   if (!restricted) {
     if (accessToken !== undefined) throw new Error('Access token requires an access profile');
     const { pins, verdict } = readVerifiedPins(cwd, { allowUnsignedPins });
@@ -34,6 +50,13 @@ export function prepareAccess({ cwd, server, mode, transport, accessProfile, app
   const pins = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
   if (pins.policyVersion !== policyVersionFor()) {
     throw new Error('Access restrictions require the current verifier policy. Run rugsnare migrate check and review the baseline first.');
+  }
+  if (guardTasks || guardInstructions) {
+    const sp = own(pins.servers, server) && pins.servers[server];
+    if (!sp?.cmd || !endpoint || canonicalJson(endpoint) !== canonicalJson(sp.cmd))
+      throw new Error('Guards require the original signed endpoint for this server.');
+    if (guardInstructions && sp.instructionsHash !== null && !hashOk(sp.instructionsHash))
+      throw new Error('Guard requires a reviewed instructions pin. Use change inspect and review instructions first.');
   }
   let ttl;
   if (approvalMaxAge !== undefined) {
@@ -101,4 +124,16 @@ export function prepareAccess({ cwd, server, mode, transport, accessProfile, app
     return crypto.timingSafeEqual(tokenHash, crypto.createHash('sha256').update(header.slice(7)).digest());
   }
   return { pins, signed: true, restricted, check, authenticate, profile: accessProfile ?? null };
+}
+
+// A protected call can wait on another writer's checkpoint. Recheck the
+// emergency state and the deadline afterwards, before consuming a target use.
+export function recheckAccess(msg, { checkRevocation, access, server, transport, mode, proxySessionId, cwd }) {
+  if (msg?.method !== 'tools/call') return;
+  const revoked = checkRevocation(msg);
+  const denial = revoked || access.check(msg);
+  if (!denial) return;
+  logEvent({ kind: revoked ? 'revocation-block' : 'access-block', server, transport, mode,
+    proxySessionId, status: 'blocked', phase: 'pre-dispatch', ...denial }, cwd);
+  return rpcError(denial.reason);
 }

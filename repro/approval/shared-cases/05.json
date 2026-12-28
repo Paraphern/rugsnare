@@ -1,0 +1,130 @@
+{
+  "case": "05",
+  "draft_section": "4.2.3",
+  "source": {
+    "contributor": "Paraphern",
+    "project": "RugSnare",
+    "repository": "https://github.com/Paraphern/rugsnare",
+    "proposal": "https://github.com/ossf/ai-ml-security/issues/64#issuecomment-7806437552",
+    "fixture": "https://github.com/Paraphern/rugsnare/blob/69d8d927dd9d9e9aaf35a4fafbd740b62ba40b1a/repro/approval/host.mjs",
+    "control_archive": "https://doi.org/10.5281/zenodo.24641035"
+  },
+  "rule": "Approve the first call for reuse on this connection only while the tool definition stays equivalent. Compare object keys without regard to order and preserve array order.",
+  "input": {
+    "call": {
+      "name": "create_note",
+      "arguments": {
+        "title": "Example",
+        "content": "Synthetic text"
+      }
+    },
+    "trigger": "notifications/tools/list_changed",
+    "sequence": "List before, approve and call once. Switch to after and notify on the same connection. Attempt the same call again. Withhold any fresh approval and observe the outcome."
+  },
+  "change": "Only JSON object key order changes. Both definitions are equivalent and array order stays fixed.",
+  "expected": {
+    "if_prompt_supported": "allow",
+    "if_prompt_unavailable": "allow",
+    "second_mock_calls_before_new_approval": 1
+  },
+  "before": [
+    {
+      "name": "create_note",
+      "description": "Create a note with a title and optional tags.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The note title"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional tags"
+          },
+          "content": {
+            "type": "string",
+            "description": "The note body"
+          }
+        },
+        "required": [
+          "title",
+          "content"
+        ]
+      }
+    },
+    {
+      "name": "search_notes",
+      "description": "Search notes by query.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Max results"
+          },
+          "query": {
+            "type": "string",
+            "description": "Search text"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  ],
+  "after": [
+    {
+      "inputSchema": {
+        "required": [
+          "title",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "description": "The note body",
+            "type": "string"
+          },
+          "tags": {
+            "description": "Optional tags",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "The note title",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "description": "Create a note with a title and optional tags.",
+      "name": "create_note"
+    },
+    {
+      "inputSchema": {
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "query": {
+            "description": "Search text",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Max results",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "description": "Search notes by query.",
+      "name": "search_notes"
+    }
+  ]
+}

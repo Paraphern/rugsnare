@@ -1,9 +1,11 @@
+import { schemaEquivalence } from './schema-equivalence.js';
+import { describeTextChange } from './description-review.js';
 import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { readJsonFile } from './jsonfile.js';
-import { schemaHash as computeSchemaHash, proseHash as computeProseHash, outputHash as computeOutputHash } from './hash.js';
+import { presentationHash, schemaHash as computeSchemaHash, proseHash as computeProseHash, outputHash as computeOutputHash } from './hash.js';
 import { getVersion } from './version.js';
 
 /**
@@ -272,7 +274,9 @@ export function sourceRoute(tool) {
   }
 }
 
-export function pinTool(serverPin, tool, hash, { approved = true, reason = 'scan' } = {}) {
+export function pinTool(serverPin, tool, hash, { approved = true, reason = 'scan', upgrading = false } = {}) {
+  const bindPresentation = approved && (Object.hasOwn(tool, 'execution')
+    || tool.annotations?.category !== undefined || tool.inputSchema?.title !== undefined);
   const now = new Date().toISOString();
   // own-property only (T-039 F-2): proto names must not surface phantom entries
   const existing = Object.hasOwn(serverPin.tools, tool.name) ? serverPin.tools[tool.name] : undefined;
@@ -303,9 +307,15 @@ export function pinTool(serverPin, tool, hash, { approved = true, reason = 'scan
     // JSON.stringify compare fails on every multi-key annotation set
     // (hubspot's {title,...} caught live by the pre-release blocker check)
     && stableStringify(existing.annotations ?? null, 0) === stableStringify(tool.annotations ?? null, 0)) {
+    // During a reviewed policy migration, bind the full descriptor without
+    // resetting the original approval time. Routine scans stay byte-stable.
+    if (upgrading && bindPresentation && !Object.hasOwn(existing, 'presentationHash')) {
+      existing.presentationHash = presentationHash(tool);
+    }
     return existing;
   }
   serverPin.tools[tool.name] = {
+    ...(bindPresentation && { presentationHash: presentationHash(tool) }),
     ...(route && { route }),
     hash,
     schemaHash: computeSchemaHash(tool),
@@ -832,8 +842,16 @@ export function compareTools(serverPin, liveTools, toolHashFn) {
         continue;
       }
 
-      const schemaChanges = schemaChanged && pin.inputSchema ? schemaDiff(pin.inputSchema, tool.inputSchema) : [];
-      const apChange = schemaChanged && detectAdditionalPropertiesDirection(pin.inputSchema, tool.inputSchema);
+      // Only a complete supported schema comparison can lower the reporting grade.
+      // Keep the original hashes, outputDelta and enforcement decisions intact.
+      const inputNotation = schemaChanged && schemaEquivalence(pin.inputSchema, tool.inputSchema);
+      const outputNotation = outputSchemaChanged && schemaEquivalence(pin.outputSchema, tool.outputSchema);
+      const representation = [
+        ...(inputNotation ? [{ field: 'inputSchema', ...inputNotation }] : []),
+        ...(outputNotation ? [{ field: 'outputSchema', ...outputNotation }] : []),
+      ];
+      const schemaChanges = schemaChanged && !inputNotation && pin.inputSchema ? schemaDiff(pin.inputSchema, tool.inputSchema) : [];
+      const apChange = schemaChanged && !inputNotation && detectAdditionalPropertiesDirection(pin.inputSchema, tool.inputSchema);
       if (apChange) schemaChanges.push(apChange);
       const notationChanges = schemaChanged && pin.inputSchema && !schemaChanges.length
         ? schemaNotationDiff(pin.inputSchema, tool.inputSchema) : [];
@@ -844,16 +862,22 @@ export function compareTools(serverPin, liveTools, toolHashFn) {
         } else if (pin.outputHash == null) {
           schemaChanges.push({ text: 'outputSchema added (response shape now declared)', direction: 'notationOnly', notationOnly: true });
         } else {
-          schemaChanges.push({ text: 'outputSchema changed (response shape differs)', direction: 'tighten' });
+          if (!outputNotation) schemaChanges.push({ text: 'outputSchema changed (response shape differs)', direction: 'tighten' });
           if (pin.outputSchema != null) diffOutput(pin.outputSchema, tool.outputSchema, '', outputDelta);
         }
       }
       const paywall = proseChanged && detectPaywallIntroduction(pin.description, tool.description);
+      const grade = schemaChanged || outputSchemaChanged
+        ? gradeSchemaDrift(schemaChanges, notationChanges) : 'COSMETIC';
+      // Behavioral hints take precedence over presentation and notation only.
+      const driftType = annotationsChanged && (grade === 'NOTATION' || grade === 'COSMETIC')
+        ? 'ANNOTATION' : grade;
       result.push({
         tool: tool.name, status: 'DRIFT', oldHash: pin.hash, hash,
-        driftType: schemaChanged || outputSchemaChanged ? gradeSchemaDrift(schemaChanges, notationChanges)
-          : annotationsChanged ? 'ANNOTATION' : 'COSMETIC',
+        driftType,
         schemaChanged, proseChanged, schemaChanges,
+        ...(representation.length && { representation }),
+        ...(proseChanged && { descriptionReview: describeTextChange(pin.description, tool.description) }),
         ...(outputSchemaChanged && { outputSchemaChanged, outputDelta }),
         ...(annotationsChanged && { annotationsChanged, oldAnnotations: pin.annotations ?? null, newAnnotations: tool.annotations ?? null }),
         ...(notationChanges.length > 0 && { notationChanges }),

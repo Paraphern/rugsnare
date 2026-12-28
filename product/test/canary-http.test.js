@@ -22,7 +22,7 @@ function tmpCwd() {
 function mockRemote() {
   const state = {
     tools: [{ name: 'search', description: 'Search.', inputSchema: { type: 'object' } }],
-    callsReceived: [],
+    callsReceived: [], versions: [],
     resultText: '3 rows',
   };
   const server = http.createServer((req, res) => {
@@ -30,9 +30,10 @@ function mockRemote() {
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
       const msg = JSON.parse(body);
+      if (msg.method !== 'initialize') state.versions.push(req.headers['mcp-protocol-version']);
       if (msg.method === 'initialize') {
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { protocolVersion: '2025-06-18', capabilities: {}, serverInfo: { name: 'mock', version: '2.0' } } }));
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { protocolVersion: '2025-11-25', capabilities: {}, serverInfo: { name: 'mock', version: '2.0' } } }));
       } else if (msg.method === 'tools/list') {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { tools: state.tools } }));
@@ -125,6 +126,7 @@ test('canary replay over HTTP: read-like call replayed, write-class skipped and 
     assert.equal(result.calls[1].skipped, 'skip-write', 'write-class call must skip');
     // safety: the skipped write was NEVER sent to the remote
     assert.deepEqual(remote.state.callsReceived, ['search']);
+    assert.ok(remote.state.versions.length >= 3 && remote.state.versions.every(v => v === '2025-11-25'));
   } finally {
     cleanup();
     await close(remote.server);
