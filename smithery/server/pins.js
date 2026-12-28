@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { readJsonFile } from './jsonfile.js';
-import { schemaHash as computeSchemaHash, proseHash as computeProseHash, outputHash as computeOutputHash } from './hash.js';
+import { presentationHash, schemaHash as computeSchemaHash, proseHash as computeProseHash, outputHash as computeOutputHash } from './hash.js';
 import { getVersion } from './version.js';
 
 /**
@@ -274,7 +274,9 @@ export function sourceRoute(tool) {
   }
 }
 
-export function pinTool(serverPin, tool, hash, { approved = true, reason = 'scan' } = {}) {
+export function pinTool(serverPin, tool, hash, { approved = true, reason = 'scan', upgrading = false } = {}) {
+  const bindPresentation = approved && (Object.hasOwn(tool, 'execution')
+    || tool.annotations?.category !== undefined || tool.inputSchema?.title !== undefined);
   const now = new Date().toISOString();
   // own-property only (T-039 F-2): proto names must not surface phantom entries
   const existing = Object.hasOwn(serverPin.tools, tool.name) ? serverPin.tools[tool.name] : undefined;
@@ -305,9 +307,15 @@ export function pinTool(serverPin, tool, hash, { approved = true, reason = 'scan
     // JSON.stringify compare fails on every multi-key annotation set
     // (hubspot's {title,...} caught live by the pre-release blocker check)
     && stableStringify(existing.annotations ?? null, 0) === stableStringify(tool.annotations ?? null, 0)) {
+    // During a reviewed policy migration, bind the full descriptor without
+    // resetting the original approval time. Routine scans stay byte-stable.
+    if (upgrading && bindPresentation && !Object.hasOwn(existing, 'presentationHash')) {
+      existing.presentationHash = presentationHash(tool);
+    }
     return existing;
   }
   serverPin.tools[tool.name] = {
+    ...(bindPresentation && { presentationHash: presentationHash(tool) }),
     ...(route && { route }),
     hash,
     schemaHash: computeSchemaHash(tool),

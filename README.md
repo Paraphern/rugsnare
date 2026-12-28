@@ -10,7 +10,9 @@ Chrome DevTools MCP 1.13.0 and 1.14.0 both listed 33 tools. Three input schemas 
 
 [Browse public scan reports](https://rugsnare.com/scans) or [run the two-server demo](repro/1mcp/README.md). If a report helped you review an upgrade, star RugSnare on GitHub to find it again.
 
-**[Version 1.8.0](https://github.com/Paraphern/rugsnare/releases/tag/v1.8.0)** · [Upgrade and rollback guide](product/MIGRATION.md) · Restrict a tool to a verified workspace ID, see why a call stopped and decide when it is safe to retry. Target checks are off by default. A separate opt-in mode keeps approved wording for narrow spacing or final period edits. [Setup and troubleshooting](docs/target-binding.md) · [Upgrade checks and test results](repro/upgrade-180/README.md)
+**[Version 1.10.0](https://github.com/Paraphern/rugsnare/releases/tag/v1.10.0)** · Review and approve a change to one tool at a time. Keep a returning tool on hold across restarts with a protected checkpoint. Compare repeated tool definitions offline without granting access. [Try the worked example](docs/1.10.0.md) · [Upgrade and rollback guide](product/MIGRATION.md)
+
+**Version 1.8.0** · Restrict a tool to a verified workspace ID, see why a call stopped and decide when it is safe to retry. Target checks are off by default. [Setup and troubleshooting](docs/target-binding.md) · [Upgrade checks and test results](repro/upgrade-180/README.md)
 
 **Version 1.7.3** · In stdio enforce mode, RugSnare now refreshes the tool catalog after a list change notification even if the client does not. Calls stay blocked until validation succeeds. [Release notes](https://github.com/Paraphern/rugsnare/releases/tag/v1.7.3)
 
@@ -22,7 +24,7 @@ Reviewing an upgrade? Share the public repository or npm package and the two ver
 
 ## Review client impact before upgrading
 
-Run `npx --yes rugsnare@1.8.0 impact reviewed.json candidate.json examples.json`. Compare two saved tools/list results with your own example requests and responses, offline. The JSON report identifies which request the candidate rejects and which response an existing strict reader would reject. [Run the four-example pilot](repro/client-impact).
+Run `npx --yes rugsnare@1.10.0 impact reviewed.json candidate.json examples.json`. Compare two saved tools/list results with your own example requests and responses, offline. The JSON report identifies which request the candidate rejects and which response an existing strict reader would reject. [Run the four-example pilot](repro/client-impact).
 
 ## Install with Homebrew
 
@@ -40,13 +42,13 @@ Run `rugsnare scan` and `rugsnare diff` from your project. Homebrew installs Nod
 Use Node.js 18 or newer. From a project with a trusted MCP configuration, run the following commands. Replace `.mcp.json` with the path to your client's configuration. For a local stdio entry, scanning starts the server command in that file.
 
 ```sh
-npx --yes rugsnare@1.8.0 scan --config .mcp.json
-npx --yes rugsnare@1.8.0 diff --config .mcp.json
+npx --yes rugsnare@1.10.0 scan --config .mcp.json
+npx --yes rugsnare@1.10.0 diff --config .mcp.json
 ```
 
-Run the first command once you have reviewed the server. Commit the generated `.rugsnare/pins.json`, `.rugsnare/pins.sig` and `.rugsnare/pins.pub.pem` together. Keep the private key local. Use the second command for subsequent checks. An unchanged listing exits with code 0. A detected change exits with code 1. If the change is intentional, review the diff before approving the updated baseline.
+Run the first command once you have reviewed the server. Inspect `.rugsnare/pins.json` for private data before committing. A new project without a signing key starts with unsigned pins. For [signed pins](docs/1.10.0.md#sign-the-first-baseline), commit `pins.json`, `pins.sig` and `pins.pub.pem` together. Keep the private key local. Use the second command for subsequent checks. An unchanged listing exits with code 0. A detected change exits with code 1. If the change is intentional, review the diff before approving the updated baseline.
 
-When upgrading from 1.7.3, compare with the previous CLI first. Version 1.8.0 reports POLICY until you review the server and migrate the baseline. Follow the [upgrade and rollback guide](product/MIGRATION.md).
+Upgrading from 1.8.0? Compare with the previous CLI first. A `POLICY` result with 1.10.0 means the verifier changed. Back up the project and review every server before replacing the baseline. Follow the [upgrade and rollback guide](product/MIGRATION.md).
 
 For a first run without configuring a third-party service, the [control fixtures](corpus/atr-static/README.md) demonstrate two cases. Making a calendar argument mandatory and removing an allowed value triggers drift. Reordering JSON object keys in the notes tool stays clean.
 
@@ -60,14 +62,14 @@ steps:
   - uses: Paraphern/rugsnare/.github/actions/diff@5337f0625ccf6b60141a1661fea6f7c577ca0b7a
     with:
       config: .mcp.json
-      version: '1.8.0'
+      version: '1.10.0'
 ```
 
 The `version` input selects the npm CLI. See the [Action definition](.github/actions/diff/action.yml) for filtering, SARIF output and badge options.
 
 ## Use RugSnare from an MCP client
 
-Desktop clients with MCPB support can install the [RugSnare 1.8.0 extension](https://github.com/Paraphern/rugsnare/releases/download/v1.8.0/rugsnare-1.8.0.mcpb). Its SHA-256 is `6dfc6b35f8ff0442670bb81a26412c02c9816fbbe709900ccf0f69a591767851`.
+Desktop clients with MCPB support can install the [RugSnare 1.10.0 extension](https://github.com/Paraphern/rugsnare/releases/download/v1.10.0/rugsnare-1.10.0.mcpb). Its SHA-256 is `8c1dfe6efe1adcff3a6a9948d85fd9d84ec29c9d728ea2a74114a2e599ed84b5`.
 
 For a client that supports stdio MCP servers, add this entry.
 
@@ -76,7 +78,7 @@ For a client that supports stdio MCP servers, add this entry.
   "mcpServers": {
     "rugsnare": {
       "command": "npx",
-      "args": ["--yes", "rugsnare@1.8.0", "mcp"]
+      "args": ["--yes", "rugsnare@1.10.0", "mcp"]
     }
   }
 }
@@ -97,7 +99,7 @@ The researchers modeled how operators would respond. The percentages measure how
 - [KyttoMCP’s Swift regression test](https://github.com/heyitsjakub/KyttoMCP/blob/f5220d2e160b78dfe9332f513a3e16da8d3f7dee/macos/KyttoCore/Tests/KyttoCoreTests/ContractGuardCorpusTests.swift#L5-L43) uses our key-order fixtures to check that reversing JSON object keys leaves a contract unchanged and that a field type change still registers.
 - [StillOS](https://github.com/StillOSdev/mcp-census-server/blob/70f65211289ed36a831e28eadb5ad6e13f7c7db5/RECONCILIATION-RUGSNARE.md#L33-L37) matched 9 of the 22 packages in our drift-watch corpus to its own data and compared 65 pairs of releases.
 
-[Development roadmap](docs/runtime-access-roadmap.md) · See how we will test returning tools, decisions that survive a restart and calls that fit both the approved and updated schemas.
+[Returning tools](docs/return-store.md) · [Argument compatibility](docs/argument-review.md) · [Output review](docs/output-review.md)
 
 ## What a finding tells you
 
@@ -115,15 +117,15 @@ A diff identifies a change in the contract exposed to the client. For example, a
 
 ## Verify the npm archive
 
-[Verify 1.8.0](https://rugsnare.com/pin180) · [Source and checksums](docs/release-verification-1.8.0.md) · [Verify 1.7.3](https://rugsnare.com/pin173) · [Earlier Base record for 1.7.2](docs/release-verification-1.7.2.md).
+[Verify 1.10.0](https://rugsnare.com/pin1100) · [Source and checksums](docs/release-verification-1.10.0.md) · [Verify 1.8.0](https://rugsnare.com/pin180) · [Verify 1.7.3](https://rugsnare.com/pin173) · [Earlier Base record for 1.7.2](docs/release-verification-1.7.2.md).
 
 ```sh
-npm pack rugsnare@1.8.0
-sha256sum rugsnare-1.8.0.tgz
+npm pack rugsnare@1.10.0 --ignore-scripts --registry=https://registry.npmjs.org/
+sha256sum rugsnare-1.10.0.tgz
 ```
 
-The npm archive for 1.8.0 has SHA-256 `30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca`. [Build provenance](https://search.sigstore.dev/?logIndex=4460510488) · [Source commit](https://github.com/Paraphern/rugsnare/commit/1ea7e05e8c9e744f06a55f6cb599998e3ac4baf0)
+The npm archive for 1.10.0 has SHA-256 `7ec13e3a7b1c435d0746acb1165b2f6a0c74c61dd0cd9e7da83d2a689aee90bb`. [npm attestations](https://registry.npmjs.org/-/npm/v1/attestations/rugsnare@1.10.0) · [Release source](https://github.com/Paraphern/rugsnare/tree/v1.10.0)
 
-RugSnare has zero npm runtime dependencies. The 1.8.0 suite contains 688 package tests. To run it from a checkout, use `cd product && npm test`.
+RugSnare has zero npm runtime dependencies. To run the package tests from a checkout, use `cd product && npm test`.
 
 [Security policy](SECURITY.md) · [Release procedure](DEPLOY.md) · [Installation in Chinese](llms-install.zh.md) · [Installation in Japanese](llms-install.ja.md) · [Apache 2.0 license](LICENSE)

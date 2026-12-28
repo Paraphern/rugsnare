@@ -1,4 +1,4 @@
-# RugSnare 1.10.0-rc.1 migration and rollback
+# RugSnare 1.10.0 migration and rollback
 
 The `review archive` command is read-only and optional. It has a distinct report format. Check `comparability` before using its rows. A partial result identifies conflicting names without picking a definition. The new optional `definitionComparison` field accounts for exact variants independently of name ambiguity. `review archive PAIR.json indexed` also provides source positions. A complete variant comparison never lifts a conflict. Continue to use the strict upgrade command for existing automation. No change to signed policy, live discovery or migration is required.
 

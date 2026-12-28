@@ -18,9 +18,11 @@ RugSnare は、ユーザーが承認したすべての MCP サーバーについ
 
 ## ステップ 1 - インストール
 
+この手順は新規プロジェクト向けです。すでに固定記録がある場合は現在の CLI で照合し、バージョンを変更する前に[移行とロールバックの手順](product/MIGRATION.md)を確認してください。スキャン時にサーバーが起動する場合があるため、事前に起動コマンドを確認してください。
+
 設定ファイルを管理しているプロジェクト内で、次を実行します。
 
-    npm install --save-dev rugsnare@1.8.0
+    npm install --save-dev --save-exact rugsnare@1.10.0
 
 バージョンは正確に固定してください。RugSnare 自体のアップグレードは意図的に判断して行います。これは、RugSnare が MCP サーバーに適用する規律と同じです。
 
@@ -36,7 +38,13 @@ RugSnare は、ユーザーが承認したすべての MCP サーバーについ
 
 ## ステップ 3 - 固定記録をコミットする
 
+コミットする前に機密情報が含まれていないか確認してください。秘密鍵、トークン、ローカルのレビューログはコミットしないでください。
+
     git add .rugsnare/pins.json
+
+署名済みの固定記録では、署名と信頼できる公開鍵もステージします。署名を使っているプロジェクトでどちらかが欠けている場合は作業を停止し、署名設定を確認してください。新規プロジェクトでは[初回署名の手順](docs/1.10.0.md#sign-the-first-baseline)を参照してください。
+
+    git add .rugsnare/pins.sig .rugsnare/pins.pub.pem
 
 コミットメッセージの例：`pin MCP tool contracts (rugsnare baseline)`。リポジトリに保護ルールが設定されている場合は、通常の PR 手順に従ってください。
 
@@ -56,7 +64,7 @@ RugSnare は、ユーザーが承認したすべての MCP サーバーについ
           - run: npm ci
           - run: npx rugsnare diff --config <config-file>
 
-コミット済みの固定記録と比べてツールの契約に変更があると、`diff` は終了コード 1 を返します。人が再承認するまでビルドは失敗します。単に失敗させるのではなく、PR に人間が読みやすいコメントを投稿したい場合は、PR diff Action を使用してください：`Paraphern/rugsnare/action/pr-diff/action.yml@main`。
+コミット済みの固定記録と比べてツールの契約に変更があると、`diff` は終了コード 1 を返します。人が再承認するまでビルドは失敗します。単に失敗させるのではなく、PR に人間が読みやすいコメントを投稿したい場合は、PR diff Action を使用してください：`Paraphern/rugsnare/action/pr-diff@v1.10.0` (`rugsnare-ref: v1.10.0`)。
 
 ## ステップ 5 - 検証
 
@@ -68,7 +76,7 @@ RugSnare は、ユーザーが承認したすべての MCP サーバーについ
 
 RugSnare は読み取り専用の MCP サーバーとして動作します（ツール：`drift_feed_status` - 人気の MCP サーバーに関する公開ドリフトデータ、`pins_report` - ローカルの固定記録）。ユーザーから依頼された場合に限り、ユーザーの設定に追加してください。
 
-    { "mcpServers": { "rugsnare": { "command": "npx", "args": ["rugsnare@1.8.0", "mcp"] } } }
+    { "mcpServers": { "rugsnare": { "command": "npx", "args": ["rugsnare@1.10.0", "mcp"] } } }
 
 ## ユーザーへの報告
 
@@ -82,7 +90,5 @@ RugSnare は読み取り専用の MCP サーバーとして動作します（ツ
 
 ## 絶対にしてはいけないこと
 
-- `scan` より前に `diff` を実行しないでください（固定記録がなければ比較できません）。
 - `.rugsnare/pins.json` を手動で編集したり、捏造したりしないでください。
-- API キーやトークンをコミットしないでください。固定記録にはツール名、説明、schema ハッシュだけが含まれるため、安全にコミットできます。
 - このインストール作業の一環として rugsnare や固定済み MCP サーバーをアップグレードしないでください。アップグレードは別途、明示的な判断のもとで行います。

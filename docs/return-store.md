@@ -1,6 +1,6 @@
 # Persist a tool hold across proxy restarts
 
-Development feature for local stdio and HTTP proxies. The published 1.8.0 CLI does not implement these options.
+RugSnare 1.10.0 supports this optional feature for local stdio and HTTP proxies. If you are upgrading from 1.8.0, [review and migrate existing pins](../product/MIGRATION.md) first.
 
 Use `--return-scope` when a tool that disappeared must remain blocked until an operator checks its return. The scope combines the configured server name, a stable operator-chosen discovery ID and the optional access profile. Use one scope per consistent view of the catalog, including account and permissions. Keep these launch settings under operator control. Starting another scope, changing profiles or dropping the option can bypass a deployment's intended restrictions.
 
@@ -14,7 +14,7 @@ Use `--return-scope` when a tool that disappeared must remain blocked until an o
 
 1. Stop older proxies for this scope. Verify the signed pin store, server command and arguments or exact HTTP URL, profile and destination. The recorded endpoint must match the launch. Keep the same trusted pin verification key. Back up these files and any pre-existing return records.
 2. Select a non-secret scope ID. Start with an ASCII letter or digit and use at most 128 letters, digits, periods, underscores or hyphens. To detect project-directory rollback, put the checkpoint outside the directory being restored. Set the same absolute `RUGSNARE_RETURN_CHECKPOINT_DIR` on all commands and processes, including the operator's commands. Use a separate checkpoint directory per project.
-3. On the machine with the current pin signing key, initialize this scope **once**. These examples assume a development checkout at the current project root with `catalog` pinned to the exact command `node server.js`.
+3. On the machine with the current pin signing key, initialize this scope **once**. These examples assume a v1.10.0 checkout at the current project root with `catalog` pinned to the exact command `node server.js`.
 
 ```sh
 export RUGSNARE_RETURN_CHECKPOINT_DIR="$HOME/.local/state/catalog-example/return-checkpoints"

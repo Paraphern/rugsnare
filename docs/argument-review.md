@@ -1,10 +1,10 @@
 # Checking a call against two input schemas
 
-Argument review is off by default. It leaves the signed tool pins and the catalog digest format unchanged. The development CLI offers a way to measure compatibility and a separate, narrowly scoped exception for a reviewed read-only operation.
+Argument review is off by default. It leaves the signed tool pins and the catalog digest format unchanged. RugSnare 1.10.0 offers a way to measure compatibility and a separate, narrowly scoped exception for a reviewed read-only operation.
 
 ## Start with observation
 
-Run the development checkout from the project directory. Replace the server name and command with the ones normally used to start the proxy.
+Run the v1.10.0 checkout from the project directory. Replace the server name and command with the ones normally used to start the proxy.
 
 ```sh
 node product/src/cli.js run --name catalog --mode enforce --argument-mode shadow -- node reader.js

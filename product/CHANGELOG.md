@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.10.0-rc.1] - 2026-12-28
+## [1.10.0] - 2026-12-28
 
 - Upgrade directly from 1.8.0 after reviewing the verifier policy. This release incorporates the 1.9 release candidates. Back up the entire workspace and read [MIGRATION.md](MIGRATION.md) first.
 - Keep per-tool isolation by default. Review pending changes and shared instructions separately, forecast effects, and record a signed decision for one tool. Recheck a returning tool across restarts with a protected checkpoint. Catalog quarantine is opt-in.

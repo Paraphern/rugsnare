@@ -16,7 +16,7 @@ flights-search  (node ./server.js)
 rugsnare diff: DRIFT DETECTED (3 finding(s))   # exit 1 - CI fails
 ```
 
-## RugSnare 1.10.0-rc.1
+## RugSnare 1.10.0
 
 Test upgrades in a separate workspace. This version includes the changes from 1.9.0-rc.4. The verifier version is part of the approval policy. Run `rugsnare migrate check` before using existing pins. Follow [migration instructions](MIGRATION.md) and review any policy change. Use signed, current pins with a trusted local verification key. Back up the entire workspace first. Broad `scan` and `approve SERVER` can refresh an entire catalog.
 
@@ -76,7 +76,7 @@ Both optional switches go before `--` in `run` and `canary record`. They require
 ## Testing the local package
 
 ```sh
-npm install --ignore-scripts --offline --no-save ./rugsnare-1.10.0-rc.1.tgz
+npm install --ignore-scripts --offline --no-save ./rugsnare-1.10.0.tgz
 ./node_modules/.bin/rugsnare version
 ```
 
@@ -161,7 +161,7 @@ Our backtest over 66 consecutive version pairs of official `modelcontextprotocol
 
 Zero runtime dependencies. Node.js 18 or later. Offline review uses local files. Live discovery contacts the configured servers.
 
-> The following registry examples use stable RugSnare 1.8.0. For the release candidate, use the local installation above. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.10.0/product/CHANGELOG.md) for upgrade notes.
+> For a pinned installation use `npm install --ignore-scripts --save-exact rugsnare@1.10.0`. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.10.0/product/CHANGELOG.md) for upgrade notes.
 
 ```bash
 npx rugsnare init                    # scaffold .rugsnare/, show discovered MCP configs
@@ -176,7 +176,7 @@ Auto-discovers configs for Claude Code (`~/.claude.json`, `.mcp.json`), Cursor, 
 **CI (the point):** commit `.rugsnare/pins.json` to the repo, then:
 
 ```yaml
-- run: npx --yes rugsnare@1.8.0 diff --config .mcp.json
+- run: npx --yes rugsnare@1.10.0 diff --config .mcp.json
 ```
 
 Pin the version in CI. An unpinned `npx rugsnare` floats to the latest release on every launch - the exact rug-pull vector rugsnare's own floating-version check flags in your MCP configs. `rugsnare version` prints what you run; `rugsnare doctor --check-update` compares it against npm and links the changelog (one GET, only when you ask).
@@ -269,7 +269,9 @@ In `.rugsnare/policies.json`:
 
 A runaway agent burns its per-session budget (observe: one advisory past the cap; enforce: blocked with a JSON-RPC error). A `disabled` tool never runs in any mode and is hidden from the enforce contract - the operator kill-switch.
 
-`scan`/`approve`/`unpin` sign `pins.json` (Ed25519 over the exact bytes) into `.rugsnare/pins.sig` and publish the verification key next to it (`.rugsnare/pins.pub.pem`). Commit all three files together: the committed public key is what lets CI verify - runners hold no keys, and the private key never leaves your machine. `diff` then refuses **tampered** pins always (exit 2) - an attacker editing the pin store in your repo/CI gets caught. Unsigned pins with a verification key available fail too (`--allow-unsigned-pins` to bootstrap); `doctor` reports the signature state.
+A first scan without a local signing key writes unsigned pins. Follow [Sign the first baseline](https://github.com/Paraphern/rugsnare/blob/v1.10.0/docs/1.10.0.md#sign-the-first-baseline) to set up a key and check the signature before relying on it in CI.
+
+With the local signing key present, `scan`, `approve` and `unpin` sign the exact bytes of `pins.json` with Ed25519. Commit `.rugsnare/pins.json`, `.rugsnare/pins.sig` and `.rugsnare/pins.pub.pem` together. Keep the private key on the signing machine. CI uses the committed public key. If the pins no longer match their signature, `diff` exits with code 2. Unsigned pins also fail when a verification key is available, unless you explicitly use `--allow-unsigned-pins` for initial setup. Check the signature state with `doctor`.
 
 ### 2. Live proxy - `run`
 
