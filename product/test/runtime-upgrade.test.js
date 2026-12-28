@@ -19,7 +19,9 @@ function fixture(t) {
     fs.rmSync(spawned, { force: true });
     const r = spawnSync(process.execPath, [cli, ...args], {
       cwd, env: { HOME: cwd, USERPROFILE: cwd, PATH: process.env.PATH },
-      encoding: 'utf8', timeout: 8000, input: '',
+      // A loaded runner can take several seconds just to start a Node process.
+      // Bound the child, then require its actual exit code and diagnostics.
+      encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', input: '',
     });
     assert.equal(r.status, expected, r.error?.message ?? r.stderr);
     assert.doesNotMatch(r.stderr, /hidden-value/);
@@ -37,7 +39,7 @@ for (const cmd of [['run'], ['canary', 'record']]) {
   test(cmd.join(' ') + ' stops ambiguous protection options before spawning a server', t => {
     const { invoke } = fixture(t);
     for (const tail of [
-      ['--mode', 'enforce'], ['--mode=enforce'], ['--fail-closed'],
+      ['--mode', 'enforce'], ['--mode=enforce'], ['--fail-closed'], ['--hold-on-return'],
       ['--target-mode', 'enforce'], ['--target-mode=observe'], ['--cosmetic-mode', 'reviewed-text'],
       ['--access-profile', 'hidden-value'], ['--access-token-env=hidden-value'],
       ['--approval-max-age', '10'], ['--allow-unsigned-pins'],
@@ -48,6 +50,17 @@ for (const cmd of [['run'], ['canary', 'record']]) {
     // In 1.7.3 the last occurrence would enforce, even after the separator.
     invoke([...launch, '--mode', 'observe', ...child, '--mode', 'enforce'], 2);
     assert.match(invoke([...cmd, '--help']).stdout, /1\.7\.3[\s\S]*--pass-server-options/);
+  });
+
+  test(cmd.join(' ') + ' requires signed enforce mode for holds before starting either transport', t => {
+    const { invoke } = fixture(t);
+    for (const endpoint of [child, ['--url', 'https://example.invalid/mcp']]) {
+      for (const flags of [['--mode', 'observe'], ['--mode', 'enforce'], ['--mode', 'enforce', '--allow-unsigned-pins']]) {
+        const { stderr } = invoke([...launch, '--hold-on-return', ...flags, ...endpoint], 2);
+        assert.match(stderr, /require enforce mode|require.*signed/i);
+      }
+    }
+    assert.match(invoke([...cmd, '--help']).stdout, /--hold-on-return/);
   });
 
   test(cmd.join(' ') + ' preserves server options verbatim and applies only explicit proxy flags', t => {
@@ -136,7 +149,10 @@ test('wrap rejects a launch requiring manual configuration before creating a bac
   ]) {
     const config = JSON.stringify({ mcpServers: { svc: entry } });
     fs.writeFileSync(file, config);
-    invoke(['wrap', 'svc'], 2);
+    const { stderr } = invoke(['wrap', 'svc'], 2);
+    assert.match(stderr, Array.isArray(entry.args) && entry.args.some(a => typeof a !== 'string')
+      ? /Server arguments must be an array of strings/
+      : /Cannot wrap this launch/);
     assert.equal(fs.readFileSync(file, 'utf8'), config);
     assert.equal(fs.existsSync(backup), false);
   }

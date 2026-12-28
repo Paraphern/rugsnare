@@ -1,3 +1,45 @@
+# RugSnare 1.10.0 migration and rollback
+
+The `review archive` command is read-only and optional. It has a distinct report format. Check `comparability` before using its rows. A partial result identifies conflicting names without picking a definition. The new optional `definitionComparison` field accounts for exact variants independently of name ambiguity. `review archive PAIR.json indexed` also provides source positions. A complete variant comparison never lifts a conflict. Continue to use the strict upgrade command for existing automation. No change to signed policy, live discovery or migration is required.
+
+Keep the previous binary, the complete trusted project and the latest journal head for each server. Test a separate copy. Stop other writers and proxies before changing approved pins. First run `rugsnare migrate check` with the installed version and back up the workspace. Repeat the check with the new binary. A policy change requires an explicit full review of every original server in the source configuration. Only run `scan --config ORIGINAL.json` after that review. The command starts the configured servers. Check the signature, compare approvals, shared instructions and endpoints, and verify that an incomplete or duplicate catalog cannot advance the baseline.
+
+Review the new forecast and inspect again before selective acceptance. Tickets are scoped to a verifier version. Keep old journal entries and use the matching old engine for historical replay when projection rules change. A missing journal has an all-zero initial head. Verify the separately stored head on an established journal before appending. Keep the approved pin pair, keys and any return checkpoints together. Test rollback in a copy before use. Verify exact restored bytes and signature with the old engine. Use a separate directory for each installation. The direct transition from 1.8.0 does not require installing a 1.9 candidate.
+
+## Upgrade from 1.8.0
+
+Keep 1.8.0 installed separately. Work in a protected test copy with disposable credentials and inert servers before making a deployment decision. Set `OLD` and `NEW` to absolute paths to the two executables. Use the same reviewed project directory and launch configuration for both. Stop other writers first.
+
+1. With the stable executable run `"$OLD" diff --config servers.json`. Inspect any differences and stop on incomplete evidence. Preserve the client launch configuration, access profiles, verification keys, revocations and destination state separately.
+2. Run `"$NEW" migrate check` and `"$NEW" migrate backup`. Save the printed backup ID outside the deployment. The backup covers the pin file and its signature only. An initial diff with the new executable reports a policy version change. It does not establish that the catalog matches.
+3. Review the exact server builds with the operator. On the original signing machine run `"$NEW" scan --config servers.json` only after review, including every pinned server. Check `"$NEW" diff --config servers.json` again. If this project pins the RugSnare MCP server, review the new wording of `drift_feed_status` and `pins_report`.
+4. For durable holds, protect a fresh checkpoint directory outside ordinary backup restores. Export `RUGSNARE_RETURN_CHECKPOINT_DIR` with the same absolute path for every process. Initialize only a new scope with `"$NEW" returns init --server catalog --scope team-a`. Supply the same access profile on every command when used. Check the actual launch first.
+
+```sh
+"$NEW" doctor --runtime --name catalog --mode enforce --return-scope team-a --argument-mode shadow --review-output -- node server.js
+"$NEW" run --name catalog --mode enforce --return-scope team-a --argument-mode shadow --review-output -- node server.js
+```
+
+Replace the example endpoint with the exact signed command or use the signed HTTP URL. Complete discovery through all pages. A newly initialized scope has no prior observation history. Carry pre-existing denials forward explicitly. Keep the signer separate from untrusted processes. See [return review and recovery](https://github.com/Paraphern/rugsnare/blob/v1.10.0/docs/return-store.md).
+
+## Moving from 1.9 release candidates or 1.10 previews
+
+RugSnare 1.10 keeps the default per-tool scope. The verifier policy includes the package version, so review that change first. The offline digest and proof commands never migrate a grant. For an optional catalog-wide pause, use signed pins with `--mode enforce --quarantine-scope catalog` and finish discovery. Test a valid call, a changed sibling, and recovery after a complete approved list. Removing this flag returns to per-tool scope. Older proxies do not provide this restriction. Stop the affected route before a downgrade if the organization requires it.
+
+Keep the previous candidate archive and original operator evidence. Work on a separate copy. Verify the signed baseline with `migrate check` and back it up before changing anything. Use the same reviewed endpoint, scope, profile, checkpoint directory and restrictions. If any of these cannot be confirmed, keep the deployment stopped. Never initialize over an existing return checkpoint.
+
+Review the full original descriptor before scanning under the new policy. A policy migration can add a supplemental `presentationHash` to an existing pin without renewing its approval time. A routine scan under the same policy leaves an unchanged approval untouched. Older signed pins without this evidence cannot use the new exceptions. Compare and approve the original tool explicitly if needed. Keep `--cosmetic-mode strict` for durable return scopes. No flag changes the output of `diff`.
+
+Review automation that filters on the structural label. The default diff still reports drift. Some supported enum and nullable rewrites now appear as `NOTATION` and are excluded by `--schema-only`. Read `descriptionReview` independently of the structural label. Keep strict text comparison unless the signed, opt-in mode has been separately assessed. The new offline commands do not migrate grants. Check a denied call, an unaffected call and the actual destination after each switch.
+
+## Roll back to 1.8.0
+
+Stop every client and proxy for the affected scopes. Use `"$NEW" returns list --server catalog --scope team-a` for each scope and profile. Save the state and checkpoint separately. Map every outstanding hold to an explicit server and tool entry in the existing `.rugsnare/revocations.json`, preserving all other revocations. If several scopes share a name, deny it across those scopes on the older version. Include any restrictions that relied on the newer route or argument checks. If the records are unreadable or equivalent restrictions cannot be enforced, leave the affected proxy stopped.
+
+Use `"$NEW" migrate rollback "$BACKUP_ID" --confirm` with the trusted digest from step 2. Verify the restored pins and signature with `"$OLD" migrate check` and `"$OLD" diff --config servers.json`. Keep access controls and consumed grants current. Restore the reviewed 1.8.0 launch configuration without flags unavailable in that version, verify denials on the test receiver and confirm an unaffected control before allowing traffic. An older binary cannot read return holds. Never silently discard them.
+
+---
+
 # Upgrading from RugSnare 1.7.3 to 1.8.0
 
 **Start with the old CLI and the server configuration you already reviewed.** A scan saves approved definitions. Running it just to clear a warning could accept changes you have not inspected.

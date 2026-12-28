@@ -2,13 +2,17 @@ name: docker
 on:
   push:
     tags: ['v*']
-    branches: [main]
-    paths: ['.github/release-requests/docker-1.8.0']
+  workflow_call:
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: true
+      DOCKERHUB_TOKEN:
+        required: true
   pull_request:
     paths:
       - 'docker/**'
       - '.github/workflows/docker.yml'
-      - '.github/release-requests/docker-1.8.0'
+      - 'tools/check-docker.py'
       - 'product/src/**'
       - 'product/package.json'
   workflow_dispatch:
@@ -39,15 +43,18 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(node -p "require('./product/package.json').version")"
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          if [[ "$EVENT_NAME" != pull_request ]]; then
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            # Exercise the image for release candidates without publishing them.
+            [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]]
+          else
+            [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
             if [[ "$GITHUB_REF" == refs/tags/* ]]; then
               test "$REF_NAME" = "v$VERSION"
             elif [[ "$GITHUB_REF" == refs/heads/main ]]; then
               if [[ "$EVENT_NAME" == push ]]; then
-                test "$VERSION" = 1.8.0
-                test "$(cat .github/release-requests/docker-1.8.0)" = "$VERSION"
-                git diff --exit-code 1ea7e05e8c9e744f06a55f6cb599998e3ac4baf0 HEAD -- product/src product/package.json docker
+                test "$VERSION" = 1.10.0
+                test "$(cat .github/release-requests/npm-1.10.0)" = "$VERSION"
+                test "$(git rev-parse "v$VERSION^{commit}")" = "$GITHUB_SHA"
               fi
             else
               echo "Publishing is restricted to main or a matching release tag" >&2
@@ -63,25 +70,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          python3 - <<'PY'
-          import json, os, subprocess
-          requests = [
-              {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"docker-smoke","version":"1"}}},
-              {"jsonrpc":"2.0","method":"notifications/initialized"},
-              {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}},
-          ]
-          wire = "".join(json.dumps(r)+"\n" for r in requests)
-          def call(command):
-              run = subprocess.run(command, input=wire, text=True, capture_output=True, timeout=30, check=True)
-              return {r["id"]:r["result"] for r in map(json.loads, run.stdout.splitlines())}
-          host=call(["node","product/src/mcp-server.js"])
-          image=call(["docker","run","--rm","-i","rugsnare-smoke"])
-          assert image[1]["serverInfo"]["version"] == os.environ["VERSION"], image[1]
-          assert image[1]["protocolVersion"] == host[1]["protocolVersion"]
-          assert sorted(t["name"] for t in image[2]["tools"]) == ["drift_feed_status","pins_report"]
-          assert image[2] == host[2]
-          print("Docker handshake and complete tool contracts verified:",os.environ["VERSION"])
-          PY
+          python3 -I tools/check-docker.py rugsnare-smoke
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         if: github.event_name != 'pull_request'
         with:
@@ -96,10 +85,16 @@ jobs:
           IMAGE=geraldmuddlethwack/rugsnare-mcp
           docker tag rugsnare-smoke "$IMAGE:v$VERSION"
           docker push "$IMAGE:v$VERSION"
+          docker pull "$IMAGE:v$VERSION"
+          test "$(docker image inspect "$IMAGE:v$VERSION" --format '{{.Id}}')" = "$(docker image inspect rugsnare-smoke --format '{{.Id}}')"
+          python3 -I tools/check-docker.py "$IMAGE:v$VERSION"
           LATEST="$(curl --fail --silent --show-error https://registry.npmjs.org/rugsnare/latest | jq -r .version)"
           if [[ "$VERSION" == "$LATEST" ]]; then
             docker tag rugsnare-smoke "$IMAGE:latest"
             docker push "$IMAGE:latest"
+            docker pull "$IMAGE:latest"
+            test "$(docker image inspect "$IMAGE:latest" --format '{{.Id}}')" = "$(docker image inspect rugsnare-smoke --format '{{.Id}}')"
+            echo "DOCKER VERSION AND LATEST VERIFIED"
           else
             echo "npm latest is $LATEST; leaving Docker latest unchanged"
           fi

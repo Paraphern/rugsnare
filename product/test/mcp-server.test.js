@@ -61,6 +61,47 @@ test('mcp server: handshake + tools/list exposes exactly the two read-only tools
   }
 });
 
+test('mcp server: tools/list examples work against a local snapshot and pin store', async () => {
+  const { dir, cleanup } = tmpCwd();
+  try {
+    fs.mkdirSync(path.join(dir, 'drift-feed'));
+    fs.writeFileSync(path.join(dir, 'drift-feed', 'latest-snapshot.json'), JSON.stringify({
+      'server-filesystem': { version: '1.2.3', tools: ['read', 'list'], recentEvents: ['added list'] },
+      'server-FileSystem': { version: '1.0.0', tools: [] },
+      calendar: { version: '2.0.0', tools: [] },
+    }));
+    fs.mkdirSync(path.join(dir, '.rugsnare'));
+    fs.writeFileSync(path.join(dir, '.rugsnare', 'pins.json'), JSON.stringify({
+      version: 1, servers: {
+        files: { tools: { list: { approved: true } } },
+        calendar: { tools: { list: { approved: false } } },
+      },
+    }));
+
+    const { tools } = await fetchTools({ command: 'node', args: [SERVER], cwd: dir });
+    async function runExample(name, expectedArgs) {
+      const tool = tools.find(t => t.name === name);
+      const example = tool.description.match(/Example input (\{[^{}]*\})/);
+      assert.ok(example, `missing example for ${name}`);
+      const args = JSON.parse(example[1]);
+      assert.deepEqual(args, expectedArgs);
+      const res = await callTool({ name, arguments: args }, dir);
+      assert.ok(!res.error, JSON.stringify(res.error));
+      return res.result.content[0].text;
+    }
+
+    assert.equal(await runExample('drift_feed_status', { server: 'filesystem' }),
+      'server-filesystem: v1.2.3, 2 tools; recent: added list');
+    assert.equal(await runExample('pins_report', {}), [
+      'files: 1 tool(s) pinned, 1 approved, 0 awaiting review',
+      'calendar: 1 tool(s) pinned, 0 approved, 1 awaiting review',
+      'shadow: list pinned on multiple servers (files, calendar)',
+    ].join('\n'));
+  } finally {
+    cleanup();
+  }
+});
+
 test('mcp server: pins_report reads the local pin store of the working dir', async () => {
   const { dir, cleanup } = tmpCwd();
   try {

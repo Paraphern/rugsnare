@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import { instructionsDigest, instructionState } from './instructions.js';
 import os from 'node:os';
 import path from 'node:path';
-import { toolHash, surfaceHash, short } from './hash.js';
+import { metadataDigests } from './contract-details.js';
+import { randomUUID } from 'node:crypto';
+import { toolHash, surfaceHash, short, presentationHash } from './hash.js';
 import { discoverConfigs, discoverZCodePlugins, serverCommand } from './discovery.js';
 import { fetchTools } from './rpc.js';
 import {
@@ -13,6 +16,9 @@ import { logEvent, eventsPath } from './events.js';
 import { verifyArtifact, DEFAULT_RPCS, DEFAULT_CONTRACTS } from './onchain.js';
 import { createProxy } from './proxy.js';
 import { prepareAccess } from './access.js';
+import { validateArgumentMode, approveArgumentReview } from './argument-review.js';
+import { manageReturns } from './return-store.js';
+import { readPolicyFile } from './revocations.js';
 import { validateCosmeticMode } from './presentation.js';
 import { readVerifiedPins, checkPinUpdate } from './receipts.js';
 import { readJsonFile } from './jsonfile.js';
@@ -38,6 +44,11 @@ const HELP = `rugsnare - 218 silent contract changes found in the npm MCP top; p
 repo: https://github.com/Paraphern/rugsnare (stars welcome)
 
 Usage:
+  rugsnare change --help              preview, select and replay signed changes
+  rugsnare portfolio INVENTORY INDEX [--json]    compare a private inventory offline
+  rugsnare review --help              offline catalog, signed risk and event checks
+  rugsnare review archive PAIR.json [full|adaptive|indexed]     compare saved definitions and optional source positions
+  rugsnare review upgrade PAIR.json [full|adaptive]       offline field changes and client examples
   rugsnare impact generate <reviewed.tools.json>         generate offline input examples (JSON)
   rugsnare impact generate-responses <candidate.tools.json>   generate offline response examples (JSON)
   rugsnare impact coverage <snapshot.json> <examples.json>   report sampled schema paths and gaps
@@ -94,6 +105,9 @@ Usage:
                                                          live stdio proxy (defaults: observe, fail-open)
   rugsnare run --help                 target checks and reviewed descriptions for run and canary record
     --target-mode off|observe|enforce    --cosmetic-mode strict|reviewed-text
+    --return-scope ID    --argument-mode off|shadow|verified-read    --review-output
+  rugsnare returns --help              maintain return holds across restarts
+  rugsnare arguments --help            review a read-only input schema change
   rugsnare target approve SERVER TOOL ARGUMENT ID [--context NAME] [--once]
   rugsnare target list [--json]        show local target IDs and grant status
   rugsnare target --help               how to bind a call to a trusted explicit target
@@ -148,10 +162,32 @@ Contract checks
     An absent .rugsnare/config.json selects defaults. An invalid or
     unreadable file stops startup. Check the file before retrying.
   --fail-closed                   Block on internal proxy errors.
+  --quarantine-scope tool|catalog  By default hold only affected tools.
+    Catalog scope requires signed pins and enforce mode. Wait for a complete
+    listing and pause all calls on a material change to this server.
+    Formatting alone does not extend an individual hold to other tools.
+  --guard-instructions            Require signed initialize instructions for this server
+  --guard-tasks                   Revalidate the contract before releasing a delayed result
+  --hold-on-return                Hold a previously observed approved tool after
+    it disappears from a complete catalog. Requires enforce and signed pins.
+    Review the server before restarting the proxy. Otherwise a matching
+    return only emits a local notice and the usual checks still apply.
+  --return-scope ID               Enable --hold-on-return with durable state.
+    Initialize a new scope with rugsnare returns init. Keep the same scope
+    and profile at restart. Pair with argument mode off or shadow.
+    Run rugsnare returns --help for review steps.
+  --argument-mode off|shadow|verified-read
+    shadow records how the approved and live schemas classify arguments.
+    verified-read requires enforce mode, signed pins and a separate local
+    read-only review. Run rugsnare arguments --help before enabling it.
+  --review-output                 Check returned structuredContent against
+    the approved output schema. Advisory only. Never retries a call.
   --cosmetic-mode strict|reviewed-text
     strict (default) checks every description edit. reviewed-text keeps the
     approved description for simple prose with only repeated spaces between
-    words or a final period changed. Other changes follow the usual checks.
+    words or a final period changed. It can also keep an approved input
+    schema title for two generator spellings derived from the tool name.
+    Other changes follow the usual checks.
     Run rugsnare diff to review a changed contract.
 
 Target checks
@@ -189,6 +225,89 @@ const WRAP_HELP = `Client configuration
   For custom checks use rugsnare run --name SERVER [options] -- COMMAND [args...]
   or rugsnare run --name SERVER [options] --url URL [--port NUMBER].
   See rugsnare run --help for the available checks.`;
+
+const RETURNS_HELP = `Persistent return holds
+  rugsnare returns init --server NAME --scope ID [--access-profile PROFILE]
+  rugsnare returns list --server NAME --scope ID [--access-profile PROFILE]
+  rugsnare returns review --server NAME --scope ID --tool NAME --confirm HEX [--access-profile PROFILE]
+
+  Use the trusted operator key and current signed pins. Initialize only a
+  new scope. Preserve the state and checkpoint together across upgrades.
+  Launch with --mode enforce --return-scope ID. Use the same access profile
+  on every command. A missing or damaged scope requires operator recovery.
+  After a complete fresh tools/list, check the exact definition, destination
+  and scope. Use the matching confirm value from list for one reviewed tool.
+  Restart the proxy after review. All remaining access checks still apply.
+  Commands print local JSON. Keep review data private.`;
+
+const ARGUMENTS_HELP = `Read-only argument reviews
+  rugsnare arguments approve --server NAME --tool NAME --before BEFORE.json --after AFTER.json --read-only [--access-profile PROFILE]
+
+  Each local file must contain one complete tool descriptor. Review the
+  signed baseline, the exact new descriptor, server and destination first.
+  --read-only confirms independent verification that the tool only reads.
+  A server hint alone is insufficient. Only one widened string enum qualifies.
+  Launch with --mode enforce --argument-mode verified-read and the same
+  access profile to use a signed review. Both schemas must accept the input.
+  For observation alone, run with --argument-mode shadow.`;
+
+function descriptor(file) {
+  try {
+    const raw = readPolicyFile(file).replace(/^\uFEFF/, '');
+    // Count member separators outside strings. A duplicate property would
+    // collapse during decoding and hide one of the values being reviewed.
+    let members = 0, quoted = false;
+    for (let i = 0; i < raw.length; i++) {
+      if (quoted && raw[i] === '\\') i++;
+      else if (raw[i] === '"') quoted = !quoted;
+      else if (!quoted && raw[i] === ':') members++;
+    }
+    const tool = JSON.parse(raw, (_, value) => {
+      if (value && typeof value === 'object' && !Array.isArray(value)) members -= Object.keys(value).length;
+      return value;
+    });
+    if (members || !tool || typeof tool !== 'object' || Array.isArray(tool)) throw new Error();
+    return tool;
+  } catch {
+    throw new Error('Supply one JSON tool descriptor per regular local file, up to 1 MiB, with unique keys.');
+  }
+}
+
+function cmdReview(command, args) {
+  const returns = command === 'returns';
+  if (args.length === 1 && ['--help', '-h', 'help'].includes(args[0])) {
+    return console.log(returns ? RETURNS_HELP : ARGUMENTS_HELP);
+  }
+  const usage = 'Check the action, required options and duplicate flags. See rugsnare ' + command + ' --help.';
+  const action = args[0];
+  if (returns ? !['init', 'list', 'review'].includes(action) : action !== 'approve') throw new Error(usage);
+  const required = returns ? ['--server', '--scope'] : ['--server', '--tool', '--before', '--after', '--read-only'];
+  if (action === 'review') required.push('--tool', '--confirm');
+  const options = new Map();
+  for (let i = 1; i < args.length; i++) {
+    const flag = args[i];
+    if (options.has(flag) || (flag !== '--access-profile' && !required.includes(flag))) throw new Error(usage);
+    const value = flag === '--read-only' ? true : args[++i];
+    if (!value || (typeof value === 'string' && value.startsWith('-'))) throw new Error(usage);
+    options.set(flag, value);
+  }
+  const missing = required.find(flag => !options.has(flag));
+  if (missing) throw new Error('Missing ' + missing + '. ' + usage);
+  const common = { cwd: process.cwd(), server: options.get('--server'), tool: options.get('--tool'),
+    accessProfile: options.get('--access-profile') };
+  const confirm = options.get('--confirm');
+  if (action === 'review' && !/^[a-f0-9]{64}$/.test(confirm)) throw new Error('Use the current --confirm value from returns list.');
+  try {
+    const result = returns
+      ? manageReturns({ ...common, action, scope: options.get('--scope'), confirm })
+      : approveArgumentReview({ ...common, before: descriptor(options.get('--before')),
+          after: descriptor(options.get('--after')), readOnly: options.get('--read-only') });
+    console.log(JSON.stringify(result, null, 2));
+  } catch (error) {
+    if (error.code || error instanceof SyntaxError) throw new Error('Cannot verify local review files. Check the signed pins, operator key and file permissions.');
+    throw error;
+  }
+}
 
 const TARGET_HELP = `Local target approvals
   rugsnare target approve SERVER TOOL ARGUMENT ID [--context NAME] [--once]
@@ -300,6 +419,9 @@ function parseArgs(argv) {
     else if (a === '--from') flags.from = argv[++i];
     else if (a === '--pub') flags.pub = argv[++i];
     else if (a === '--strict') flags.strict = true;
+    else if (/^--(?:guard-tasks|guard-instructions|return-scope|argument-mode|review-output)(?:=|$)/.test(a)) {
+      throw new Error('Review options require run, canary record or doctor --runtime.');
+    }
     else flags._.push(a);
   }
   return flags;
@@ -382,12 +504,16 @@ function printVerdict(server, verdicts, json) {
   }
   for (const v of verdicts) {
     const hashes = v.oldHash ? ` ${short(v.oldHash)} -> ${short(v.hash)}` : v.hash ? ` ${short(v.hash)}` : '';
-    const driftLabel = v.driftType ? ` (${v.driftType})` : '';
+    const driftLabel = v.driftType ? ` (${v.driftType})${v.descriptionReview ? ' [' + v.descriptionReview.kind + ']' : ''}` : '';
     // prompt/resource verdicts carry {item, kind}; tools carry {tool}
     const target = v.tool ?? `${v.item}${v.kind ? ` (${v.kind})` : ''}`;
     const source = v.route ? ` [${JSON.stringify(v.route.server)} / ${JSON.stringify(v.route.upstreamIdentity)}]` : '';
     const prior = v.previousPublicName ? ` (previously ${JSON.stringify(v.previousPublicName)})` : '';
     console.log(`  [${STATUS_ICON[v.status] ?? v.status}] ${target}${source}${prior}${driftLabel}${hashes}`);
+    for (const note of v.representation ?? []) {
+      console.log(`      [${note.code}] ${note.field} — ${note.message}`);
+    }
+    if (v.descriptionReview) console.log(`      ${v.descriptionReview.message}`);
     // PIN-SPEC v1.1 classes: identity/policy drift is not a tool finding
     if (v.driftType === 'IDENTITY' && v.identityChanged) {
       const moved = Object.entries(v.identityChanged).map(([k, { from, to }]) => `${k}: ${from ?? 'absent'} -> ${to ?? 'absent'}`).join(', ');
@@ -517,7 +643,7 @@ async function cmdScan(flags) {
       continue;
     }
     try {
-      let tools, prompts, resources;
+      let tools, prompts, resources, initialization;
       let serverCmd;
       // hoisted so --chameleon can re-list under spoofed clients on either transport
       let command, args, env = {};
@@ -530,7 +656,7 @@ async function cmdScan(flags) {
         httpHeaders = resolveAuth(entry);
         env = entry.env ?? {};
         try {
-          ({ tools, prompts, resources } = await fetchToolsHttp({ url: entry.url, headers: httpHeaders, env, timeoutMs: flags.timeout }));
+          ({ tools, prompts, resources, initialization } = await fetchToolsHttp({ url: entry.url, headers: httpHeaders, env, timeoutMs: flags.timeout, captureInit: true }));
         } catch (authErr) {
           if (/401|403|no permission|unauthorized/i.test(String(authErr))) {
             console.error(`  [AUTH] ${name}: server requires authentication`);
@@ -542,7 +668,7 @@ async function cmdScan(flags) {
       } else {
         // stdio transport
         ({ command, args, env } = serverCommand(entry));
-        ({ tools, prompts, resources } = await fetchTools({ command, args, env, cwd: process.cwd(), timeoutMs: flags.timeout }));
+        ({ tools, prompts, resources, initialization } = await fetchTools({ command, args, env, cwd: process.cwd(), timeoutMs: flags.timeout, captureInit: true }));
         serverCmd = { command, args };
       }
 
@@ -555,7 +681,12 @@ async function cmdScan(flags) {
         }
       }
       const serverPin = ensureServer(pins, name, serverCmd);
-      for (const tool of tools) pinTool(serverPin, tool, toolHash(tool), { approved: true });
+      serverPin.instructionsHash = instructionsDigest(initialization);
+      serverPin.reviewRegistration ??= randomUUID();
+      for (const tool of tools) {
+        const pin = pinTool(serverPin, tool, toolHash(tool), { approved: true, upgrading });
+        if (pin) Object.assign(pin,{reviewDigest:presentationHash(tool),reviewMetadata:metadataDigests(tool)});
+      }
       // PIN-SPEC §3.2: interop hash over the whole captured surface
       // (three-field Dominion set, sorted by name - deterministic across
       // machines regardless of tools/list response order)
@@ -818,16 +949,16 @@ async function cmdDiff(flags) {
     async function connect() {
       if (isHttp) {
         const { fetchToolsHttp } = await import('./rpc-http.js');
-        return fetchToolsHttp({ url: httpUrl, headers: httpHeaders, env: configEntry?.env ?? {}, timeoutMs: flags.timeout });
+        return fetchToolsHttp({ captureInit:true, url: httpUrl, headers: httpHeaders, env: configEntry?.env ?? {}, timeoutMs: flags.timeout });
       }
-      return fetchTools({ command: stdioCmd.command, args: stdioCmd.args, env: stdioCmd.env ?? {}, cwd: process.cwd(), timeoutMs: flags.timeout });
+      return fetchTools({ captureInit:true, command: stdioCmd.command, args: stdioCmd.args, env: stdioCmd.env ?? {}, cwd: process.cwd(), timeoutMs: flags.timeout });
     }
 
     try {
       // one connection per server: fetchTools/fetchToolsHttp return tools AND
       // prompts AND resources - spawning the server twice per diff is waste
       // (and for HTTP, a second full handshake)
-      const { tools, prompts: livePrompts = [], resources: liveResources = [] } = await connect();
+      const { tools, initialization, prompts: livePrompts = [], resources: liveResources = [] } = await connect();
       const allVerdicts = compareToolSnapshot(sp, tools, toolHash);
       // R36: OpenAPI crosscheck - if the vendor publishes a spec, tighten
       // changes that existed in the spec are regraded to MIRRORED
@@ -872,6 +1003,13 @@ async function cmdDiff(flags) {
         : flags.proseOnly
           ? allVerdicts.filter((v) => v.status !== 'DRIFT' || v.proseChanged || v.driftType === 'COSMETIC')
           : allVerdicts;
+      const instructions = instructionState(sp, initialization);
+      if (instructions === 'changed' && !flags.schemaOnly) {
+        verdicts.push({ tool: '(server instructions)', kind: 'instructions', status: 'DRIFT',
+          driftType: 'INSTRUCTIONS', proseChanged: true, oldHash: sp.instructionsHash, hash: instructionsDigest(initialization) });
+      }
+      if (instructions === 'unmeasured' && !flags.json && !flags.sarif)
+        console.error('  [UNMEASURED] This baseline did not record server instructions.');
       const { promptHash, resourceHash, comparePinned } = await import('./prompts.js');
       if (sp.prompts) verdicts.push(...comparePinned('prompt', sp.prompts, livePrompts, promptHash));
       if (sp.resources) verdicts.push(...comparePinned('resource', sp.resources, liveResources, resourceHash));
@@ -885,7 +1023,7 @@ async function cmdDiff(flags) {
         console.log(`${name}  (${displayCmd})`);
         printVerdict(name, verdicts, false);
       }
-      report.push({ server: name, verdicts });
+      report.push({ server: name, verdicts, instructions });
     } catch (err) {
       if (!flags.json && !flags.sarif) console.error(`${name}: FAILED to reach server: ${err.message}`);
       report.push({ server: name, error: err.message });
@@ -969,18 +1107,23 @@ async function cmdApprove(flags, serverName) {
     const { resolveAuth } = await import('./auth.js');
     const headers = resolveAuth(configEntry ?? { url: httpUrl });
     pinCmd = { url: httpUrl };
-    connect = () => fetchToolsHttp({ url: httpUrl, headers, env: configEntry?.env ?? {}, timeoutMs: flags.timeout });
+    connect = () => fetchToolsHttp({ captureInit:true, url: httpUrl, headers, env: configEntry?.env ?? {}, timeoutMs: flags.timeout });
   } else {
     const cmd = configEntry ? serverCommand(configEntry) : { command: sp.cmd.command, args: sp.cmd.args, env: {} };
     pinCmd = { command: cmd.command, args: cmd.args };
-    connect = () => fetchTools({ command: cmd.command, args: cmd.args, env: cmd.env ?? {}, cwd: process.cwd(), timeoutMs: flags.timeout });
+    connect = () => fetchTools({ captureInit:true, command: cmd.command, args: cmd.args, env: cmd.env ?? {}, cwd: process.cwd(), timeoutMs: flags.timeout });
   }
 
-  const { tools, prompts = [], resources = [] } = await connect();
+  const { tools, initialization, prompts = [], resources = [] } = await connect();
   const serverPin = ensureServer(pins, serverName, pinCmd);
+  serverPin.instructionsHash = instructionsDigest(initialization);
   // approve is the deliberate approval act (autoclav-67): first-sight proxy
   // entries with an unchanged contract must flip approved:false -> true here
-  for (const tool of tools) pinTool(serverPin, tool, toolHash(tool), { approved: true, reason: 'approve' });
+  serverPin.reviewRegistration = randomUUID();
+  for (const tool of tools) {
+    const pin = pinTool(serverPin, tool, toolHash(tool), { approved: true, reason: 'approve' });
+    if (pin) Object.assign(pin,{reviewDigest:presentationHash(tool),reviewMetadata:metadataDigests(tool)});
+  }
   // PIN-SPEC §3.2: approve re-baselines the interop surface hash too
   serverPin.surfaceHash = surfaceHash(tools);
 
@@ -1130,10 +1273,11 @@ async function httpAuthConfig(name, flags) {
 function parseRuntimeArgs(argv) {
   const options = {
     '--name': 'name', '--mode': 'mode', '--url': 'url', '--port': 'port', '--config': 'config',
-    '--fail-closed': 'failClosed', '--allow-unsigned-pins': 'allowUnsignedPins',
+    '--fail-closed': 'failClosed', '--hold-on-return': 'holdOnReturn', '--allow-unsigned-pins': 'allowUnsignedPins',
+    '--quarantine-scope': 'quarantineScope', '--return-scope': 'returnScope', '--argument-mode': 'argumentMode', '--review-output': 'reviewOutput',
     '--access-profile': 'accessProfile', '--approval-max-age': 'approvalMaxAge',
     '--access-token-env': 'accessTokenEnv', '--target-mode': 'targetMode', '--cosmetic-mode': 'cosmeticMode',
-    '--pass-server-options': 'passServerOptions',
+    '--pass-server-options': 'passServerOptions', '--guard-tasks': 'guardTasks', '--guard-instructions': 'guardInstructions',
   };
   const flags = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -1153,7 +1297,7 @@ function parseRuntimeArgs(argv) {
     }
     const key = options[option];
     if (Object.hasOwn(flags, key)) throw new Error(`Duplicate option ${option}`);
-    if (key === 'failClosed' || key === 'allowUnsignedPins' || key === 'passServerOptions') flags[key] = true;
+    if (['failClosed', 'holdOnReturn', 'allowUnsignedPins', 'passServerOptions', 'reviewOutput', 'guardTasks', 'guardInstructions'].includes(key)) flags[key] = true;
     else {
       const value = argv[++i];
       if (!value || value.startsWith('--')) throw new Error(`${option} requires a value`);
@@ -1180,7 +1324,8 @@ function parseRuntimeArgs(argv) {
   // 1.7.3 consumed proxy flags even after "--". Refuse a silent downgrade
   // while keeping the server argv intact, including its own --mode values.
   if (!flags.passServerOptions) {
-    const protections = new Set(['--mode', '--fail-closed', '--target-mode', '--cosmetic-mode',
+    const protections = new Set(['--guard-tasks', '--guard-instructions', '--mode', '--fail-closed', '--hold-on-return', '--target-mode', '--cosmetic-mode',
+      '--quarantine-scope', '--return-scope', '--argument-mode', '--review-output',
       '--access-profile', '--access-token-env', '--approval-max-age', '--allow-unsigned-pins']);
     for (let i = 1; i < flags._.length; i++) {
       const [option, inline] = flags._[i].split('=', 2);
@@ -1190,10 +1335,14 @@ function parseRuntimeArgs(argv) {
         if (value !== 'enforce' || flags.mode === 'enforce') continue;
       } else if (option === '--target-mode') {
         if (value === 'off' || flags.targetMode === 'enforce' || (value && value === flags.targetMode)) continue;
+      } else if (option === '--quarantine-scope' || option === '--return-scope' || option === '--argument-mode') {
+        if (value && value === flags[options[option]]) continue;
       } else if (Object.hasOwn(flags, options[option])) continue;
       throw new Error(`Move ${option} before -- to apply it to RugSnare. If it belongs to the server, add --pass-server-options before --. See rugsnare run --help.`);
     }
   }
+  if (flags.returnScope !== undefined) flags.holdOnReturn = true;
+  flags.argumentMode = validateArgumentMode(flags.argumentMode);
   return flags;
 }
 
@@ -1220,18 +1369,32 @@ async function runtimeOptions(flags, { canaryRecord = false } = {}) {
   }
   const accessToken = flags.accessTokenEnv === undefined ? undefined : process.env[flags.accessTokenEnv];
   if (flags.accessTokenEnv !== undefined && accessToken === undefined) throw new Error('Local access token environment variable is missing');
-  const access = { accessProfile: flags.accessProfile, approvalMaxAge: flags.approvalMaxAge, accessToken,
-    targetMode, cosmeticMode, allowUnsignedPins: Boolean(flags.allowUnsignedPins) };
+  const access = { guardTasks: !!flags.guardTasks, guardInstructions: !!flags.guardInstructions,
+    accessProfile: flags.accessProfile, approvalMaxAge: flags.approvalMaxAge, accessToken,
+    argumentMode: flags.argumentMode, reviewOutput: Boolean(flags.reviewOutput), returnScope: flags.returnScope,
+    targetMode, cosmeticMode, quarantineScope: flags.quarantineScope, holdOnReturn: Boolean(flags.holdOnReturn), allowUnsignedPins: Boolean(flags.allowUnsignedPins) };
   const cwd = process.cwd(), server = flags.name;
-  const { pins } = prepareAccess({ cwd, server, mode, transport: flags.url ? 'http' : 'stdio', ...access });
+  const transport = flags.url ? 'http' : 'stdio';
   const { prepareTargets } = await import('./targets.js');
   access.endpoint = flags.url ? { url: flags.url } : { command: flags._[0], args: flags._.slice(1) };
+  const { pins } = prepareAccess({ cwd, server, mode, transport, ...access });
   prepareTargets({ cwd, server, mode, targetMode, pins, endpoint: access.endpoint });
+  if (access.returnScope !== undefined || access.argumentMode === 'verified-read') {
+    const { preflightReviews } = await import('./runtime-doctor.js');
+    preflightReviews({ cwd, server, mode, transport, pins, ...access });
+  }
   if (targetMode !== 'off') {
     console.error(`[rugsnare] target mode ${targetMode} for locally approved tools. Restart after changing approvals.`);
   }
+  if (access.returnScope !== undefined) console.error('[rugsnare] Return holds persist across restarts. See rugsnare returns --help.');
+  else if (access.holdOnReturn) console.error('[rugsnare] Tools removed from a complete list will stay held until proxy restart.');
+  if (access.argumentMode !== 'off') console.error(`[rugsnare] Argument mode ${access.argumentMode}.`);
+  if (access.quarantineScope === 'catalog') console.error('[rugsnare] Catalog quarantine enabled. Complete discovery is required before calls.');
+  if (access.reviewOutput) console.error('[rugsnare] Output review enabled. Warnings are advisory.');
+  if (access.guardInstructions) console.error('[rugsnare] Server instruction checks enabled. Initialize before discovery or calls.');
+  if (access.guardTasks) console.error('[rugsnare] Delayed result contract checks enabled. Complete discovery before submitting a task.');
   if (cosmeticMode === 'reviewed-text') {
-    console.error('[rugsnare] cosmetic mode reviewed-text keeps approved wording for eligible spacing or final period edits.');
+    console.error('[rugsnare] cosmetic mode reviewed-text keeps approved wording for eligible spacing, final period or generated schema title edits.');
   }
   return { config, mode, access };
 }
@@ -2240,6 +2403,20 @@ async function cmdHook(flags) {
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
+  if (cmd === 'change') {
+    const { changeCommand } = await import('./change-command.js');
+    return changeCommand(rest, {readServersFromConfigFile, requireOriginalServer});
+  }
+  if (cmd === 'portfolio') {
+    const { portfolioCommand } = await import('./portfolio.js');
+    process.exitCode = await portfolioCommand(rest);
+    return;
+  }
+  if (cmd === 'review') {
+    const { runReview } = await import('./review-cli.js');
+    return runReview(rest);
+  }
+  if (cmd === 'returns' || cmd === 'arguments') return cmdReview(cmd, rest);
   if (cmd === 'explain') return (await import('./explain.js')).cmdExplain(rest);
   if (cmd === 'target') return cmdTarget(rest);
   if (cmd === 'migrate') return (await import('./migration.js')).cmdMigrate(rest);
@@ -2285,7 +2462,19 @@ rugsnare doctor --runtime --name SERVER [options] --url URL
       rest.splice(index, 2);
     }
   }
+  if (cmd === 'approve') {
+    // Refuse to turn an attempted selective approval into a whole-server one.
+    const options = new Set(['--server','--url','--config','--header','--timeout']);
+    for (let i=0; i<rest.length; i++) {
+      if (rest[i] === '--allow-unsigned-pins' || !rest[i].startsWith('-')) continue;
+      if (!options.has(rest[i]) || !rest[i+1] || rest[i+1].startsWith('--'))
+        throw new Error('approve is server-wide. For a selected tool use rugsnare change --help.');
+      i++;
+    }
+  }
   const flags = parseArgs(rest);
+  if (cmd === 'approve' && flags._.length > 1)
+    throw new Error('approve is server-wide. For a selected tool use rugsnare change --help.');
   flags.expectations = expectations;
   switch (cmd) {
     case 'impact': {

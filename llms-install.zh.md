@@ -18,9 +18,11 @@ RugSnare 会固定用户已批准的每个 MCP 服务器的工具契约（名称
 
 ## 步骤 1 - 安装
 
+本流程适用于新项目。若已有固定记录，请先用当前版本的 CLI 检查，并在升级前阅读[升级与回滚指南](product/MIGRATION.md)。扫描可能启动配置中的服务器，请先审查各条启动命令。
+
 在包含该配置文件的项目中运行：
 
-    npm install --save-dev rugsnare@1.8.0
+    npm install --save-dev --save-exact rugsnare@1.10.0
 
 固定使用确切版本。升级 RugSnare 本身必须是经过明确决定的操作；它遵循自己对 MCP 服务器所执行的同样纪律。
 
@@ -36,7 +38,13 @@ RugSnare 会固定用户已批准的每个 MCP 服务器的工具契约（名称
 
 ## 步骤 3 - 提交固定记录
 
+提交前请检查文件中是否含有私密信息。切勿提交私钥、令牌或本地审查日志。
+
     git add .rugsnare/pins.json
+
+仅当固定记录已签名时，还需暂存签名和可信公钥。如果使用签名的项目缺少其中任一文件，应停止操作并检查签名设置。新项目可参阅[首次签名指南](docs/1.10.0.md#sign-the-first-baseline)。
+
+    git add .rugsnare/pins.sig .rugsnare/pins.pub.pem
 
 建议的提交信息：`pin MCP tool contracts (rugsnare baseline)`。如果仓库启用了保护规则，请遵循正常的 PR 流程。
 
@@ -56,7 +64,7 @@ RugSnare 会固定用户已批准的每个 MCP 服务器的工具契约（名称
           - run: npm ci
           - run: npx rugsnare diff --config <config-file>
 
-当任意工具的契约相对于已提交的固定记录发生变化时，`diff` 会以退出码 1 结束，因此在人工重新批准之前，构建会失败。如果希望在 PR 中收到易读的评论，而不是只看到失败状态，可以使用 PR diff Action：`Paraphern/rugsnare/action/pr-diff/action.yml@main`。
+当任意工具的契约相对于已提交的固定记录发生变化时，`diff` 会以退出码 1 结束，因此在人工重新批准之前，构建会失败。如果希望在 PR 中收到易读的评论，而不是只看到失败状态，可以使用 PR diff Action：`Paraphern/rugsnare/action/pr-diff@v1.10.0` (`rugsnare-ref: v1.10.0`)。
 
 ## 步骤 5 - 验证
 
@@ -68,7 +76,7 @@ RugSnare 会固定用户已批准的每个 MCP 服务器的工具契约（名称
 
 RugSnare 可以作为只读 MCP 服务器运行（工具：`drift_feed_status` - 热门 MCP 服务器的公开漂移数据；`pins_report` - 本地固定记录存储）。只有在用户提出要求时，才将其添加到用户的配置中：
 
-    { "mcpServers": { "rugsnare": { "command": "npx", "args": ["rugsnare@1.8.0", "mcp"] } } }
+    { "mcpServers": { "rugsnare": { "command": "npx", "args": ["rugsnare@1.10.0", "mcp"] } } }
 
 ## 向用户汇报
 
@@ -82,7 +90,5 @@ RugSnare 可以作为只读 MCP 服务器运行（工具：`drift_feed_status` -
 
 ## 禁止事项
 
-- 绝不能在 `scan` 之前运行 `diff`（没有固定记录就没有可比较的内容）。
 - 绝不能手动编辑或伪造 `.rugsnare/pins.json`。
-- 绝不能提交 API 密钥或令牌；固定记录只包含工具名称、描述和 schema 哈希，可以安全提交。
 - 安装过程中绝不能升级 rugsnare 或已固定的 MCP 服务器。升级必须作为单独且经过明确决定的步骤执行。

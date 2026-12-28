@@ -1,0 +1,64 @@
+{
+  "counts": {
+    "packages": 11,
+    "pairs": 92,
+    "duplicates": 4,
+    "maxToolsIncludingControl": 41,
+    "inputChanges": 404,
+    "schemaOnly": 194,
+    "oneStringEnumExpansion": 0,
+    "supportedExpansions": 0,
+    "noProbes": 47,
+    "noKnownDecision": 161
+  },
+  "profiles": {
+    "off": {
+      "signedPairs": 92,
+      "unconfiguredRefusals": 0,
+      "catalogRequests": 184,
+      "probesSubmitted": 3395,
+      "probesReceived": 0,
+      "controlsReceived": 92,
+      "shadowProbeMatches": 0,
+      "blocked": {
+        "shared": 1125,
+        "old-only": 230,
+        "new-only": 207,
+        "neither": 0,
+        "unknown": 1833
+      }
+    },
+    "shadow": {
+      "signedPairs": 92,
+      "unconfiguredRefusals": 0,
+      "catalogRequests": 184,
+      "probesSubmitted": 3395,
+      "probesReceived": 0,
+      "controlsReceived": 92,
+      "shadowProbeMatches": 3395,
+      "blocked": {
+        "shared": 1125,
+        "old-only": 230,
+        "new-only": 207,
+        "neither": 0,
+        "unknown": 1833
+      }
+    },
+    "verified-read": {
+      "signedPairs": 92,
+      "unconfiguredRefusals": 92,
+      "catalogRequests": 184,
+      "probesSubmitted": 3395,
+      "probesReceived": 0,
+      "controlsReceived": 92,
+      "shadowProbeMatches": 0,
+      "blocked": {
+        "shared": 1125,
+        "old-only": 230,
+        "new-only": 207,
+        "neither": 0,
+        "unknown": 1833
+      }
+    }
+  }
+}

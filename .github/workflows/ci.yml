@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         node: [18, 20, 22, 24]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -25,14 +25,79 @@ jobs:
       - name: Unit tests (zero deps, no install step by design)
         working-directory: product
         run: npm test
-      - name: Repeat the bulk disconnect test on macOS
-        if: matrix.os == 'macos-latest' && matrix.node == 22
+
+  # Use a single Mac for the full matrix. Separate runner requests
+  # previously expired in the hosted queue before the tests could start.
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ !cancelled() }}
+        id: node_18
+        with:
+          node-version: '18'
+      - name: Full test suite on macOS with Node.js 18
+        if: ${{ !cancelled() && steps.node_18.outcome == 'success' }}
+        working-directory: product
+        run: |
+          node -e "require('node:assert/strict').equal(process.versions.node.split('.')[0], '18')"
+          npm test
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ !cancelled() }}
+        id: node_20
+        with:
+          node-version: '20'
+      - name: Full test suite on macOS with Node.js 20
+        if: ${{ !cancelled() && steps.node_20.outcome == 'success' }}
+        working-directory: product
+        run: |
+          node -e "require('node:assert/strict').equal(process.versions.node.split('.')[0], '20')"
+          npm test
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ !cancelled() }}
+        id: node_22
+        with:
+          node-version: '22'
+      - name: Full test suite on macOS with Node.js 22
+        if: ${{ !cancelled() && steps.node_22.outcome == 'success' }}
+        working-directory: product
+        run: |
+          node -e "require('node:assert/strict').equal(process.versions.node.split('.')[0], '22')"
+          npm test
+      - name: Repeat disconnect and configuration checks on Node.js 22
+        if: ${{ !cancelled() && steps.node_22.outcome == 'success' }}
         working-directory: product
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            echo "Bulk disconnect check $attempt of 3"
+            echo "Bulk disconnect and wrap check $attempt of 3"
             node --test --test-name-pattern='stdio drains a burst' test/stdio-loss.test.js
+            node --test --test-name-pattern='wrap rejects a launch' test/runtime-upgrade.test.js
+          done
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: ${{ !cancelled() }}
+        id: node_24
+        with:
+          node-version: '24'
+      - name: Full test suite on macOS with Node.js 24
+        if: ${{ !cancelled() && steps.node_24.outcome == 'success' }}
+        working-directory: product
+        run: |
+          node -e "require('node:assert/strict').equal(process.versions.node.split('.')[0], '24')"
+          npm test
+      - name: Repeat disconnect and configuration checks on Node.js 24
+        if: ${{ !cancelled() && steps.node_24.outcome == 'success' }}
+        working-directory: product
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Bulk disconnect and wrap check $attempt of 3"
+            node --test --test-name-pattern='stdio drains a burst' test/stdio-loss.test.js
+            node --test --test-name-pattern='wrap rejects a launch' test/runtime-upgrade.test.js
           done
 
   runtime-evidence:

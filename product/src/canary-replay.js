@@ -139,18 +139,21 @@ export function replayCorpus({ command, args = [], env = {}, cwd, url, corpus, t
 
     // ---- transport 2: Streamable HTTP (remote servers, url mode) ----
     function startWithHttp(targetUrl) {
-      let sessionId;
+      let sessionId, protocolVersion;
       const request = async (method, params) => {
         const { httpRpc } = await import('./rpc-http.js');
         const id = request.seq = (request.seq ?? 0) + 1;
-        const out = await httpRpc({ url: targetUrl, env, timeoutMs, sessionId, message: { jsonrpc: '2.0', id, method, params } });
-        if (out.sessionId) sessionId = out.sessionId;
+        const out = await httpRpc({ url: targetUrl, env, timeoutMs, sessionId, protocolVersion, message: { jsonrpc: '2.0', id, method, params } });
+        if (method === 'initialize') {
+          sessionId = out.sessionId;
+          protocolVersion = out.result?.protocolVersion;
+        }
         return out;
       };
       request.seq = 0;
       const notify = async () => {
         const { httpRpc } = await import('./rpc-http.js');
-        try { await httpRpc({ url: targetUrl, env, timeoutMs, sessionId, message: { jsonrpc: '2.0', method: 'notifications/initialized' } }); } catch { /* some servers reject notifications */ }
+        try { await httpRpc({ url: targetUrl, env, timeoutMs, sessionId, protocolVersion, message: { jsonrpc: '2.0', method: 'notifications/initialized' } }); } catch { /* some servers reject notifications */ }
       };
       runSequence(request, notify, () => {});
     }

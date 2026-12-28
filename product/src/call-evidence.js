@@ -14,7 +14,7 @@ export function responseStatus(msg, id) {
 
 const validId = id => typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
 
-export function createCallEvidence({ cwd, server, transport, mode, proxySessionId, accessProfile, approvedPinHash, onCorrelationLost }) {
+export function createCallEvidence({ cwd, server, transport, mode, proxySessionId, accessProfile, approvedPinHash, onCorrelationLost, onResult }) {
   const pending = new Map();
   let correlationDisabled = false;
   const seenIds = new Set();
@@ -63,9 +63,17 @@ export function createCallEvidence({ cwd, server, transport, mode, proxySessionI
     }
     return { entry, id: msg.id };
   }
+  function outcome(entry, msg, status) {
+    log('call-outcome', entry, status);
+    // Review only a correlated successful reply, using the original call's
+    // binding. A failed diagnostic must not turn a completed call into a retry.
+    if (status === 'result-received' && onResult) {
+      try { onResult(entry, msg.result); } catch { /* advisory only */ }
+    }
+  }
   function finish(tracker, msg) {
     if (!tracker) return;
-    log('call-outcome', tracker.entry, responseStatus(msg, tracker.id) ?? 'unknown-no-valid-response');
+    outcome(tracker.entry, msg, responseStatus(msg, tracker.id) ?? 'unknown-no-valid-response');
   }
   function receive(msg) {
     if (!msg || !pending.has(msg.id)) return;
@@ -81,7 +89,7 @@ export function createCallEvidence({ cwd, server, transport, mode, proxySessionI
       return 'unknown-no-valid-response';
     }
     pending.delete(msg.id);
-    log('call-outcome', entry, status);
+    outcome(entry, msg, status);
   }
   function close() {
     // Reuse the bounded evidence map. Never synthesize a reply for a
