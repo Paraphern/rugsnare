@@ -2,11 +2,47 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {readFileSync} from 'node:fs';
+import https from 'node:https';
+import {Readable, Writable} from 'node:stream';
 import {members,list,hosted,project} from './contract.mjs';
 import {prepArgs,runArgs,stdio} from './run.mjs';
 
 const tool={name:'tool',inputSchema:{type:'object'},description:'untrusted prose'};
 const init={id:1,result:{protocolVersion:'2025-06-18'}};
+test('direct initialization advertises the checked-out RugSnare version',async()=>{
+  const pkg=JSON.parse(readFileSync(new URL('../product/package.json',import.meta.url)));
+  assert.ok(typeof pkg.version==='string' && pkg.version.trim());
+  const messages=[];
+  await list(async msg=>{
+    messages.push(msg);
+    if(msg.id===1)return init;
+    if(msg.id===2)return {id:2,result:{tools:[tool]}};
+  });
+  assert.equal(messages[0].method,'initialize');
+  assert.deepEqual(messages[0].params.clientInfo,{name:'rugsnare',version:pkg.version});
+});
+
+test('hosted listings keep the negotiated protocol through notification and pagination',async t=>{
+  const headers=[];
+  const agreed='2025-03-26';
+  const replies=[{id:1,result:{protocolVersion:agreed}},null,
+    {id:2,result:{tools:[tool],nextCursor:'two'}},
+    {id:3,result:{tools:[{...tool,name:'tool2'}]}}];
+  // Exercise the HTTP header builder without opening a socket.
+  t.mock.method(https,'request',(_url,options,respond)=>{
+    const reply=replies[headers.length];
+    headers.push(options.headers['mcp-protocol-version']);
+    const req=new Writable({write(_chunk,_encoding,done){done();}});
+    req.once('finish',()=>respond(Object.assign(Readable.from(reply?[JSON.stringify(reply)]:[]),
+      {statusCode:reply?200:202,headers:{'content-type':'application/json'}})));
+    return req;
+  });
+  const result=await hosted(members.find(m=>m.id==='A005'));
+  assert.equal(result.protocol,agreed);
+  assert.equal(result.tools.length,2);
+  assert.deepEqual(headers,['2025-06-18',agreed,agreed,agreed]);
+});
+
 test('fixed profiles and isolation on every local launcher',async()=>{
   assert.equal(members.length,100);
   const old=JSON.parse(readFileSync(new URL('../drift-feed/servers.json',import.meta.url)));
