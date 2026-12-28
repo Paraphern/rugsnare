@@ -21,8 +21,11 @@
 <div class="intro"><span class="kicker">Developer guide · 1.10.1</span>
 <h1>Block changed MCP tools in Claude Code or Cursor</h1>
 <p>A tool can change after approval. Use a reviewed baseline and a local stdio proxy in enforce mode to hold changed definitions before the agent calls them.</p></div>
-<section><h2>What counts as an MCP rug pull?</h2>
-<p>A server may change a tool description or widen its input schema after trust was granted. Pinning can expose those changes. An ordinary upgrade can change the same fields. Inspect the diff and the source of the release before deciding why.</p>
+<section><h2>What is MCP tool definition drift?</h2>
+<p>Drift means the definition your client sees differs from the one you approved. For example, an update can change the instructions without changing the tool name or input fields. See a <a href="/records/shopify-1-18-0-to-1-19-1">documented description change</a> and a <a href="/records/mongodb-3-2-2-to-3-4-0">schema change</a>.</p>
+</section>
+<section><h2>Does a change mean an MCP rug pull?</h2>
+<p>No. A server may change a tool description or widen its input schema after trust was granted. Pinning can expose those changes. An ordinary upgrade can change the same fields. Inspect the diff and the source of the release before deciding why.</p>
 </section>
 <section><h2>Start with a trusted configuration</h2>
 <p>Review the original server entry before discovery. Save a private copy outside the client configuration. Follow the <a href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/1.10.1.md#sign-the-first-baseline">signed baseline guide</a>. For an existing installation, <a href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/MIGRATION.md">check migration requirements</a> before replacing any pins.</p>
@@ -57,5 +60,5 @@
 </section>
 </article>
 <footer><h2>Related guides</h2>
-<nav class="usecases"><a href="/guides/reapprove-mcp-tool">Review one tool →</a><a href="/guides/mcp-schema-diff-ci">Fail CI on schema drift →</a><a href="/guides/mcp-tool-comparison">Compare drift tools →</a></nav></footer>
+<nav class="usecases"><a href="/guides/reapprove-mcp-tool">Review one tool</a><a href="/guides/mcp-schema-diff-ci">Fail CI on schema drift</a><a href="/guides/mcp-tool-comparison">Compare drift tools</a></nav></footer>
 </main></body></html>
