@@ -19,7 +19,9 @@ function fixture(t) {
     fs.rmSync(spawned, { force: true });
     const r = spawnSync(process.execPath, [cli, ...args], {
       cwd, env: { HOME: cwd, USERPROFILE: cwd, PATH: process.env.PATH },
-      encoding: 'utf8', timeout: 8000, input: '',
+      // A loaded runner can take several seconds just to start a Node process.
+      // Bound the child, then require its actual exit code and diagnostics.
+      encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', input: '',
     });
     assert.equal(r.status, expected, r.error?.message ?? r.stderr);
     assert.doesNotMatch(r.stderr, /hidden-value/);
@@ -147,7 +149,10 @@ test('wrap rejects a launch requiring manual configuration before creating a bac
   ]) {
     const config = JSON.stringify({ mcpServers: { svc: entry } });
     fs.writeFileSync(file, config);
-    invoke(['wrap', 'svc'], 2);
+    const { stderr } = invoke(['wrap', 'svc'], 2);
+    assert.match(stderr, Array.isArray(entry.args) && entry.args.some(a => typeof a !== 'string')
+      ? /Server arguments must be an array of strings/
+      : /Cannot wrap this launch/);
     assert.equal(fs.readFileSync(file, 'utf8'), config);
     assert.equal(fs.existsSync(backup), false);
   }
