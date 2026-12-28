@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { timelineReport } from './timeline.js';
 import { archiveReport, upgradeReport } from './upgrade-report.js';
-import { parseUniqueJsonObject } from './jsonfile.js';
+import { parseUniqueJsonObject } from './review-json.js';
 import { TextDecoder } from 'node:util';
 import { eventsPath } from './events.js';
 import { reviewCatalogSignals } from './review-signals.js';
