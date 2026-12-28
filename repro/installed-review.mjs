@@ -2,6 +2,7 @@
 // Pass a second path to the stable 1.8.0 CLI for the upgrade and rollback case.
 // Black-box test. All approvals, files and receiver calls are synthetic.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs';
@@ -14,10 +15,11 @@ const node = process.execPath;
 const script = fileURLToPath(import.meta.url);
 const fixtureArgs = [script, '--inert-fixture'];
 
+const descriptor = name => ({ name, description: 'Read ' + name, inputSchema: { type: 'object', properties: { label: { type: 'string' } } },
+    outputSchema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] } });
+
 function fixture() {
   assert.ok(fs.existsSync('.installed-review-fixture'), 'Start this fixture through the smoke test.');
-  const descriptor = name => ({ name, description: 'Read ' + name, inputSchema: { type: 'object', properties: { label: { type: 'string' } } },
-    outputSchema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] } });
   fs.appendFileSync('starts', '1');
   createInterface({ input: process.stdin }).on('line', line => {
     const { id, method, params } = JSON.parse(line);
@@ -139,7 +141,19 @@ async function probe(cli, root, stable) {
     exec(['scan', ...config]);
     exec(['diff', ...config]);
     assert.notDeepEqual(pins(), before);
-    assert.deepEqual(JSON.parse(pins()[0]).servers.lab.tools, JSON.parse(before[0]).servers.lab.tools);
+    const expectedTools = JSON.parse(before[0]).servers.lab.tools;
+    // The 1.9 candidate replays still expect the exact 1.8 shape. Starting
+    // with 1.10 the same approval also records the full descriptor digest.
+    if (!version.startsWith('rugsnare 1.9.')) {
+      for (const [name, pin] of Object.entries(expectedTools)) {
+        const fields = new Set();
+        JSON.stringify(descriptor(name), (key, value) => { fields.add(key); return value; });
+        const canonical = JSON.stringify(descriptor(name), [...fields].sort());
+        pin.reviewDigest = createHash('sha256').update(canonical).digest('hex');
+        pin.reviewMetadata = {}; // No optional metadata in this fixture.
+      }
+    }
+    assert.deepEqual(JSON.parse(pins()[0]).servers.lab.tools, expectedTools);
   }
   const signed = pins();
   exec(['returns', 'init', ...scope]);

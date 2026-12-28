@@ -48,6 +48,19 @@ jobs:
           python3 -I tools/verify-mcpb.py
           grep -Fq '7ec13e3a7b1c435d0746acb1165b2f6a0c74c61dd0cd9e7da83d2a689aee90bb' site/pin1100.html
           grep -Fq '8c1dfe6efe1adcff3a6a9948d85fd9d84ec29c9d728ea2a74114a2e599ed84b5' site/pin1100.html
+      - name: Exercise the installed package and roll back to verified 1.8.0
+        if: github.event_name != 'workflow_dispatch' || inputs.version == '1.10.0'
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          curl -fsSL --retry 4 https://registry.npmjs.org/rugsnare/-/rugsnare-1.8.0.tgz -o "$temp/old.tgz"
+          echo "30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca  $temp/old.tgz" | sha256sum -c -
+          tar xzf "$temp/old.tgz" -C "$temp"
+          npm install --prefix "$temp" --ignore-scripts --offline --no-audit --no-fund "$PWD/product/rugsnare-1.10.0.tgz"
+          cli="$temp/node_modules/rugsnare/src/cli.js"
+          node repro/installed-review.mjs "$cli"
+          node repro/installed-review.mjs "$cli" "$temp/package/src/cli.js"
+          node --test tools/return-review.test.mjs experiments/returning-tools/pending.test.mjs repro/approval/shared-cases/cases.test.mjs
       - name: Validate release manifest and install pinned publisher
         if: github.event_name != 'workflow_dispatch' || inputs.version == '1.10.0'
         run: |
