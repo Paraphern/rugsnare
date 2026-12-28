@@ -25,6 +25,8 @@ jobs:
       - name: Unit tests (zero deps, no install step by design)
         working-directory: product
         run: npm test
+      - name: Check PR summaries for prompt and resource changes
+        run: node --test action/pr-diff/pr-comment.test.mjs
 
   # Use a single Mac for the full matrix. Separate runner requests
   # previously expired in the hosted queue before the tests could start.

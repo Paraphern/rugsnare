@@ -16,9 +16,24 @@ flights-search  (node ./server.js)
 rugsnare diff: DRIFT DETECTED (3 finding(s))   # exit 1 - CI fails
 ```
 
-## RugSnare 1.10.0
+## RugSnare 1.10.1
 
 Test upgrades in a separate workspace. This version includes the changes from 1.9.0-rc.4. The verifier version is part of the approval policy. Run `rugsnare migrate check` before using existing pins. Follow [migration instructions](MIGRATION.md) and review any policy change. Use signed, current pins with a trusted local verification key. Back up the entire workspace first. Broad `scan` and `approve SERVER` can refresh an entire catalog.
+
+### Verify a release before installing it
+
+Use a previously trusted installation of RugSnare 1.10.1 or later. Run the following in a clean directory. For a first installation, start with the [independently published checksum and bootstrap instructions](https://rugsnare.com/pin1101).
+
+```sh
+npm pack rugsnare@1.10.1 --ignore-scripts --registry=https://registry.npmjs.org/
+rugsnare verify rugsnare-1.10.1.tgz --version 1.10.1
+```
+
+The default is Sigstore. The CLI asks the npm bundled with Node.js to verify the registry signature and attestations in a temporary project. It checks the signed package name, version and SHA-512 against the file, the signing certificate identity, the expected GitHub repository and the release workflow on main. The output includes the source commit. The input archive is never sent, unpacked or executed. This checks build origin and artifact integrity. Review the software and its behavior separately.
+
+Use a trusted Node.js distribution with npm supporting `npm audit signatures --json --include-attestations` and internet access. Tested with Node.js 24 and npm 11.21.3. An unavailable registry, an older npm without verified bundles or missing provenance stops verification. Other CLI commands retain the Node.js 18 minimum.
+
+For releases with an independent Base pin, opt in explicitly, for example `rugsnare verify rugsnare-1.8.0.tgz --version 1.8.0 --chain base`. The two methods never fall back to one another. Exit 0 means verified, 1 means different archive bytes and 2 means verification could not be completed. Desktop extensions have their own SHA-256.
 
 ### Compare archived observations
 
@@ -76,7 +91,7 @@ Both optional switches go before `--` in `run` and `canary record`. They require
 ## Testing the local package
 
 ```sh
-npm install --ignore-scripts --offline --no-save ./rugsnare-1.10.0.tgz
+npm install --ignore-scripts --offline --no-save ./rugsnare-1.10.1.tgz
 ./node_modules/.bin/rugsnare version
 ```
 
@@ -86,10 +101,10 @@ For the commands below, replace `node product/src/cli.js` with that local execut
 | --- | --- |
 | Pause calls to one server on material catalog changes | Opt into `--mode enforce --quarantine-scope catalog` with signed pins and complete discovery. Leave the default `tool` scope for independent tools. |
 | Keep the approved wording across eligible formatting edits | Select `--mode enforce --cosmetic-mode reviewed-text` with signed pins. Strict comparison remains the default. |
-| Review after a tool returns, including across restart | Initialize a [durable scope](https://github.com/Paraphern/rugsnare/blob/v1.10.0/docs/return-store.md) and launch with `--mode enforce --return-scope team-a`. |
+| Review after a tool returns, including across restart | Initialize a [durable scope](https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/return-store.md) and launch with `--mode enforce --return-scope team-a`. |
 | Assess compatibility without changing access | Use `--argument-mode shadow` and inspect `argument-review` events. |
-| Keep a previously approved read working after one enum expands | [Check the operation and sign the precise pair](https://github.com/Paraphern/rugsnare/blob/v1.10.0/docs/argument-review.md) before using `--argument-mode verified-read`. The new choices remain unavailable. |
-| Check an actual structured response | Use [`--review-output`](https://github.com/Paraphern/rugsnare/blob/v1.10.0/docs/output-review.md). Warnings are advisory. The check never makes a second call. |
+| Keep a previously approved read working after one enum expands | [Check the operation and sign the precise pair](https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/argument-review.md) before using `--argument-mode verified-read`. The new choices remain unavailable. |
+| Check an actual structured response | Use [`--review-output`](https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/output-review.md). Warnings are advisory. The check never makes a second call. |
 
 A durable scope requires strict descriptions and allows argument mode `off` or `shadow`. Use a separate deployment to test a reviewed substitution. Keep explicit denials in force throughout.
 
@@ -141,7 +156,7 @@ The development MCP server also adds example inputs to the descriptions of `drif
 
 ## Moving from 1.8.0
 
-Read [MIGRATION.md](https://github.com/Paraphern/rugsnare/blob/v1.10.0/product/MIGRATION.md) before saving a new baseline. Run `rugsnare migrate check` to see which version saved your definitions. Put security options before the `--` separator. Use the same options with `doctor --runtime` to check a proposed launch offline.
+Read [MIGRATION.md](https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/MIGRATION.md) before saving a new baseline. Run `rugsnare migrate check` to see which version saved your definitions. Put security options before the `--` separator. Use the same options with `doctor --runtime` to check a proposed launch offline.
 
 ```sh
 rugsnare doctor --runtime --name catalog --mode enforce --fail-closed -- node server.js
@@ -161,7 +176,7 @@ Our backtest over 66 consecutive version pairs of official `modelcontextprotocol
 
 Zero runtime dependencies. Node.js 18 or later. Offline review uses local files. Live discovery contacts the configured servers.
 
-> For a pinned installation use `npm install --ignore-scripts --save-exact rugsnare@1.10.0`. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.10.0/product/CHANGELOG.md) for upgrade notes.
+> For a pinned installation use `npm install --ignore-scripts --save-exact rugsnare@1.10.1`. Check the installed version with `rugsnare --version`. See [CHANGELOG.md](https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/CHANGELOG.md) for upgrade notes.
 
 ```bash
 npx rugsnare init                    # scaffold .rugsnare/, show discovered MCP configs
@@ -176,7 +191,7 @@ Auto-discovers configs for Claude Code (`~/.claude.json`, `.mcp.json`), Cursor, 
 **CI (the point):** commit `.rugsnare/pins.json` to the repo, then:
 
 ```yaml
-- run: npx --yes rugsnare@1.10.0 diff --config .mcp.json
+- run: npx --yes rugsnare@1.10.1 diff --config .mcp.json
 ```
 
 Pin the version in CI. An unpinned `npx rugsnare` floats to the latest release on every launch - the exact rug-pull vector rugsnare's own floating-version check flags in your MCP configs. `rugsnare version` prints what you run; `rugsnare doctor --check-update` compares it against npm and links the changelog (one GET, only when you ask).
@@ -269,7 +284,7 @@ In `.rugsnare/policies.json`:
 
 A runaway agent burns its per-session budget (observe: one advisory past the cap; enforce: blocked with a JSON-RPC error). A `disabled` tool never runs in any mode and is hidden from the enforce contract - the operator kill-switch.
 
-A first scan without a local signing key writes unsigned pins. Follow [Sign the first baseline](https://github.com/Paraphern/rugsnare/blob/v1.10.0/docs/1.10.0.md#sign-the-first-baseline) to set up a key and check the signature before relying on it in CI.
+A first scan without a local signing key writes unsigned pins. Follow [Sign the first baseline](https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/1.10.1.md#sign-the-first-baseline) to set up a key and check the signature before relying on it in CI.
 
 With the local signing key present, `scan`, `approve` and `unpin` sign the exact bytes of `pins.json` with Ed25519. Commit `.rugsnare/pins.json`, `.rugsnare/pins.sig` and `.rugsnare/pins.pub.pem` together. Keep the private key on the signing machine. CI uses the committed public key. If the pins no longer match their signature, `diff` exits with code 2. Unsigned pins also fail when a verification key is available, unless you explicitly use `--allow-unsigned-pins` for initial setup. Check the signature state with `doctor`.
 
@@ -294,7 +309,7 @@ rugsnare run --name mycloud --url https://remote.example.com/mcp --mode enforce
 
 ### Understand a block and choose a mode
 
-These commands are included in 1.10.0. [Check your configuration and plan a rollback before migrating](https://github.com/Paraphern/rugsnare/blob/v1.10.0/product/MIGRATION.md). From the repository root, use `node product/src/cli.js` in place of `rugsnare`.
+These commands are included in 1.10.1. [Check your configuration and plan a rollback before migrating](https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/MIGRATION.md). From the repository root, use `node product/src/cli.js` in place of `rugsnare`.
 
 ```sh
 rugsnare explain modes
@@ -332,7 +347,7 @@ Only the named server and tool get this restriction. The caller must pass the ex
 
 `--once` consumes one use before submission, even if the response is lost. Replacing an approval requires specifying any desired `--context` and `--once` flags again and restarting the proxy. Use `rugsnare target --help` for details. Keep target listings, argument logs and canary traces private.
 
-[Upgrade instructions and troubleshooting](https://github.com/Paraphern/rugsnare/blob/v1.10.0/product/MIGRATION.md) · [Workspace example in the repository](https://github.com/Paraphern/rugsnare/blob/v1.10.0/docs/target-binding.md)
+[Upgrade instructions and troubleshooting](https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/MIGRATION.md) · [Workspace example in the repository](https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/target-binding.md)
 
 ### Emergency runtime revocation
 
@@ -433,11 +448,11 @@ failure gives an unknown outcome. An upstream can lie about side effects,
 so even a correlated response is **not** proof of execution. Receipts sign
 these local observations and the dossier retains correlation fields.
 
-### 3. Evidence - `receipts`, `canary`, on-chain `verify`
+### 3. Evidence - `receipts`, `canary`, release `verify`
 
 - `receipts sign|verify|export` - Ed25519 hash-chain over the local event log; tamper-evident audit trail, auditor dossier export.
 - `canary record|replay` - record real tool-call traces, replay them against a new server version before you upgrade (read-only calls by default; write-class only with explicit `--include`/`--all-calls` in a sandbox). Works over stdio **and HTTP** - record through the proxy (`canary record --name X --url …`), replay against the new endpoint (`canary replay --name X` falls back to the pinned URL).
-- `rugsnare verify <file> --version <v>` - check a release artifact against the on-chain ReleaseLog pin (Base / Base Sepolia; keccak-256 version key, sha-256 artifact hash).
+- `rugsnare verify <file> --version <v>` - check the npm tarball using Sigstore. Add `--chain base` or `--chain base-sepolia` for an explicit on-chain check.
 
 ### RugSnare as an MCP server - `rugsnare mcp`
 

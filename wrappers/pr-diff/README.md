@@ -1,14 +1,14 @@
-# RugSnare PR diff (Action)
+# RugSnare PR diff wrapper
 
-Posts a human-readable diff of MCP tool contracts — descriptions and schemas — as a comment on pull requests. Reviewers see the changed words, not hashes. Thin wrapper around the [`pr-diff` action in the main rugsnare repository](https://github.com/Paraphern/rugsnare), pinned to a release tag.
-
-## Usage
+Use this wrapper from the main repository to check stdio MCP tools, prompts and resources. Both the inner action and its default CLI pin use v1.10.1.
 
 ```yaml
-- uses: Paraphern/rugsnare-pr-diff-action@v0.4.0
+- uses: Paraphern/rugsnare/wrappers/pr-diff@v1.10.1
   with:
-    config: .mcp.json          # path to your MCP config (mcpServers)
-  # optional: working-directory, fail-on-drift, use-workspace, rugsnare-ref
+    config: .mcp.json
+    rugsnare-ref: v1.10.1
 ```
 
-Requires a committed `.rugsnare/pins.json` baseline (run `rugsnare scan` once and commit it) and a `pull_request` event. Full documentation: [Paraphern/rugsnare](https://github.com/Paraphern/rugsnare).
+Check out the project first with `persist-credentials: false`. Use a reviewed configuration and trusted commands. Discovery starts the configured servers. Run on a pull request with read access to contents and write access to pull requests if you want comments. Keep untrusted code out of privileged jobs.
+
+Review the original definitions before creating the baseline. Check the [migration guide](https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/MIGRATION.md) before upgrading. A policy mismatch stops the comparison.

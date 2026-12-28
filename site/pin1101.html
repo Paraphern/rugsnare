@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verify v1.10.1 · RugSnare</title>
+  <meta name="description" content="Verify the RugSnare 1.10.1 npm archive with Sigstore and check the SHA-256 of the desktop extension separately.">
+  <link rel="canonical" href="https://rugsnare.com/pin1101">
+  <link rel="icon" type="image/png" href="/assets/favicon-32.png">
+  <link rel="stylesheet" href="/pin.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <div class="frame mast-inner">
+    <a class="brand" href="/"><img src="/assets/logo-128.png" width="36" height="36" alt="">RugSnare</a>
+    <nav aria-label="Primary">
+      <a href="/#start">Quick start</a>
+      <a href="/#history">Scan a package</a>
+      <a href="/scans">Archive</a>
+      <a href="https://github.com/Paraphern/rugsnare">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="frame content">
+  <div class="crumb"><a href="/">RugSnare</a><span>/</span>Release verification</div>
+  <div class="intro">
+    <h1>Verify <span>v1.10.1</span></h1>
+    <p>Use Sigstore to check who published the npm archive and whether the file matches the signed build. Check the desktop extension separately.</p>
+  </div>
+  <div class="pin-layout">
+    <section class="panel pin-action">
+      <h2>Check the npm archive</h2>
+      <p>Use a trusted copy of RugSnare 1.10.1. For a <a href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/release-verification-1.10.1.md#first-installation">first installation</a>, verify with npm before running downloaded code.</p>
+      <pre><code>npm pack rugsnare@1.10.1 --ignore-scripts --registry=https://registry.npmjs.org/
+rugsnare verify rugsnare-1.10.1.tgz --version 1.10.1</code></pre>
+      <p>The check needs internet access and a trusted npm CLI installed alongside Node.js. Use Node.js 24 with npm 11.21.3 or another version that supports <code>npm audit signatures --json --include-attestations</code>.</p>
+      <p>RugSnare compares your file’s SHA-512 with the signed npm publication and Sigstore provenance for this version. It checks the publishing workflow on <code>main</code> without uploading or executing your archive.</p>
+      <p>Continue only on exit code 0. A mismatch returns 1. If verification cannot complete, the command returns 2.</p>
+      <p>Base is optional. Use <code>--chain base</code> explicitly for a <a href="/pin172">recorded release</a>. A failed check never switches methods.</p>
+    </section>
+    <section class="panel pin-action">
+      <h2>Compare checksums</h2>
+      <dl class="facts">
+        <div><dt>rugsnare-1.10.1.tgz · SHA-256</dt><dd><code>624871db45cd10623d84088950ab197bdb6ba133db61ef861ef6b84802c94214</code></dd></div>
+        <div><dt>Desktop extension · SHA-256</dt><dd><a href="/download/rugsnare-1.10.1.mcpb">rugsnare-1.10.1.mcpb</a><br><code>83da229f09da0db1ecf1e11430739ccfc69810113fa9e29fabdcfe325e00a2af</code></dd></div>
+      </dl>
+      <p>npm attestations cover only the tarball. For the extension, run <code>sha256sum rugsnare-1.10.1.mcpb</code> on Linux, <code>shasum -a 256 rugsnare-1.10.1.mcpb</code> on macOS or <code>Get-FileHash rugsnare-1.10.1.mcpb -Algorithm SHA256</code> in PowerShell.</p>
+      <h2>Inspect the build</h2>
+      <dl class="facts">
+        <div><dt>Published package</dt><dd><a href="https://www.npmjs.com/package/rugsnare/v/1.10.1">rugsnare@1.10.1</a></dd></div>
+        <div><dt>npm provenance</dt><dd><a href="https://registry.npmjs.org/-/npm/v1/attestations/rugsnare@1.10.1">View attestations for rugsnare@1.10.1</a></dd></div>
+        <div><dt>Release source</dt><dd><a href="https://github.com/Paraphern/rugsnare/tree/v1.10.1">Paraphern/rugsnare at v1.10.1</a></dd></div>
+        <div><dt>GitHub Actions</dt><dd><a href="https://github.com/Paraphern/rugsnare/actions/workflows/npm-provenance.yml">Find the v1.10.1 publication run</a></dd></div>
+      </dl>
+    </section>
+  </div>
+</main>
+<footer class="foot"><div class="frame"><a href="/">RugSnare</a><a href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/MIGRATION.md">Upgrade and rollback</a><a href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/1.10.1.md">Release guide</a><a href="/pin1100">Verify 1.10.0</a></div></footer>
+</body>
+</html>

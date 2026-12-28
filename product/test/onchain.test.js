@@ -51,12 +51,9 @@ test('sha256File hashes file content correctly (vs independent crypto)', () => {
   }
 });
 
-// 1.0.1 promised "verify defaults to Base Mainnet"; the default was left on
-// sepolia, so a bare `verify` queried the TEST chain and every real release
-// answered "not pinned" (found verifying 1.3.0 itself). Discriminator: 0.5.1
-// is modeled as pinned ONLY on sepolia - on mainnet the answer must be "not pinned",
-// while a sepolia default would return VERIFIED or a hash MISMATCH.
-test('bare verify defaults to Base Mainnet, not sepolia (1.0.1 contract)', async () => {
+// Explicit Base verification must continue to use mainnet, including on versions
+// for which there is no pin. Never switch to the historical Sepolia contract.
+test('verify --chain base queries only Base mainnet', async () => {
   const { execFile } = await import('node:child_process');
   const { promisify } = await import('node:util');
   const run = promisify(execFile);
@@ -66,7 +63,7 @@ test('bare verify defaults to Base Mainnet, not sepolia (1.0.1 contract)', async
     fs.writeFileSync(file, 'not the real artifact - message is what matters');
     const { fileURLToPath } = await import('node:url');
     const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'cli.js');
-    // Exercise the real CLI defaults without depending on a live RPC or its
+    // Exercise the explicit chain without depending on a live RPC or its
     // mutable state. A wrong sepolia default still produces MISMATCH.
     const preload = path.join(dir, 'mock-rpc.cjs');
     fs.writeFileSync(preload, `
@@ -79,9 +76,10 @@ test('bare verify defaults to Base Mainnet, not sepolia (1.0.1 contract)', async
     `);
     let out = '';
     try {
-      const r = await run(process.execPath, ['--require', preload, cli, 'verify', file, '--version', '0.5.1'], { timeout: 30000 });
+      const r = await run(process.execPath, ['--require', preload, cli, 'verify', file, '--version', '0.5.1', '--chain', 'base'], { timeout: 30000 });
       out = r.stdout + r.stderr;
     } catch (e) {
+      assert.equal(e.code, 2);
       // exit 2 = "not pinned" is a legitimate CLI outcome; capture its output
       out = (e.stdout ?? '') + (e.stderr ?? '') + (e.message ?? '');
     }

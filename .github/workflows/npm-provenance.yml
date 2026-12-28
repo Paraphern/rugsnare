@@ -1,10 +1,10 @@
 name: Publish npm with provenance
 on:
   pull_request:
-    paths: ['.github/release-requests/npm-1.10.0']
+    paths: ['.github/release-requests/npm-1.10.1']
   push:
     branches: [main]
-    paths: ['.github/release-requests/npm-1.10.0']
+    paths: ['.github/release-requests/npm-1.10.1']
   workflow_dispatch:
     inputs:
       version:
@@ -31,41 +31,54 @@ jobs:
           node-version: '24'
       - name: Check release version against committed package
         env:
-          EXPECTED_VERSION: ${{ inputs.version || '1.10.0' }}
+          EXPECTED_VERSION: ${{ inputs.version || '1.10.1' }}
         run: |
           set -euo pipefail
           test "$(jq -r '.version' product/package.json)" = "$EXPECTED_VERSION"
-          if [[ "$EXPECTED_VERSION" != 1.10.0 ]]; then exit 0; fi
-          test "$(cat .github/release-requests/npm-1.10.0)" = "$EXPECTED_VERSION"
+          if [[ "$EXPECTED_VERSION" != 1.10.1 ]]; then exit 0; fi
+          test "$(cat .github/release-requests/npm-1.10.1)" = "$EXPECTED_VERSION"
           cmp server.json product/server.json
           cmp server.json registry/rugsnare.server.json
           (cd product && npm pack --ignore-scripts --offline --silent)
-          echo "7ec13e3a7b1c435d0746acb1165b2f6a0c74c61dd0cd9e7da83d2a689aee90bb  product/rugsnare-1.10.0.tgz" | sha256sum -c -
+          echo "624871db45cd10623d84088950ab197bdb6ba133db61ef861ef6b84802c94214  product/rugsnare-1.10.1.tgz" | sha256sum -c -
           python3 -I tools/build-mcpb.py
-          git diff --exit-code -- site/download/rugsnare-1.10.0.mcpb
-          cmp rugsnare.mcpb site/download/rugsnare-1.10.0.mcpb
-          echo "8c1dfe6efe1adcff3a6a9948d85fd9d84ec29c9d728ea2a74114a2e599ed84b5  rugsnare.mcpb" | sha256sum -c -
+          git diff --exit-code -- site/download/rugsnare-1.10.1.mcpb
+          cmp rugsnare.mcpb site/download/rugsnare-1.10.1.mcpb
+          echo "83da229f09da0db1ecf1e11430739ccfc69810113fa9e29fabdcfe325e00a2af  rugsnare.mcpb" | sha256sum -c -
           python3 -I tools/verify-mcpb.py
-          grep -Fq '7ec13e3a7b1c435d0746acb1165b2f6a0c74c61dd0cd9e7da83d2a689aee90bb' site/pin1100.html
-          grep -Fq '8c1dfe6efe1adcff3a6a9948d85fd9d84ec29c9d728ea2a74114a2e599ed84b5' site/pin1100.html
+          grep -Fq '624871db45cd10623d84088950ab197bdb6ba133db61ef861ef6b84802c94214' site/pin1101.html
+          grep -Fq '83da229f09da0db1ecf1e11430739ccfc69810113fa9e29fabdcfe325e00a2af' site/pin1101.html
       - name: Exercise the installed package and roll back to verified 1.8.0
-        if: github.event_name != 'workflow_dispatch' || inputs.version == '1.10.0'
+        if: github.event_name != 'workflow_dispatch' || inputs.version == '1.10.1'
         run: |
           set -euo pipefail
           temp="$(mktemp -d)"
           curl -fsSL --retry 4 https://registry.npmjs.org/rugsnare/-/rugsnare-1.8.0.tgz -o "$temp/old.tgz"
           echo "30256ed8aeeba989e30a828b45f6afbbd7706a703074aa728994c1f93fb04eca  $temp/old.tgz" | sha256sum -c -
           tar xzf "$temp/old.tgz" -C "$temp"
-          npm install --prefix "$temp" --ignore-scripts --offline --no-audit --no-fund "$PWD/product/rugsnare-1.10.0.tgz"
+          npm install --prefix "$temp" --ignore-scripts --offline --no-audit --no-fund "$PWD/product/rugsnare-1.10.1.tgz"
           cli="$temp/node_modules/rugsnare/src/cli.js"
+          curl -fsSL --retry 4 https://registry.npmjs.org/rugsnare/-/rugsnare-1.10.0.tgz -o "$temp/previous.tgz"
+          echo "7ec13e3a7b1c435d0746acb1165b2f6a0c74c61dd0cd9e7da83d2a689aee90bb  $temp/previous.tgz" | sha256sum -c -
+          for attempt in 1 2 3; do
+            if node "$cli" verify "$temp/previous.tgz" --version 1.10.0 > "$temp/verified"; then break; fi
+            sleep 5
+          done
+          grep -Fx 'VERIFIED rugsnare@1.10.0 via Sigstore and npm' "$temp/verified"
+          grep -Fx 'source https://github.com/Paraphern/rugsnare/commit/ace485ad0785cab3918cac4bdde767dcc643114c' "$temp/verified"
+          printf x >> "$temp/previous.tgz"
+          status=0
+          node "$cli" verify "$temp/previous.tgz" --version 1.10.0 --sigstore 2>"$temp/mismatch" || status=$?
+          test "$status" = 1
+          grep -F 'MISMATCH rugsnare@1.10.0' "$temp/mismatch"
           node repro/installed-review.mjs "$cli"
           node repro/installed-review.mjs "$cli" "$temp/package/src/cli.js"
           node --test tools/return-review.test.mjs experiments/returning-tools/pending.test.mjs repro/approval/shared-cases/cases.test.mjs
       - name: Validate release manifest and install pinned publisher
-        if: github.event_name != 'workflow_dispatch' || inputs.version == '1.10.0'
+        if: github.event_name != 'workflow_dispatch' || inputs.version == '1.10.1'
         run: |
           set -euo pipefail
-          jq -e '.name=="io.github.Paraphern/rugsnare" and .version=="1.10.0" and .packages[0].version=="1.10.0"' server.json
+          jq -e '.name=="io.github.Paraphern/rugsnare" and .version=="1.10.1" and .packages[0].version=="1.10.1"' server.json
           curl --retry 3 --fail --silent --show-error --location -o mcp-publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.7/mcp-publisher_linux_amd64.tar.gz
           echo "00b21004149a4ce66f0782508ae4a2bce67d1bea395a8da0bd8028159fb59579  mcp-publisher.tar.gz" | sha256sum -c -
           tar xzf mcp-publisher.tar.gz mcp-publisher
@@ -90,7 +103,7 @@ jobs:
           registry-url: https://registry.npmjs.org
       - name: Check release version
         env:
-          EXPECTED_VERSION: ${{ inputs.version || '1.10.0' }}
+          EXPECTED_VERSION: ${{ inputs.version || '1.10.1' }}
         run: |
           node --input-type=module -e '
             import fs from "node:fs";
@@ -116,11 +129,11 @@ jobs:
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "Release tarball: " + filename + "\n\nSHA-256: " + digest + "\n");
           '
       - name: Match the reviewed tarball
-        if: github.event_name != 'workflow_dispatch' || inputs.version == '1.10.0'
-        run: echo "7ec13e3a7b1c435d0746acb1165b2f6a0c74c61dd0cd9e7da83d2a689aee90bb  rugsnare-1.10.0.tgz" | sha256sum -c -
+        if: github.event_name != 'workflow_dispatch' || inputs.version == '1.10.1'
+        run: echo "624871db45cd10623d84088950ab197bdb6ba133db61ef861ef6b84802c94214  rugsnare-1.10.1.tgz" | sha256sum -c -
       - name: Publish with OIDC and provenance
         env:
-          EXPECTED_VERSION: ${{ inputs.version || '1.10.0' }}
+          EXPECTED_VERSION: ${{ inputs.version || '1.10.1' }}
         run: npm publish "./rugsnare-${EXPECTED_VERSION}.tgz" --access public --provenance
   finalize:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -128,7 +141,7 @@ jobs:
     permissions:
       contents: write
       id-token: write
-    uses: ./.github/workflows/finalize-1100.yml
+    uses: ./.github/workflows/finalize-1101.yml
   docker:
     needs: finalize
     uses: ./.github/workflows/docker.yml

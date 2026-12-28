@@ -1,5 +1,5 @@
 name: 'RugSnare PR diff'
-description: 'Human-readable diff of MCP tool contracts (descriptions & schemas) on pull requests — reviewers see the changed words, not hashes.'
+description: 'Show changes to MCP tools, prompts, and resources in pull requests with a human-readable contract diff.'
 branding:
   icon: 'shield'
   color: 'orange'
@@ -15,7 +15,7 @@ inputs:
   rugsnare-ref:
     description: 'Which rugsnare version the inner action runs (used when use-workspace is false)'
     required: false
-    default: 'main'
+    default: 'v1.10.1'
   use-workspace:
     description: 'Use the rugsnare copy already present in the calling repository'
     required: false
@@ -29,14 +29,10 @@ runs:
   using: 'composite'
   steps:
     - name: RugSnare PR contract diff
-      uses: Paraphern/rugsnare/action/pr-diff@v0.4.0
+      uses: Paraphern/rugsnare/action/pr-diff@v1.10.1
       with:
         config: ${{ inputs.config }}
         working-directory: ${{ inputs.working-directory }}
         rugsnare-ref: ${{ inputs.rugsnare-ref }}
         use-workspace: ${{ inputs.use-workspace }}
         fail-on-drift: ${{ inputs.fail-on-drift }}
-      env:
-        GITHUB_TOKEN: ${{ github.token }}
-        GITHUB_CONTEXT: ${{ toJSON(github) }}
-        PR_NUMBER: ${{ github.event.pull_request.number }}

@@ -1,5 +1,5 @@
 name: 'RugSnare canary replay'
-description: 'Replay a recorded tool-call corpus against a new MCP server version before upgrading — breaking schema or behavior changes fail the job.'
+description: 'Replay a recorded MCP tool-call corpus against a new server version and report changes before upgrading.'
 branding:
   icon: 'alert-triangle'
   color: 'red'
@@ -19,7 +19,7 @@ inputs:
   rugsnare-ref:
     description: 'Which rugsnare version to run (used when use-workspace is false)'
     required: false
-    default: 'main'
+    default: 'v1.10.1'
   use-workspace:
     description: 'Use the rugsnare copy already present in the calling repository; default false = self-checkout'
     required: false

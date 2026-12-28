@@ -52,8 +52,8 @@ jobs:
               test "$REF_NAME" = "v$VERSION"
             elif [[ "$GITHUB_REF" == refs/heads/main ]]; then
               if [[ "$EVENT_NAME" == push ]]; then
-                test "$VERSION" = 1.10.0
-                test "$(cat .github/release-requests/npm-1.10.0)" = "$VERSION"
+                test "$VERSION" = 1.10.1
+                test "$(cat .github/release-requests/npm-1.10.1)" = "$VERSION"
                 test "$(git rev-parse "v$VERSION^{commit}")" = "$GITHUB_SHA"
               fi
             else

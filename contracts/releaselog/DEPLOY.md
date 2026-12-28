@@ -1,6 +1,8 @@
 # ReleaseLog: deployment & operations
 
-## Status: MAINNET LIVE since 2026-10-04 (chainId 8453, contract 0x78406c32F2054C7DF91aD0A2C258Ad0936838B1e); Sepolia 2026-09-29 = initial contract test only
+Starting with RugSnare 1.10.1, [npm signatures and Sigstore provenance](../../docs/release-verification-1.10.1.md) are the default release check. Base is optional. Historical records and deployment notes follow. Use the [current release procedure](../../DEPLOY.md) for new versions.
+
+Base mainnet has been live since 2026-10-04 at `0x78406c32F2054C7DF91aD0A2C258Ad0936838B1e` on chain 8453. Base Sepolia holds historical testnet entries on chain 84532.
 
 ## RugSnare 1.7.2 release record
 
@@ -82,40 +84,27 @@ tag (OIDC workflow). Autogen #7353 ответ запощен (now on npm). Cline
 | Explorer | https://sepolia.basescan.org/address/0x78406c32F2054C7DF91aD0A2C258Ad0936838B1e |
 | Compiled with | solc 0.8.24 (artifacts: `build_ReleaseLog.bin` / `.abi` next to this file) |
 
-The contract is wired as the default in the CLI:
-`rugsnare verify <file> --version <v> --chain base-sepolia` (no `--contract` needed).
-Mainnet Base: on the first public release.
+Use `rugsnare verify <file> --version <v> --chain base-sepolia` for historical testnet records. The CLI knows the deployed addresses for both networks.
 
-## Pinning a release (every release)
+## Optional mainnet record
 
-1. Compute the artifact hash and the version key:
+1. Follow the [release procedure](../../DEPLOY.md) first. Use the verified npm tarball. Replace `X.Y.Z` with the exact published version, without a leading `v`.
 
 ```bash
-sha256sum rugsnare-<ver>.tgz
-node -e "import('./product/src/keccak.js').then(m=>console.log('versionKey:', m.keccak256('<ver>')))"
+sha256sum rugsnare-X.Y.Z.tgz
+node -e "import('./product/src/keccak.js').then(m=>console.log('0x'+m.keccak256('X.Y.Z')))"
 ```
 
-2. In Remix (same wallet `0x24d0...`, Base Sepolia) → Deployed Contracts → "At Address" → paste the contract address → `pin(versionKey, artifactHash, "<ver>")` → transact.
-3. Check: `node product/src/cli.js verify rugsnare-<ver>.tgz --version <ver>` → `VERIFIED`.
+2. An authorized signer can submit `pin(versionKey, artifactHash, "X.Y.Z")` on Base mainnet. Verify chain 8453, the contract address, both 32-byte values and the exact version string before signing.
+3. Check all three fields in the mined `ReleasePinned` event. The read method `getRelease` returns the hash and timestamp only. Run `node product/src/cli.js verify rugsnare-X.Y.Z.tgz --version X.Y.Z --chain base` and record the confirmed transaction and block.
 
 ## What this is
 
-`ReleaseLog.sol` is a deliberately minimal append-only log of release artifact hashes — we pin our own releases on-chain exactly the way the RugSnare core pins MCP tool descriptions. Dogfooding as a trust model: a hash written here cannot be changed after the fact; `rugsnare verify --onchain` compares a local install against the ledger.
+`ReleaseLog.sol` records SHA-256 values under version keys. The release wallet is the sole signer. The contract emits `ReleasePinned` and refuses to replace an existing nonzero entry. There is no upgrade or signer replacement method. Use `--chain base` to compare a local archive with the mainnet record.
 
-Design properties:
+## Limitations
 
-- **append-only** — `pin()` refuses to overwrite (`AlreadyPinned`); immutability IS the product
-- **one signer** — the RugSnare release wallet; the PGP fingerprint is published in three independent places (GitHub SECURITY.md, ENS text records, this contract's genesis)
-- **event-driven** — every pin emits `ReleasePinned` for indexers
-- **no upgrades, no admin functions** — nothing to exploit, nothing to governance-attack
-
-## Costs
-
-Base mainnet deploy: ~$0.5–3. Each pin: <$0.05. ENS: ~$5/yr + gas for text records.
-
-## Honest limitations
-
-The contract guarantees hash immutability, not signer honesty — that's what the fingerprint scheme (GitHub + ENS + genesis event = three independent anchors) and PGP-signed releases are for. If the release key is ever compromised: a new contract is deployed, ENS records are re-pointed, and the old contract is marked compromised in README and SECURITY.md — there is intentionally no admin key-swap path.
+The record depends on the signer and the selected RPC endpoint. A transaction cannot establish build provenance. If the signer is compromised, mark the contract as compromised in the README and security policy, and publish details of any replacement contract. See [SECURITY.md](../../SECURITY.md) for historical OpenPGP records and disclosure instructions.
 
 ---
 
@@ -220,7 +209,9 @@ Decoded input from the transaction:
 
 Пост-пин чек строки: topics[1]=versionKey ✓, data=artifactHash+"1.1.0" ✓ (лог из Remix).
 
-## Чек-лист релиза (для AutoClav: проверять при каждом релизе)
+## Исторический чек-лист релиза
+
+Начиная с 1.10.1 действует [обновлённый порядок выпуска](../../DEPLOY.md). Основная проверка использует Sigstore. Запись в Base опциональна. Для воспроизводимости прежних выпусков далее сохранены исходные инструкции.
 
 1. `package.json` version + `product/CHANGELOG.md` запись с датой
 2. **README (корень): секция Status & roadmap** — строка новой версии добавлена, «Later» не содержит уже вышедшего

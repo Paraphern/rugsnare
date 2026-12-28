@@ -1,14 +1,13 @@
-# RugSnare canary replay (Action)
+# RugSnare canary replay wrapper
 
-Replays a recorded corpus of your agent's real tool calls against a NEW version of an MCP server, and fails the job on breaking contract or behavior changes. Deterministic, no LLM, no false positives on value-only diffs. Thin wrapper around the [`canary` action in the main rugsnare repository](https://github.com/Paraphern/rugsnare), pinned to a release tag.
-
-## Usage
+Replay a local corpus against a reviewed MCP server in a disposable environment. Calls can have side effects. Keep private recordings and credentials out of the repository.
 
 ```yaml
-- uses: Paraphern/rugsnare-canary-action@v0.4.0
+- uses: Paraphern/rugsnare/wrappers/canary@v1.10.1
   with:
     server-name: my-server
-    command: npx -y some-mcp@2.0.0   # the NEW version to test
+    rugsnare-ref: v1.10.1
+    command: node server.js
 ```
 
-Requires a recorded corpus (run `rugsnare canary record --name my-server -- <current command>` locally and work through your agent as usual; traces stay local). Full documentation: [Paraphern/rugsnare](https://github.com/Paraphern/rugsnare).
+Check out the project first with `persist-credentials: false`. Provide the recorded corpus for the named server in the working directory. Both the inner action and its default CLI pin use v1.10.1. See the [CLI guide](https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/README.md).
