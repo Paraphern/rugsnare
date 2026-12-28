@@ -1,6 +1,7 @@
 // Merge eight normalized, disjoint parts. No network, child processes, or package code.
 import { readFileSync, writeFileSync, appendFileSync, lstatSync, mkdirSync, readdirSync } from 'node:fs';
 import { aggregate } from './history.mjs';
+import { clientInfo } from './contract.mjs';
 
 const N=100, PARTS=8;
 import { IDS } from './roster.mjs';
@@ -62,7 +63,7 @@ function emit() {
   const entries=result.events.map((event,i)=>reportRow(event,result.members[event.id],rows[i]));
   const runOk=rows.filter(r=>r.status==='ok').length;
   const summary={day,...result.summary,runOk,runErrors:N-runOk,retry:day===prior?.day};
-  const report={format:'rugsnare.direct-report/1',day,digest:result.digest,summary,rows:entries};
+  const report={format:'rugsnare.direct-report/1',day,digest:result.digest,attemptClient:clientInfo,summary,rows:entries};
   const columns=Object.keys(entries[0]);
   const csv=[columns.join(','),...entries.map(r=>columns.map(k=>cell(r[k])).join(','))].join('\r\n')+'\r\n';
   if (!lstatSync('direct',{throwIfNoEntry:false})) mkdirSync('direct');

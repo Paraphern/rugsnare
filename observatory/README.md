@@ -8,6 +8,8 @@ The collector requests a daily listing for the 100 current IDs (A001–A074, R00
 
 ## How to read a run
 
+Both panels send the RugSnare version from the checked-out `product/package.json` in `initialize`. The top-level `report.json` field `attemptClient` identifies that run's client. Check it against the run commit. Earlier reports lack this field and imported qualification data has no inferred client. On retries, attribute it only to rows accepted from this attempt (`at === attemptAt` with a successful attempt). A retained observation keeps its original source. Track client changes as a possible measurement effect while preserving the original drift signal. The observed package version, negotiated protocol and launch profile remain separate.
+
 Open the report job and its `rugsnare-direct-100` artifact. The green job status means the collection and validation pipeline completed with at least one successful listing. Always check direct coverage, metadata-only coverage, missing IDs and the denominator for comparisons.
 
 | File | Interpretation |

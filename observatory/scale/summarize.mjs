@@ -8,6 +8,7 @@ import {research} from './research.mjs';
 import {portfolio} from './portfolio.mjs';
 import {roster,keyFor,profileFor,sha} from './collect.mjs';
 import {classify} from '../study.mjs';
+import {clientInfo} from '../contract.mjs';
 
 const check=(x,msg)=>{if(!x) throw Error('Expansion: '+msg);};
 const read=file=>JSON.parse(readFileSync(file,'utf8'));
@@ -108,6 +109,8 @@ function main(){
   const {rows,controls,releaseRows,shadows}=bind(members,parts('batch'),parts('releases'),day,enroll);
   const state=aggregate(previous,rows,day);
   const summary=report(state,members,rows,controls);
+  // Enrollment imports a different run. Its client cannot be inferred here.
+  summary.attemptClient=enroll?null:clientInfo;
   enrich(summary,state,releaseRows,lines,shadows);
   const rosterHash=sha(JSON.stringify(members.map(m=>[m.id,m.sample,keyFor(m)])));
   const series=timeline(lines,previous,summary,state,rosterHash);

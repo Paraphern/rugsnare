@@ -3,11 +3,17 @@ import { createHash } from 'node:crypto';
 import { canonicalJson, toolHash } from '../product/src/hash.js';
 import { collectToolPages } from '../product/src/tool-pages.js';
 import { httpRpc } from '../product/src/rpc-http.js';
+import { getVersion } from '../product/src/version.js';
 import { readFileSync } from 'node:fs';
 
 const hash = value => createHash('sha256').update(canonicalJson(value)).digest('hex');
 const obj = x => x && typeof x === 'object' && !Array.isArray(x);
 export const members = JSON.parse(readFileSync(new URL('./members.json',import.meta.url)));
+// Both panels run the checked-out product sources. Keep this separate from
+// the observed package version and from the negotiated MCP protocol.
+export const clientInfo = Object.freeze({name:'rugsnare',version:getVersion()});
+if (typeof clientInfo.version !== 'string' || !clientInfo.version.trim())
+  throw new Error('Missing RugSnare client version');
 const urls = new Map([['A005','https://mcp.context7.com/mcp'],['A006','https://mcp.deepwiki.com/mcp']]);
 export class Failure extends Error {}
 
@@ -28,7 +34,7 @@ export function project(tools) {
 }
 export async function list(exchange, onCatalog) {
   const init = await exchange({jsonrpc:'2.0',id:1,method:'initialize',
-    params:{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'rugsnare',version:'1.8.0'}}});
+    params:{protocolVersion:'2025-06-18',capabilities:{},clientInfo}});
   const protocol = init?.result?.protocolVersion;
   if (init?.id !== 1 || init.error || typeof protocol !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(protocol))
     throw new Failure('initialize_failed');
@@ -58,8 +64,7 @@ export async function hosted(member) {
     const timeoutMs=Math.min(12000,until-Date.now());
     if (timeoutMs < 1) throw new Failure('listing_timeout');
     try {
-      const response=await httpRpc({url:member.url, message, sessionId, timeoutMs,
-        headers:protocol ? {'mcp-protocol-version':protocol} : {}});
+      const response=await httpRpc({url:member.url, message, sessionId, timeoutMs, protocolVersion:protocol});
       sessionId=response.sessionId ?? sessionId;
       return response;
     } catch (e) {
