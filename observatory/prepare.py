@@ -1,4 +1,5 @@
 """Resolve a PyPI project in a clean volume. Never load the installed modules."""
+import hashlib
 import json
 from importlib.metadata import PathDistribution
 from pathlib import Path
@@ -20,6 +21,48 @@ def check(condition):
 
 def normalize(name):
     return re.sub('[-_.]+', '-', name).lower()
+
+
+def pip_evidence(items, installed):
+    """Match the pip report to the installed dist-info inventory, without importing it."""
+    try:
+        check(isinstance(items, list) and 1 <= len(items) <= 5000)
+        rows = []
+        for obj in items:
+            meta = obj['metadata']
+            name, version = normalize(meta['name']), meta['version']
+            check(re.fullmatch(r'[a-z0-9][a-z0-9-]{0,199}', name))
+            check(re.fullmatch(r'[0-9][a-zA-Z0-9.!+_-]{0,127}', version))
+            digest = obj['download_info']['archive_info'].get('hashes', {}).get('sha256')
+            check(digest is None or re.fullmatch('[a-f0-9]{64}', digest))
+            rows.append((name, version, digest))
+        rows.sort(key=lambda row: row[0])
+        versions = [x[:2] for x in rows]
+        check(len({x[0] for x in rows}) == len(rows))
+        check(sorted((normalize(n), v) for n, v in installed) == versions)
+        def stamp(label, data):
+            body = json.dumps(['pip-v1', label, data], separators=(',', ':'))
+            return hashlib.sha256(body.encode('ascii')).hexdigest()
+        return dict(kind='pip-v1', count=len(rows), versionSet=stamp('versions', versions),
+                    distributionSet=stamp('files', rows) if all(r[2] for r in rows) else None)
+    except Exception:
+        return None
+
+
+def installed_evidence(items):
+    try:
+        installed = []
+        for directory in SITE.glob('*.dist-info'):
+            file = directory / 'METADATA'
+            check(file.resolve(strict=True) == file and file.is_file() and file.stat().st_size <= 2 * 1024**2)
+            dist = PathDistribution(directory)
+            metadata = dist.metadata
+            check(len(metadata.get_all('Name', [])) == len(metadata.get_all('Version', [])) == 1)
+            installed.append((metadata['Name'], metadata['Version']))
+            check(len(installed) <= 5000)
+        return pip_evidence(items, installed)
+    except Exception:
+        return None
 
 
 def resolve(name, alias):
@@ -58,7 +101,13 @@ def resolve(name, alias):
     check(entry.resolve(strict=True) == entry and entry.is_file())
     with entry.open('rb') as f:
         check(re.fullmatch(rb'#![^\r\n]*python[0-9.]*', f.readline(256).rstrip()))
-    return {'version': version, 'entry': str(entry)}
+    result = {'version': version, 'entry': str(entry)}
+    # Optional A042 pilot. Do not retain the report, names, URLs or package paths.
+    if name == 'awslabs.iam-mcp-server':
+        origin = installed_evidence(items)
+        if origin is not None:
+            result['origin'] = origin
+    return result
 
 
 def main():

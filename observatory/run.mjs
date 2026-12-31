@@ -2,6 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { logOrigin } from './origin.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { members, profile, Failure, hosted, list } from './contract.mjs';
 
@@ -134,6 +135,7 @@ async function local(m,withControl,onCatalog) {
     };
     const primary=await launch('run');
     const control=withControl?await launch('control'):null;
+    if (bundle.origin) logOrigin(m,ref,key,bundle.origin,primary,control);
     return {primary,control};
   } finally {
     await docker(['rm','-f',key+'-prep']).catch(()=>{});
