@@ -181,3 +181,5 @@
 {"ts":"2026-12-26T11:59:06.895Z","server":"server-filesystem","type":"DRIFT","tool":"edit_file","oldHash":"bcc480eeb0d4de7d","newHash":"7d5e5801cf0eb2b2"}
 {"ts":"2026-12-26T11:59:06.895Z","server":"server-filesystem","type":"DRIFT","tool":"move_file","oldHash":"1aae7d628ef0acbd","newHash":"d8e23f8934682c25"}
 {"ts":"2026-12-26T11:59:10.726Z","server":"server-everything","type":"VERSION","detail":"2.5.0 → 2.5.1"}
+{"ts":"2026-12-31T13:32:36.613Z","server":"context7-hosted","transport":"http","type":"DRIFT","tool":"resolve-library-id","oldHash":"c7147a626192c5ee","newHash":"103b1699d9894e70"}
+{"ts":"2026-12-31T13:32:36.614Z","server":"context7-hosted","transport":"http","type":"DRIFT","tool":"query-docs","oldHash":"2eeee2164fd8ca96","newHash":"a42c8eb5bc0b303d"}
