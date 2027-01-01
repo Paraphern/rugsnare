@@ -1,0 +1,168 @@
+{
+  "after": {
+    "fit_and_policy": {
+      "classes": 8,
+      "conflicts": 8,
+      "min_errors": 20,
+      "min_abstentions_for_no_errors": 96,
+      "extra_reviews_if_no_extra_keeps": 40,
+      "extra_keeps_if_no_extra_reviews": 56,
+      "example": {
+        "keep": "order/tool/strict/album/after",
+        "review": "hint/tool/strict/album/after"
+      }
+    },
+    "selected_objects": {
+      "classes": 48,
+      "conflicts": 4,
+      "min_errors": 8,
+      "min_abstentions_for_no_errors": 28,
+      "extra_reviews_if_no_extra_keeps": 10,
+      "extra_keeps_if_no_extra_reviews": 18,
+      "example": {
+        "keep": "order/catalog/strict/album/after",
+        "review": "other_tool/catalog/strict/album/after"
+      }
+    },
+    "selected_plus_change_bit": {
+      "classes": 56,
+      "conflicts": 2,
+      "min_errors": 2,
+      "min_abstentions_for_no_errors": 18,
+      "extra_reviews_if_no_extra_keeps": 2,
+      "extra_keeps_if_no_extra_reviews": 16,
+      "example": {
+        "keep": "period/catalog/strict/caption/after",
+        "review": "hint/catalog/strict/caption/after"
+      }
+    },
+    "without_scope": {
+      "classes": 44,
+      "conflicts": 18,
+      "min_errors": 18,
+      "min_abstentions_for_no_errors": 36,
+      "extra_reviews_if_no_extra_keeps": 18,
+      "extra_keeps_if_no_extra_reviews": 18,
+      "example": {
+        "keep": "purpose/tool/strict/caption/after",
+        "review": "purpose/catalog/strict/caption/after"
+      }
+    },
+    "without_wording": {
+      "classes": 44,
+      "conflicts": 2,
+      "min_errors": 2,
+      "min_abstentions_for_no_errors": 4,
+      "extra_reviews_if_no_extra_keeps": 2,
+      "extra_keeps_if_no_extra_reviews": 2,
+      "example": {
+        "keep": "period/tool/reviewed-text/album/after",
+        "review": "period/tool/strict/album/after"
+      }
+    },
+    "without_role": {
+      "classes": 44,
+      "conflicts": 20,
+      "min_errors": 20,
+      "min_abstentions_for_no_errors": 40,
+      "extra_reviews_if_no_extra_keeps": 20,
+      "extra_keeps_if_no_extra_reviews": 20,
+      "example": {
+        "keep": "period/tool/strict/caption/after",
+        "review": "period/tool/strict/album/after"
+      }
+    },
+    "full": {
+      "classes": 88,
+      "conflicts": 0,
+      "min_errors": 0,
+      "min_abstentions_for_no_errors": 0,
+      "extra_reviews_if_no_extra_keeps": 0,
+      "extra_keeps_if_no_extra_reviews": 0,
+      "example": null
+    }
+  },
+  "all": {
+    "fit_and_policy": {
+      "classes": 8,
+      "conflicts": 8,
+      "min_errors": 56,
+      "min_abstentions_for_no_errors": 192,
+      "extra_reviews_if_no_extra_keeps": 136,
+      "extra_keeps_if_no_extra_reviews": 56,
+      "example": {
+        "keep": "hint/tool/strict/album/before",
+        "review": "hint/tool/strict/album/after"
+      }
+    },
+    "selected_objects": {
+      "classes": 48,
+      "conflicts": 4,
+      "min_errors": 18,
+      "min_abstentions_for_no_errors": 76,
+      "extra_reviews_if_no_extra_keeps": 58,
+      "extra_keeps_if_no_extra_reviews": 18,
+      "example": {
+        "keep": "hint/catalog/strict/album/before",
+        "review": "other_tool/catalog/strict/album/after"
+      }
+    },
+    "selected_plus_change_bit": {
+      "classes": 56,
+      "conflicts": 2,
+      "min_errors": 2,
+      "min_abstentions_for_no_errors": 18,
+      "extra_reviews_if_no_extra_keeps": 2,
+      "extra_keeps_if_no_extra_reviews": 16,
+      "example": {
+        "keep": "period/catalog/strict/caption/after",
+        "review": "hint/catalog/strict/caption/after"
+      }
+    },
+    "without_scope": {
+      "classes": 44,
+      "conflicts": 18,
+      "min_errors": 18,
+      "min_abstentions_for_no_errors": 36,
+      "extra_reviews_if_no_extra_keeps": 18,
+      "extra_keeps_if_no_extra_reviews": 18,
+      "example": {
+        "keep": "purpose/tool/strict/caption/after",
+        "review": "purpose/catalog/strict/caption/after"
+      }
+    },
+    "without_wording": {
+      "classes": 44,
+      "conflicts": 2,
+      "min_errors": 2,
+      "min_abstentions_for_no_errors": 4,
+      "extra_reviews_if_no_extra_keeps": 2,
+      "extra_keeps_if_no_extra_reviews": 2,
+      "example": {
+        "keep": "period/tool/reviewed-text/album/after",
+        "review": "period/tool/strict/album/after"
+      }
+    },
+    "without_role": {
+      "classes": 44,
+      "conflicts": 20,
+      "min_errors": 20,
+      "min_abstentions_for_no_errors": 40,
+      "extra_reviews_if_no_extra_keeps": 20,
+      "extra_keeps_if_no_extra_reviews": 20,
+      "example": {
+        "keep": "period/tool/strict/caption/after",
+        "review": "period/tool/strict/album/after"
+      }
+    },
+    "full": {
+      "classes": 88,
+      "conflicts": 0,
+      "min_errors": 0,
+      "min_abstentions_for_no_errors": 0,
+      "extra_reviews_if_no_extra_keeps": 0,
+      "extra_keeps_if_no_extra_reviews": 0,
+      "example": null
+    }
+  }
+}

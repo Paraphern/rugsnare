@@ -39,6 +39,10 @@ The [local comparison and runner](https://github.com/Paraphern/rugsnare/tree/846
 
 The two additional calls under `reviewed-text` used an extra space or a final period edit. The proxy served the approved wording. Other shared inputs include tools with changed text or outputs, so aiming for 13/13 would reward unsafe decisions. Blocking a whole changed tool cannot establish that the proxy checks individual arguments. The fresh-pin control exercises reachability only. Keep this synthetic suite separate from the paper's sample.
 
+## Research and measurement · 26 December 2026
+
+The [research roadmap](research/benchmark-roadmap.md) tracks ten priorities alongside the implementation work. Start with an unseen release cohort, independent reruns and a [paired review exercise](../repro/review-benchmark/README.md). Measure whether both the updated tool and an unchanged neighbor work as intended. A diagnostic result alone cannot change an approval.
+
 ## Delivery order
 
 ### 1. Close stale approvals first · weeks 1–2

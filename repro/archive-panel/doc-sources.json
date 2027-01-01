@@ -1,0 +1,44 @@
+[
+  {
+    "id": "A034",
+    "repo": "github/github-mcp-server",
+    "path": "README.md",
+    "ref": "default"
+  },
+  {
+    "id": "A042",
+    "repo": "awslabs/mcp",
+    "path": "src/iam-mcp-server/README.md",
+    "ref": "default"
+  },
+  {
+    "id": "A043",
+    "repo": "repowise-dev/repowise",
+    "path": "docs/agent/MCP_TOOLS.md",
+    "ref": "default"
+  },
+  {
+    "id": "A061",
+    "repo": "grafana/mcp-grafana",
+    "path": "docs/sources/reference/mcp-tools-table.md",
+    "ref": "default"
+  },
+  {
+    "id": "A075",
+    "repo": "stripe/ai",
+    "path": "tools/modelcontextprotocol/manifest.json",
+    "ref": "ai-packages-final"
+  },
+  {
+    "id": "A090",
+    "repo": "hashicorp/web-unified-docs",
+    "path": "content/terraform-mcp-server/v1.x/docs/mcp-server/reference.mdx",
+    "ref": "default"
+  },
+  {
+    "id": "A094",
+    "repo": "ihor-sokoliuk/mcp-searxng",
+    "path": "docs/tools.md",
+    "ref": "default"
+  }
+]
