@@ -887,3 +887,40 @@ test('field moves retain direction, ambiguity, escaped pointers and route bounda
   next.tools[0]._meta={'app.1mcp/route':{kind:'tools',server:'other',upstreamIdentity:'lookup'}};
   assert.deepEqual(migrations(old,next).changedFields,[]);
 });
+
+
+// Credit: Madar project (@aaa995590-droid), AI-assisted external pilot,
+// https://github.com/Paraphern/rugsnare/issues/62#issuecomment-8265341651
+// Adapted from the independently reported synthetic Python/jsonschema control.
+// This tests declared schema compatibility, not observed live server behavior.
+test('Madar pilot: nested output enum expansion alone breaks a strict old reader', async () => {
+  const { compareExamples } = await import('../src/impact.js');
+  const reviewed = { tools: [{
+    name: 'note_update',
+    inputSchema: { type: 'object', properties: {
+      note_id: { type: 'string' }, body: { type: 'string' }
+    }, required: ['note_id'] },
+    outputSchema: { type: 'object', properties: {
+      status: { type: 'string', enum: ['updated'] }
+    }, required: ['status'] }
+  }] };
+  const candidate = structuredClone(reviewed);
+  candidate.tools[0].outputSchema.properties.status.enum.push('queued');
+  assert.deepEqual(candidate.tools[0].inputSchema, reviewed.tools[0].inputSchema);
+
+  const examples = [
+    { id: 'existing-request', tool: 'note_update', arguments: { note_id: 'N-1' } },
+    { id: 'strict-reader', tool: 'note_update', response: { status: 'queued' } },
+    { id: 'existing-response', tool: 'note_update', response: { status: 'updated' } }
+  ];
+  const expected = [
+    { id: 'existing-request', tool: 'note_update', kind: 'input', previous: 'accepted', current: 'accepted', status: 'compatible' },
+    { id: 'strict-reader', tool: 'note_update', kind: 'output', previous: 'rejected', current: 'accepted', status: 'breaking' },
+    { id: 'existing-response', tool: 'note_update', kind: 'output', previous: 'accepted', current: 'accepted', status: 'compatible' }
+  ];
+  assert.deepEqual(compareExamples(reviewed, candidate, examples), expected);
+  assert.deepEqual(compareExamples(reviewed, reviewed, [examples[0], examples[2]]).map(x => x.status),
+    ['compatible', 'compatible']);
+  assert.deepEqual(compareExamples(candidate, candidate, examples).map(x => x.status),
+    ['compatible', 'compatible', 'compatible']);
+});
