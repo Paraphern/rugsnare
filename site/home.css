@@ -27,3 +27,9 @@ h1,h2,h3,p{margin:0}.headline h1{font-size:clamp(3.35rem,5.8vw,6.05rem);line-hei
 @media(max-width:720px){.headrow{align-items:flex-start;gap:.7rem;flex-direction:column}.headrow nav{width:100%;justify-content:space-between;gap:.4rem}.headrow nav .git{padding:.16rem .48rem}.herogrid,.split,.scan-grid{grid-template-columns:1fr}.hero .herogrid{gap:2rem}.headline h1{max-width:12ch}.factrow{display:grid;grid-template-columns:1fr 1fr;font-size:.8rem}.cards{grid-template-columns:1fr}.guide{padding:1.25rem}.guide img{margin-bottom:.8rem}.section h2{max-width:17ch}.release-band>.wrap,.foot{align-items:flex-start;flex-direction:column}.foot nav{gap:1.25rem}}
 @media(max-width:420px){.scan-fields{flex-direction:column}.scan-fields button{align-self:flex-start}.factrow{gap:.65rem}.factrow b{display:block}.actions{gap:.55rem}.secondary,.primary{padding-inline:.86rem}.headrow nav a{font-size:.84rem}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+.task-links,.usecases{display:flex;flex-wrap:wrap;gap:.8rem 1.6rem;padding-block:1.15rem;font-size:.95rem;font-weight:580}
+.task-links{justify-content:space-between;border-bottom:1px solid var(--line)}
+.task-links a,.usecases a{display:inline-flex;align-items:center;gap:.5em}
+.task-links a:after,.usecases a:after{content:"→";text-decoration:none}
+@media(max-width:720px){.task-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))}.headline h1{max-width:15ch;font-size:clamp(2.65rem,11.3vw,4.2rem)}}

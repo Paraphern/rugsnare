@@ -12,4 +12,16 @@
   <url><loc>https://rugsnare.com/pin1101</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://rugsnare.com/pin1100</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://rugsnare.com/pin180</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://rugsnare.com/scans</loc></url>
+  <url><loc>https://rugsnare.com/guides/financial-mcp</loc></url>
+  <url><loc>https://rugsnare.com/guides/mcp-ru</loc></url>
+  <url><loc>https://rugsnare.com/guides/mcp-schema-diff-ci</loc></url>
+  <url><loc>https://rugsnare.com/guides/mcp-tool-comparison</loc></url>
+  <url><loc>https://rugsnare.com/guides/mcp-tool-drift</loc></url>
+  <url><loc>https://rugsnare.com/guides/reapprove-mcp-tool</loc></url>
+  <url><loc>https://rugsnare.com/guides/tools-list-diff</loc></url>
+  <url><loc>https://rugsnare.com/records/chrome-devtools-1-12-0-to-1-14-0</loc></url>
+  <url><loc>https://rugsnare.com/records/context7-4-5-1-to-4-9-1</loc></url>
+  <url><loc>https://rugsnare.com/records/mongodb-3-2-2-to-3-4-0</loc></url>
+  <url><loc>https://rugsnare.com/records/shopify-1-18-0-to-1-19-1</loc></url>
 </urlset>

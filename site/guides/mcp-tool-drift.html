@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block changed MCP tools in Claude Code or Cursor · RugSnare</title>
+<meta name="description" content="A tool can change after approval. Use a reviewed baseline and a local stdio proxy in enforce mode to hold changed definitions before the agent calls them.">
+<link rel="canonical" href="https://rugsnare.com/guides/mcp-tool-drift">
+<link rel="icon" href="/assets/favicon-32.png">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast"><div class="wrap headrow">
+<a class="brand" href="https://github.com/Paraphern/rugsnare"><img width="34" height="34" alt="" src="/assets/logo-128.png">RugSnare</a>
+<nav><a href="/">Home</a><a href="/#start">Quick start</a><a href="/scans">Archive</a><a class="git" href="https://github.com/Paraphern/rugsnare">GitHub</a></nav>
+</div></header>
+<main id="main" class="wrap guide-body">
+<article>
+<div class="intro"><span class="kicker">Developer guide · 1.10.1</span>
+<h1>Block changed MCP tools in Claude Code or Cursor</h1>
+<p>A tool can change after approval. Use a reviewed baseline and a local stdio proxy in enforce mode to hold changed definitions before the agent calls them.</p></div>
+<section><h2>What is MCP tool definition drift?</h2>
+<p>Drift means the definition your client sees differs from the one you approved. For example, an update can change the instructions without changing the tool name or input fields. See a <a href="/records/shopify-1-18-0-to-1-19-1">documented description change</a> and a <a href="/records/mongodb-3-2-2-to-3-4-0">schema change</a>.</p>
+</section>
+<section><h2>Does a change mean an MCP rug pull?</h2>
+<p>No. A server may change a tool description or widen its input schema after trust was granted. Pinning can expose those changes. An ordinary upgrade can change the same fields. Inspect the diff and the source of the release before deciding why.</p>
+</section>
+<section><h2>Start with a trusted configuration</h2>
+<p>Review the original server entry before discovery. Save a private copy outside the client configuration. Follow the <a href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/1.10.1.md#sign-the-first-baseline">signed baseline guide</a>. For an existing installation, <a href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/MIGRATION.md">check migration requirements</a> before replacing any pins.</p>
+<p>The following example assumes a server named <code>catalog</code> pinned to <code>node server.js</code>. Run this offline diagnostic from that project. Replace the server name, executable and arguments with the exact values you reviewed.</p>
+<pre><code>rugsnare doctor --runtime --name catalog --mode enforce --fail-closed -- node server.js</code></pre>
+</section>
+<section><h2>Route the client through the proxy</h2>
+<p>For a local project, use <a href="https://code.claude.com/docs/en/mcp">Claude Code’s .mcp.json</a> or <a href="https://cursor.com/docs/context/mcp">Cursor’s .cursor/mcp.json</a>. Replace only the original command and arguments for this entry. Keep your original configuration separately for future inspections.</p>
+<pre><code>{
+  &quot;mcpServers&quot;: {
+    &quot;catalog&quot;: {
+      &quot;command&quot;: &quot;rugsnare&quot;,
+      &quot;args&quot;: [
+        &quot;run&quot;,
+        &quot;--name&quot;,
+        &quot;catalog&quot;,
+        &quot;--mode&quot;,
+        &quot;enforce&quot;,
+        &quot;--fail-closed&quot;,
+        &quot;--&quot;,
+        &quot;node&quot;,
+        &quot;server.js&quot;
+      ]
+    }
+  }
+}</code></pre>
+<p>Ensure the client resolves the trusted installation, working directory and original server command. The sample requires a launch from the same directory as the approved configuration. Do not leave a second direct connection enabled. Restart the client and check discovery before relying on enforcement.</p>
+</section>
+<section><h2>Test the behavior you expect</h2>
+<p>Use a disposable local fixture with two tools. Change only one description, refresh the full list and confirm the affected call is blocked. Confirm the other tool is still permitted by policy. In default <code>observe</code> mode the proxy reports drift. Use <code>enforce</code> to block it. Other access policies can still deny a call.</p>
+<p>Monitoring depends on observed listings. A backend change behind an identical definition can go unseen. <a href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/README.md#2-live-proxy---run">Read the proxy reference</a>.</p>
+</section>
+</article>
+<footer><h2>Related guides</h2>
+<nav class="usecases"><a href="/guides/reapprove-mcp-tool">Review one tool</a><a href="/guides/mcp-schema-diff-ci">Fail CI on schema drift</a><a href="/guides/mcp-tool-comparison">Compare drift tools</a></nav></footer>
+</main></body></html>

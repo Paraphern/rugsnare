@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to fail CI on MCP tool schema drift · RugSnare</title>
+<meta name="description" content="Compare the candidate tool list with an approved snapshot. Stop a pull request if a definition changes or the evidence is incomplete.">
+<link rel="canonical" href="https://rugsnare.com/guides/mcp-schema-diff-ci">
+<link rel="icon" href="/assets/favicon-32.png">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast"><div class="wrap headrow">
+<a class="brand" href="https://github.com/Paraphern/rugsnare"><img width="34" height="34" alt="" src="/assets/logo-128.png">RugSnare</a>
+<nav><a href="/">Home</a><a href="/#start">Quick start</a><a href="/scans">Archive</a><a class="git" href="https://github.com/Paraphern/rugsnare">GitHub</a></nav>
+</div></header>
+<main id="main" class="wrap guide-body">
+<article>
+<div class="intro"><span class="kicker">Developer guide · 1.10.1</span>
+<h1>How to fail CI on MCP tool schema drift</h1>
+<p>Compare the candidate tool list with an approved snapshot. Stop a pull request if a definition changes or the evidence is incomplete.</p></div>
+<section><h2>Try the offline check</h2>
+<p>From a trusted checkout of the <a href="https://github.com/Paraphern/rugsnare/tree/main/repro/tool-drift-ci">example</a>, use Node.js 18 or newer. This example reads local JSON. It never starts the payment server or sends a transaction.</p>
+<pre><code>node repro/tool-drift-ci/gate.mjs --demo</code></pre>
+<p>The demo passes when all three outcomes below match. To see the individual failing check, run this from the same directory.</p>
+<pre><code>node repro/tool-drift-ci/gate.mjs repro/tool-drift-ci/candidate.json</code></pre>
+</section>
+<section><h2>What the pull request should show</h2>
+<p>Review the <a href="https://github.com/Paraphern/rugsnare/blob/main/repro/tool-drift-ci/reviewed.json">approved</a> and <a href="https://github.com/Paraphern/rugsnare/blob/main/repro/tool-drift-ci/candidate.json">candidate</a> snapshots. Only <code>quote_transfer</code> changes. A client that supplied just the amount now has to provide the currency too.</p>
+<pre><code>quote_transfer · /inputSchema/required
+<span class="prev">− ["amount"]</span>
+<span class="next">+ ["amount", "currency"]</span>
+read_balance · unchanged</code></pre>
+<dl><dt>0 · Clean</dt><dd>The candidate matches the reviewed definitions.</dd><dt>1 · Review required</dt><dd>The example detects a change to the quote tool.</dd><dt>2 · Cannot compare</dt><dd>An incomplete observation, a scope mismatch or an error stops the check.</dd></dl>
+<p>These are the <a href="https://github.com/Paraphern/rugsnare/blob/main/repro/tool-drift-ci/gate.mjs">example script’s decisions</a>. The underlying 1.10.1 command <code>review archive</code> can successfully return a report with changes. Inspect the report before passing CI.</p>
+</section>
+<section><h2>Choose a GitHub Actions workflow</h2>
+<p>For public repositories, adapt the <a href="https://github.com/Paraphern/rugsnare/blob/main/repro/tool-drift-ci/workflow.example.yml">saved JSON workflow</a>. Keep the check and reviewed file on the trusted base branch. Protect the workflow from unreviewed changes. Verify where the proposed snapshot came from. A matching file alone cannot prove it was captured from the intended server.</p>
+<p>For a trusted live configuration, use the <a href="https://github.com/Paraphern/rugsnare#check-pull-requests-with-github-actions">diff Action</a>. Review the configuration before running it because stdio discovery may start local processes. Keep credentials out of untrusted pull requests.</p>
+</section>
+</article>
+<footer><h2>Related guides</h2>
+<nav class="usecases"><a href="/guides/tools-list-diff">Compare saved catalogs</a><a href="/guides/financial-mcp">Check payment tools</a><a href="/guides/reapprove-mcp-tool">Review one tool</a></nav></footer>
+</main></body></html>

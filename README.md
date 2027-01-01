@@ -4,21 +4,32 @@
 [![CI](https://github.com/Paraphern/rugsnare/actions/workflows/ci.yml/badge.svg)](https://github.com/Paraphern/rugsnare/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-RugSnare shows what changed in an MCP server after you approved it. Save the tool definitions your agent can see, then compare them on the next deployment. If a tool disappears, its instructions change, or its input schema starts requiring a new field, reviewers get a diff and CI can stop the rollout.
+**Detect MCP tool drift after approval.** [RugSnare](https://github.com/Paraphern/rugsnare) pins tool descriptions and schemas. Fail CI on a change, compare two saved catalogs offline, or use the local proxy in `enforce` mode to hold changed tools for review.
+
+## Try a change without connecting to a server
+
+From this checkout with Node.js 18 or newer, run the synthetic payment example. It uses local files only.
+
+```sh
+node repro/tool-drift-ci/gate.mjs --demo
+```
+
+The example makes `currency` mandatory for `quote_transfer`. The `read_balance` definition stays the same. The [example CI check](repro/tool-drift-ci/) returns **0** for a match, **1** for a change and **2** when it cannot compare the snapshots. The demo checks all three outcomes. No money moves.
+
+| What do you need to do? | Start here |
+| --- | --- |
+| Pin a baseline and fail CI on drift | [GitHub Actions](#check-pull-requests-with-github-actions) · [Offline CI example](repro/tool-drift-ci/) |
+| Compare saved `tools/list` responses | [Archive format and worked example](docs/1.10.1.md#compare-two-archived-listings) |
+| Hold a changed tool in Claude Code or Cursor | [Local proxy setup](https://rugsnare.com/guides/mcp-tool-drift) |
+| Reapprove one tool and keep other approvals intact | [Selective review with signed pins](product/README.md#review-one-tool) |
+
+**Source checkout only** · [Compare two raw tools/list files](docs/archive-files.md) with explicit capture context. This command is not in npm 1.10.1.
+
+A changed definition can be a routine upgrade or a sign of an MCP rug pull. An unchanged definition cannot establish what code the server runs.
 
 Chrome DevTools MCP 1.13.0 and 1.14.0 both listed 33 tools. Three input schemas changed, including `take_screenshot`. [Read the upgrade report](https://github.com/book000/chrome-mcp-router/pull/245#issuecomment-7269674909).
 
-[Browse public scan reports](https://rugsnare.com/scans) or [run the two-server demo](repro/1mcp/README.md). If a report helped you review an upgrade, star RugSnare on GitHub to find it again.
-
-**[Version 1.10.1](https://github.com/Paraphern/rugsnare/releases/tag/v1.10.1)** · `rugsnare verify` now checks npm signatures and Sigstore provenance by default. Base is optional for releases with an on-chain record. [Verify the archive](#verify-the-npm-archive) · [Upgrade from 1.10.0](docs/1.10.1.md#upgrade-an-existing-project)
-
-**[Version 1.10.0](https://github.com/Paraphern/rugsnare/releases/tag/v1.10.0)** · Review and approve a change to one tool at a time. Keep a returning tool on hold across restarts with a protected checkpoint. Compare repeated tool definitions offline without granting access. [Try the worked example](docs/1.10.0.md) · [Upgrade and rollback guide](product/MIGRATION.md)
-
-**Version 1.8.0** · Restrict a tool to a verified workspace ID, see why a call stopped and decide when it is safe to retry. Target checks are off by default. [Setup and troubleshooting](docs/target-binding.md) · [Upgrade checks and test results](repro/upgrade-180/README.md)
-
-**Version 1.7.3** · In stdio enforce mode, RugSnare now refreshes the tool catalog after a list change notification even if the client does not. Calls stay blocked until validation succeeds. [Release notes](https://github.com/Paraphern/rugsnare/releases/tag/v1.7.3)
-
-**Version 1.7.0** records the upstream server and tool identity supplied by 1MCP. If two upstream servers both expose `echo`, the report identifies which one changed. The stdio and HTTP readers also reject incomplete tool listings before saving a baseline or reporting removals. [Changelog](product/CHANGELOG.md) · [Reproduce the two-server example](repro/1mcp/README.md)
+[Browse public scan reports](https://rugsnare.com/scans) or [run the two-server demo](repro/1mcp/README.md). Bookmark the [RugSnare](https://github.com/Paraphern/rugsnare) repository to revisit the examples when you next upgrade.
 
 ![RugSnare showing a tool description change](docs/demo-drift.gif)
 
@@ -118,6 +129,18 @@ A diff identifies a change in the contract exposed to the client. For example, a
 | Can I quarantine a changed tool during a session or replay calls before an upgrade? | [CLI guide, proxy modes, canaries and signed receipts](product/README.md) |
 | How do the checks map to OWASP and Agent Threat Rules? | [OWASP mapping](docs/OWASP-ASI-MAPPING.md) · [ATR mapping](docs/ATR-MAPPING.md) |
 | What have upstream developers confirmed, and what remains unverified? | [External MCP findings — December 7, 2026](docs/external-findings-2026-12-07.md) |
+
+## Release history
+
+**[Version 1.10.1](https://github.com/Paraphern/rugsnare/releases/tag/v1.10.1)** · `rugsnare verify` now checks npm signatures and Sigstore provenance by default. Base is optional for releases with an on-chain record. [Verify the archive](#verify-the-npm-archive) · [Upgrade from 1.10.0](docs/1.10.1.md#upgrade-an-existing-project)
+
+**[Version 1.10.0](https://github.com/Paraphern/rugsnare/releases/tag/v1.10.0)** · Review and approve a change to one tool at a time. Keep a returning tool on hold across restarts with a protected checkpoint. Compare repeated tool definitions offline without granting access. [Try the worked example](docs/1.10.0.md) · [Upgrade and rollback guide](product/MIGRATION.md)
+
+**Version 1.8.0** · Restrict a tool to a verified workspace ID, see why a call stopped and decide when it is safe to retry. Target checks are off by default. [Setup and troubleshooting](docs/target-binding.md) · [Upgrade checks and test results](repro/upgrade-180/README.md)
+
+**Version 1.7.3** · In stdio enforce mode, [RugSnare](https://github.com/Paraphern/rugsnare) refreshes the tool catalog after a list change notification even if the client does not. Calls stay blocked until validation succeeds. [Release notes](https://github.com/Paraphern/rugsnare/releases/tag/v1.7.3)
+
+**Version 1.7.0** records the upstream server and tool identity supplied by 1MCP. If two upstream servers both expose `echo`, the report identifies which one changed. The stdio and HTTP readers also reject incomplete tool listings before saving a baseline or reporting removals. [Changelog](product/CHANGELOG.md) · [Reproduce the two-server example](repro/1mcp/README.md)
 
 ## Verify the npm archive
 

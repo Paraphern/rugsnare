@@ -1,0 +1,11 @@
+.guide-body{max-width:49rem;padding-block:clamp(2rem,6vw,5.75rem);overflow-wrap:anywhere}
+.guide-body h1{font-size:clamp(2.15rem,5vw,4.35rem);line-height:1.04;letter-spacing:-.055em;font-weight:625;text-wrap:balance}
+.guide-body .intro p{font-size:clamp(1.05rem,2vw,1.35rem);line-height:1.46;color:var(--muted);max-width:56ch;margin-top:1.4rem}
+.guide-body section,.guide-body footer{margin-top:2rem;padding-top:1.9rem;border-top:1px solid var(--line)}
+.guide-body h2{font-size:clamp(1.38rem,3vw,2rem);line-height:1.18;letter-spacing:-.035em;font-weight:610}
+.guide-body p{margin-top:1rem;font-size:1.05rem;line-height:1.62}
+.guide-body code{font:500 .9em/1.6 var(--mono)}
+.guide-body pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#152f22;color:#eef8ec;padding:1.1rem 1.25rem;border-radius:.65rem;font-size:clamp(.85rem,2vw,1rem)}
+.guide-body pre .next{color:var(--lime)}.guide-body pre .prev{color:#ffcbae}
+.guide-body dt{font-weight:680}.guide-body dd{margin:.25rem 0 1rem;color:var(--muted)}.guide-body a{font-weight:550}
+@media print{header,footer{display:none}.guide-body{width:100%;padding:0}.guide-body pre{border:1px solid #ccc}.guide-body pre *{color:#222!important}}

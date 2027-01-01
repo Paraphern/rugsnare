@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare two saved MCP tools/list responses offline · RugSnare</title>
+<meta name="description" content="Use two complete observations from the same source, scope, profile and protocol. Compare fields locally without starting a server or granting approval.">
+<link rel="canonical" href="https://rugsnare.com/guides/tools-list-diff">
+<link rel="icon" href="/assets/favicon-32.png">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast"><div class="wrap headrow">
+<a class="brand" href="https://github.com/Paraphern/rugsnare"><img width="34" height="34" alt="" src="/assets/logo-128.png">RugSnare</a>
+<nav><a href="/">Home</a><a href="/#start">Quick start</a><a href="/scans">Archive</a><a class="git" href="https://github.com/Paraphern/rugsnare">GitHub</a></nav>
+</div></header>
+<main id="main" class="wrap guide-body">
+<article>
+<div class="intro"><span class="kicker">Developer guide · 1.10.1</span>
+<h1>Compare two saved MCP tools/list responses offline</h1>
+<p>Use two complete observations from the same source, scope, profile and protocol. Compare fields locally without starting a server or granting approval.</p></div>
+<section><h2>Check the capture conditions</h2>
+<p>Finish all pages on both sides. A failed request is different from a complete empty list. Keep the same user permissions, environment and client settings. The <a href="https://modelcontextprotocol.io/specification/2026-07-28/server/tools">MCP specification</a> allows tools to vary with authorization.</p><p>If a field was missing, keep it missing. Do not invent a timestamp, schema, identity or completeness claim. A context mismatch requires a new capture before drawing conclusions.</p>
+</section>
+<section><h2>Run the published CLI with a local pair</h2>
+<p>Use a trusted 1.10.1 installation. Save the <a href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/docs/1.10.1.md#compare-two-archived-listings">complete pair.json example</a> and run the following command.</p>
+<pre><code>rugsnare review archive pair.json indexed</code></pre>
+<p>The example has two tools called <code>lookup</code>. One exact definition matches across the snapshots, but the name is ambiguous. The report shows <code>comparability: partial</code>. Do not approve a tool based on that name.</p>
+</section>
+<section><h2>Already have two separate JSON files?</h2>
+<p>The <a href="https://github.com/Paraphern/rugsnare/blob/main/docs/archive-files.md">source checkout</a> also accepts two complete <code>tools/list</code> results and a separate context file. This command is unreleased and is unavailable in npm 1.10.1. From the repository root, use the example files in the linked guide.</p>
+<pre><code>node product/src/cli.js review files before.json after.json context.json</code></pre>
+<p>This example changes only the description. Expect exit code 1. Use the same input twice as a control and expect 0. Exit code 2 means the comparison could not be completed reliably.</p>
+</section>
+<section><h2>Check what a client will experience</h2>
+<p>Use <a href="https://github.com/Paraphern/rugsnare/tree/v1.10.1/repro/client-impact">the client examples</a> to test saved inputs and outputs against the new schema.</p><pre><code>rugsnare impact reviewed.json candidate.json examples.json</code></pre>
+<p>Keep raw observations private. A difference shows what the server advertised. A server can change its behavior while its advertised definition stays identical.</p>
+</section>
+</article>
+<footer><h2>Related guides</h2>
+<nav class="usecases"><a href="/guides/mcp-schema-diff-ci">Fail CI on schema drift</a><a href="/guides/mcp-tool-drift">Block changed tools</a></nav></footer>
+</main></body></html>

@@ -4,6 +4,16 @@
 
 RugSnare is maintained in the public Paraphern/rugsnare repository. The CLI is distributed as the npm package `rugsnare`, licensed under Apache-2.0, requires Node.js 18 or newer and has zero runtime npm dependencies. The release currently documented on the official website is 1.10.1.
 
+## Task guides
+
+- [Review MCP schema changes in CI](https://rugsnare.com/guides/mcp-schema-diff-ci)
+- [Compare stored tools/list JSON offline](https://rugsnare.com/guides/tools-list-diff)
+- [Block changed tools in Claude Code or Cursor](https://rugsnare.com/guides/mcp-tool-drift)
+- [Reapprove one tool](https://rugsnare.com/guides/reapprove-mcp-tool)
+- [Review a financial agent](https://rugsnare.com/guides/financial-mcp)
+- [Compare drift detection tools](https://rugsnare.com/guides/mcp-tool-comparison)
+- [Руководство на русском](https://rugsnare.com/guides/mcp-ru)
+
 ## Start here
 
 - [Official website](https://rugsnare.com/): overview, interactive contract comparison, and quick start.

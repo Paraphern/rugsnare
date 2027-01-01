@@ -4,7 +4,9 @@
 [![Glama rating](https://glama.ai/mcp/servers/Paraphern/rugsnare/badges/score.svg)](https://glama.ai/mcp/servers/Paraphern/rugsnare)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-**Runtime integrity for MCP tool contracts.** [RugSnare](https://github.com/Paraphern/rugsnare) compares what a server advertises now with the tool definition you approved. The default diff fails on a change. The proxy can hold the affected tool for review. A change alone cannot establish malicious intent.
+**Detect MCP tool drift after approval.** [RugSnare](https://github.com/Paraphern/rugsnare) compares what a server advertises now with the tool definition you approved. The default diff fails on a change. The proxy can hold the affected tool for review. A change alone cannot establish malicious intent.
+
+[Fail CI on a schema change](https://rugsnare.com/guides/mcp-schema-diff-ci) · [Compare saved catalogs](https://rugsnare.com/guides/tools-list-diff) · [Configure the proxy](https://rugsnare.com/guides/mcp-tool-drift) · [Review a single change](#review-one-tool)
 
 ```
 flights-search  (node ./server.js)

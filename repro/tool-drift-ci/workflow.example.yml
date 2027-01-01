@@ -1,0 +1,45 @@
+name: Review saved MCP tool definitions
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the gate and reviewed snapshot from the base branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          path: base
+      - name: Use the CLI from the reviewed v1.10.1 commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Paraphern/rugsnare
+          ref: b034c23cda06ee3d6417ff3bc264fa264ac5c450
+          persist-credentials: false
+          path: release
+          sparse-checkout: product/src
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Extract the candidate JSON as data without checking out the PR
+        working-directory: base
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --no-recurse-submodules --depth=1 origin "refs/pull/$NUMBER/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$EXPECTED"
+          file=repro/tool-drift-ci/candidate.json
+          test "$(git ls-tree --format='%(objectmode)' FETCH_HEAD -- "$file")" = 100644
+          test "$(git cat-file -s "FETCH_HEAD:$file")" -le 1048576
+          git cat-file blob "FETCH_HEAD:$file" > "$RUNNER_TEMP/candidate.json"
+      - name: Require review for changes and stop on incomplete comparisons
+        env:
+          RUGSNARE_CLI: ${{ github.workspace }}/release/product/src/cli.js
+        run: node base/repro/tool-drift-ci/gate.mjs "$RUNNER_TEMP/candidate.json"

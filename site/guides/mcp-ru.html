@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Как обнаружить подмену MCP-инструмента после одобрения · RugSnare</title>
+<meta name="description" content="Сохраните проверенное определение инструмента и сравнивайте с ним описание и схему при обновлениях. В CI можно остановить сборку, а через локальный прокси — заблокировать вызов.">
+<link rel="canonical" href="https://rugsnare.com/guides/mcp-ru">
+<link rel="icon" href="/assets/favicon-32.png">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/guide.css">
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+<header class="mast"><div class="wrap headrow">
+<a class="brand" href="https://github.com/Paraphern/rugsnare"><img width="34" height="34" alt="" src="/assets/logo-128.png">RugSnare</a>
+<nav><a href="/">Главная</a><a href="/#start">Установка</a><a href="/scans">Архив</a><a class="git" href="https://github.com/Paraphern/rugsnare">GitHub</a></nav>
+</div></header>
+<main id="main" class="wrap guide-body">
+<article>
+<div class="intro"><span class="kicker">Руководство · 1.10.1</span>
+<h1>Как обнаружить подмену MCP-инструмента после одобрения</h1>
+<p>Сохраните проверенное определение инструмента и сравнивайте с ним описание и схему при обновлениях. В CI можно остановить сборку, а через локальный прокси — заблокировать вызов.</p></div>
+<section><h2>Проверка двух снимков без сети</h2>
+<p>В <a href="https://github.com/Paraphern/rugsnare/tree/main/repro/tool-drift-ci">учебном примере</a> у инструмента расчёта комиссии <code>quote_transfer</code> валюта стала обязательной. Определение <code>read_balance</code> сохранилось. Из корня проверенной копии репозитория запустите демонстрацию в Node.js 18 или новее.</p>
+<pre><code>node repro/tool-drift-ci/gate.mjs --demo</code></pre>
+<p>Скрипт проверяет три исхода. Код 0 означает совпадение, 1 требует проверки изменений, 2 указывает, что данные нельзя сравнить. При успешной проверке всех трёх исходов сама демонстрация завершится с кодом 0. Сервер не запускается, транзакции не проводятся.</p>
+</section>
+<section><h2>Как остановить сборку при изменении схемы</h2>
+<p>Для собственных снимков сохраните одинаковые условия наблюдения. Сверьте источник, профиль доступа, область и версию протокола. Убедитесь, что получены все страницы. Сравнивайте утверждённые данные основной ветки с предложенным файлом. <a href="https://github.com/Paraphern/rugsnare/blob/main/repro/tool-drift-ci/workflow.example.yml">Пример GitHub Actions</a> читает предлагаемый JSON отдельно от кода проверки.</p>
+</section>
+<section><h2>Как заблокировать отдельный инструмент</h2>
+<p>По умолчанию прокси сообщает об изменениях. После настройки эталона режим <code>enforce</code> позволяет блокировать изменившиеся инструменты. Настройте клиент для работы через прокси и проверьте его на контрольных данных. Для <a href="https://github.com/Paraphern/rugsnare/blob/v1.10.1/product/README.md#review-one-tool">повторного одобрения одного инструмента</a> требуется подписанный эталон.</p>
+<p>Изменение схемы само по себе не доказывает MCP rug pull. Если сервер изменил только внутреннюю реализацию и сохранил прежнее определение инструмента, сравнение определений этого не выявит.</p>
+</section>
+</article>
+<footer><h2>Другие руководства</h2>
+<nav class="usecases"><a href="/guides/mcp-schema-diff-ci">Проверка схемы в CI</a><a href="/guides/tools-list-diff">Сравнение снимков</a><a href="/guides/mcp-tool-drift">Блокировка вызовов</a></nav></footer>
+</main></body></html>
