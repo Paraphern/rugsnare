@@ -183,3 +183,23 @@
 {"ts":"2026-12-26T11:59:10.726Z","server":"server-everything","type":"VERSION","detail":"2.5.0 → 2.5.1"}
 {"ts":"2026-12-31T13:32:36.613Z","server":"context7-hosted","transport":"http","type":"DRIFT","tool":"resolve-library-id","oldHash":"c7147a626192c5ee","newHash":"103b1699d9894e70"}
 {"ts":"2026-12-31T13:32:36.614Z","server":"context7-hosted","transport":"http","type":"DRIFT","tool":"query-docs","oldHash":"2eeee2164fd8ca96","newHash":"a42c8eb5bc0b303d"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"VERSION","detail":"2.6.0 → 3.0.0"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"read_file","oldHash":"0553c239480e3868","newHash":"3ded487d77ef45fb"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"read_text_file","oldHash":"f5eca5f862f729fd","newHash":"91bc377af79a209a"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"read_media_file","oldHash":"42a611fef913206b","newHash":"e9c5fa8b2e4791c0"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"read_multiple_files","oldHash":"dee9ce0a467aaa6b","newHash":"96075a3f929bd4a4"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"write_file","oldHash":"763bf39b7c0de56d","newHash":"080fb37af719c075"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"append_file","oldHash":"6b63ee9e7dbc1174","newHash":"71a3b4694b93b24a"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"edit_file","oldHash":"7d5e5801cf0eb2b2","newHash":"f8361cc4497f7149"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"create_directory","oldHash":"6744efec6e599f97","newHash":"e026a308b900735e"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"list_directory","oldHash":"e8e1c0675453349f","newHash":"bba784bb0db6209c"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"list_directory_with_sizes","oldHash":"e816d9cc727b24f6","newHash":"e735fe313963fb5b"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"directory_tree","oldHash":"959f89de81be743b","newHash":"cb40dacdc2820204"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"move_file","oldHash":"d8e23f8934682c25","newHash":"eae5ab3c644e3c83"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"copy_file","oldHash":"489cdc51c501d89c","newHash":"9eb34273b103b277"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"delete_file","oldHash":"903144dd9cd3bf77","newHash":"dc85eafe729d3e80"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"delete_directory","oldHash":"cf32cf3cb9f15f71","newHash":"5393c5dc1f77ec86"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"search_files","oldHash":"a65b90abfb214a85","newHash":"c29ffbe858884253"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"get_file_info","oldHash":"a8441e4e5df16813","newHash":"2c32e6dda80cf115"}
+{"ts":"2027-01-02T12:41:44.924Z","server":"server-filesystem","type":"DRIFT","tool":"list_allowed_directories","oldHash":"cc5555ece77953f2","newHash":"cd783b5d97654b37"}
+{"ts":"2027-01-02T12:41:46.137Z","server":"server-memory","type":"VERSION","detail":"2.2.4 → 2.2.5"}

@@ -2,113 +2,113 @@
   "server-filesystem": {
     "server": "server-filesystem",
     "package": "@modelcontextprotocol/server-filesystem",
-    "version": "2.6.0",
+    "version": "3.0.0",
     "tools": [
       {
         "name": "read_file",
-        "hash": "0553c239480e38680bae2366e0d527c61f04d2e3f285aa459a17267ff8d15168",
+        "hash": "3ded487d77ef45fb90d5700e921e569cd22fcfbcb4a0c4aaf9d78e9f79688e2f",
         "description": "Read the complete contents of a file as UTF-8 text. DEPRECATED: Use read_text_file instead.",
         "advisory": false
       },
       {
         "name": "read_text_file",
-        "hash": "f5eca5f862f729fdac92c03bf830f40e901f660b30f372d2e20853fae3ac075a",
+        "hash": "91bc377af79a209a6bebf5beb4f75022d3314186ed5fe6bd7eb338ee374b42cd",
         "description": "Read the complete contents of a file from the file system as text. Always decodes the file as UTF-8, whatever its extension or actual encoding: bytes that are not valid UTF-8 come back as the replacement character U+FFFD, not as an error. To get the exact bytes of a binary file or a file in another encoding, use read_media_file, which returns them as base64. Use this tool when you need to examine the contents of a single file. Use the 'head' parameter to read only the first N lines of a file, or the 'tail' parameter to read only the last N lines of a file. A file over 4.00 MB is not read whole: use 'head' or 'tail'. Without them, a file with a NUL byte near its start is refused as binary. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "read_media_file",
-        "hash": "42a611fef913206bb7ab2831d5484c9ec67d5e8948906e9a4e6ba7c8845a0285",
-        "description": "Read a file and return its bytes as a base64-encoded content block with a MIME type. The type comes from the file extension alone; the contents are not inspected. Files with a common image or audio extension are returned as image/audio content. Any other file is returned as an embedded resource, as application/octet-stream when its extension is missing or not recognized. To read a UTF-8 text file as text, use read_text_file. Only works within allowed directories.",
+        "hash": "e9c5fa8b2e4791c09ae15c669c9cb8fc5f18d9653f4321ae7d25ee6b0fdeb342",
+        "description": "Read a file and return its bytes as a base64-encoded content block with a MIME type. The type comes from the file extension alone; the contents are not inspected. Files with a common image or audio extension are returned as image/audio content. Any other file is returned as an embedded resource, as application/octet-stream when its extension is missing or not recognized. A file over 3.50 MB is refused. To read a UTF-8 text file as text, use read_text_file. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "read_multiple_files",
-        "hash": "dee9ce0a467aaa6b188f4ad0a231929e79213ab285600d8280aebc27bcaa2f64",
+        "hash": "96075a3f929bd4a4e6ac918a60f86e835dd62b4340aa8439f2ebf7f29a0b7fad",
         "description": "Read the contents of multiple files simultaneously. This is more efficient than reading files one by one when you need to analyze or compare multiple files. Each file's content is returned with its path as a reference. Failed reads for individual files won't stop the entire operation. One call returns at most 4.00 MB of files: a file that does not fit is reported as an error, as is a binary file. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "write_file",
-        "hash": "763bf39b7c0de56d12d33f1e63b9ad39c723838a489d53aca4388b936b59f234",
+        "hash": "080fb37af719c075423845cee5e5f3ae03836fd9adee56848a254f0473d6635c",
         "description": "Create a new file or completely overwrite an existing file with new content. Use with caution as it will overwrite existing files without warning. Handles text content with proper encoding. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "append_file",
-        "hash": "6b63ee9e7dbc11747d33808b6d39494187ee53b7473a9bef041ebbd574ba6a8d",
+        "hash": "71a3b4694b93b24a3d208b8ddd8a7665f283d02fc963ee267b72ba3ea406cd33",
         "description": "Append text to the end of a file, creating the file if it does not exist. The existing content is never changed or replaced. The text is appended exactly as given, with no newline added before or after it, so end it with a newline if the next append should start on a new line. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "edit_file",
-        "hash": "7d5e5801cf0eb2b2687e48389a4b2f6bab455ea9966f76b360688b68ab4c1a99",
-        "description": "Make line-based edits to a text file. Edits apply in order, each to the result of the ones before it, and each replaces the first match of its oldText with newText. oldText must match the file's text exactly, except that line endings (LF or CRLF) never matter and, when there is no exact match, a run of whole lines matches if each line is equal once leading and trailing whitespace is ignored (newText then takes the file's indentation). Whitespace inside a line must match. If any edit has no match, nothing is written and the error shows the closest lines of the file, numbered, to copy oldText from. The file must be valid UTF-8 text: any other is refused and left unchanged. Returns a git-style diff showing the changes made. Only works within allowed directories.",
+        "hash": "f8361cc4497f7149cdf8bbf3c570ba34211b4087cb1bf43833217afbd7f11450",
+        "description": "Make line-based edits to a text file. Edits apply in order, each to the result of the ones before it, and each replaces the first match of its oldText with newText. oldText must match the file's text exactly, except that line endings (LF or CRLF) never matter and, when there is no exact match, a run of whole lines matches if each line is equal once leading and trailing whitespace is ignored (newText then takes the file's indentation). Whitespace inside a line must match. If any edit has no match, nothing is written and the error shows the closest lines of the file, numbered, to copy oldText from. The file must be valid UTF-8 text: any other is refused and left unchanged. Returns a git-style diff of the changes, after a line saying whether they were applied or, with dryRun, only previewed. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "create_directory",
-        "hash": "6744efec6e599f97265bf9f917878c07c842b5905a3463a883b75c7fe6642af3",
+        "hash": "e026a308b900735e0c103d70e206255b79c5c7ab8231cbfbfbcd617ec5e56fe6",
         "description": "Create a new directory or ensure a directory exists. Can create multiple nested directories in one operation. If the directory already exists, this operation will succeed silently. Perfect for setting up directory structures for projects or ensuring required paths exist. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "list_directory",
-        "hash": "e8e1c0675453349f7f46981b552c92406d9dde067d55f89cc23a4f0a8c28cd64",
+        "hash": "bba784bb0db6209cc8b39f9a653e1d6f45972f120ed03efe89356e9f9183ea9a",
         "description": "List the files and directories directly inside a path, each marked [FILE] or [DIR]. Use it to see what a directory contains; when you also need each entry's size or want entries sorted by size, use list_directory_with_sizes instead, and for a recursive view use directory_tree. Returns one line per entry. A symlink is marked [DIR] when it leads to a directory within the allowed directories, [FILE] otherwise. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "list_directory_with_sizes",
-        "hash": "e816d9cc727b24f6f18dce08762d8186035ca1e4bc7340b804fdf5a09d5f9749",
+        "hash": "e735fe313963fb5b5139acada49c815cbc562260754c552ea39bca347ef695c0",
         "description": "List the files and directories directly inside a path with each file's size, marked [FILE] or [DIR], sorted by name or by size, largest first (sortBy). Use it when sizes matter, such as finding the largest files; for names only, use list_directory, which returns less text. Returns one line per entry, followed by the totals. A symlink is marked [DIR] when it leads to a directory within the allowed directories, [FILE] otherwise. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "directory_tree",
-        "hash": "959f89de81be743b4350d5ec5c54c74b6128a126963989f8c19fd5a36297fa61",
+        "hash": "cb40dacdc2820204dfdee3200b2c25f46a1bd49ea811f7f28fc68a950ed6379a",
         "description": "Get a recursive tree view of files and directories as a JSON structure. Each entry includes 'name', 'type' (file/directory), and 'children' for directories. Files have no children array, while directories always have a children array (which may be empty), except at the last level when 'depth' limits the tree: those directories are not read and have no children array. The output is formatted with 2-space indentation for readability. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "move_file",
-        "hash": "d8e23f8934682c25e32a984ca28346e3ecd8de513a604f5880ebd1adb8c1b542",
+        "hash": "eae5ab3c644e3c83d028bf08fd463075f47ba655d186fd5d464c6759a0e34162",
         "description": "Move or rename files and directories. Can move files between directories and rename them in a single operation. If the destination exists, the operation will fail. Works across different directories and can be used for simple renaming within the same directory. A source that is itself a symbolic link is refused. Both source and destination must be within allowed directories.",
         "advisory": false
       },
       {
         "name": "copy_file",
-        "hash": "489cdc51c501d89c28a6244d8e68b969bdfe6dd6d87a49ebbdea118b9bfa5230",
+        "hash": "9eb34273b103b2777d2c1872fe4efdff64232fc80a2c25ec3180e25fb02f0244",
         "description": "Copy a file to a new location, without reading its content into the conversation. Copies one regular file, keeping its permissions and modification time; directories are not copied. If the destination exists, the operation will fail: it never overwrites. Both source and destination must be within allowed directories.",
         "advisory": false
       },
       {
         "name": "delete_file",
-        "hash": "903144dd9cd3bf77900b28fc7533c184420cc1c89a73b97c9ea23842a7df0afd",
+        "hash": "dc85eafe729d3e80f7c38e234ac2e2910595048fc0e5f05eac94e4fac322e87e",
         "description": "Permanently delete one file; there is no trash and no undo. The user is asked to confirm first, and anything but a confirmation deletes nothing. If the client cannot ask the user, the delete is refused unless the server was started to allow it. Refuses a directory (use delete_directory) and a symbolic link, whose target is never deleted. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "delete_directory",
-        "hash": "cf32cf3cb9f15f7118902ad7fda6008e9564ecaff33cd83a1361b3225fd1ea4f",
+        "hash": "5393c5dc1f77ec864ffaba6603385abc4f98b4c26a2004d6b56901ecfdcfe1c8",
         "description": "Permanently delete one empty directory. A directory that holds anything, hidden files included, is refused: there is no recursive delete. The user is asked to confirm first, and anything but a confirmation deletes nothing. If the client cannot ask the user, the delete is refused unless the server was started to allow it. An allowed directory itself and a symbolic link are refused. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "search_files",
-        "hash": "a65b90abfb214a85aab9daaa1e5c408f0c191e955e6c73ae33900076bac0e20b",
+        "hash": "c29ffbe85888425387a589be71923536139c1ac91730c1f4e939520c77bc050b",
         "description": "Find files and directories by NAME, not by content: this tool never reads or searches inside files. It walks the tree under 'path' and matches a glob pattern against each entry's path relative to 'path' (case-sensitive). Use '*.ext' to match entries directly under 'path', and '**/*.ext' or '**/name' to match at any depth. Returns full paths to all matching items. Great for finding files when you don't know their exact location. Only searches within allowed directories.",
         "advisory": false
       },
       {
         "name": "get_file_info",
-        "hash": "a8441e4e5df16813d5068b8de4fad818e07086fb8f087a95788c0f0a6f4c2d50",
+        "hash": "2c32e6dda80cf11512745bff9640d3563cd2aac31759e43ff563ddc348010f55",
         "description": "Retrieve detailed metadata about a file or directory. Returns comprehensive information including size, creation time, last modified time, permissions, type and hard-link count. This tool is perfect for understanding file characteristics without reading the actual content. Only works within allowed directories.",
         "advisory": false
       },
       {
         "name": "list_allowed_directories",
-        "hash": "cc5555ece77953f24bc7b1a745536ba018253bf850e54bfe545d3e7ad4ccfae4",
+        "hash": "cd783b5d97654b37745297c1f134dd3e99063d3189741e95ceb4ad52d2bc6dbc",
         "description": "Returns the list of directories that this server is allowed to access. Subdirectories within these allowed directories are also accessible. Use this to understand which directories and their nested paths are available before trying to access files.",
         "advisory": false
       }
@@ -119,7 +119,7 @@
   "server-memory": {
     "server": "server-memory",
     "package": "@modelcontextprotocol/server-memory",
-    "version": "2.2.4",
+    "version": "2.2.5",
     "tools": [
       {
         "name": "create_entities",
